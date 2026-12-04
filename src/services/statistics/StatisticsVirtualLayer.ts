@@ -20,6 +20,8 @@ export default class StatisticsVirtualLayer {
   ipp: MapMarker | null;
   destination: MapMarker | null;
   behavior: BehaviorData | null;
+  /** Called after layers are (re)drawn, so other layers can restack above them. */
+  onRender: (() => void) | null = null;
 
   constructor() {
     this.map = null;
@@ -63,6 +65,7 @@ export default class StatisticsVirtualLayer {
 
     this.layers.labels = createRingLabelsLayer(ippLngLat, this.behavior);
     this.layers.labels.addTo(this.map);
+    this.onRender?.();
   }
   clearRings = () => {
     this.ipp = null;

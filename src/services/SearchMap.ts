@@ -10,6 +10,8 @@ import { useAppStore } from '../store/appStore';
 import { DEFAULT_MAP_STYLE } from './map/mapStyles';
 import type StatisticalBehavior from './statistics/StatisticalBehavior';
 import type MapMarker from './map/MapMarker';
+import IncidentsLayer from './incidents/IncidentsLayer';
+import { incidents, getIncidentById } from './incidents/incidents';
 
 interface Markers {
   ipp: MapMarker | null;
@@ -19,6 +21,7 @@ interface Markers {
 export default class SearchMap extends EventEmitter {
   map: mapboxgl.Map | null;
   statsLayer: StatisticsVirtualLayer;
+  incidentsLayer: IncidentsLayer;
   markers: Markers;
   behavior?: StatisticalBehavior;
   _touchActive = false;
@@ -28,6 +31,9 @@ export default class SearchMap extends EventEmitter {
     super();
     this.map = null;
     this.statsLayer = new StatisticsVirtualLayer();
+    this.incidentsLayer = new IncidentsLayer(incidents);
+    this.incidentsLayer.onSelect = (id) => this.selectIncident(id, { focus: false });
+    this.statsLayer.onRender = () => this.incidentsLayer.bringToFront();
     this.markers = {
       ipp: null,
       destination: null,
@@ -45,7 +51,10 @@ export default class SearchMap extends EventEmitter {
       accessToken: mapboxgl.accessToken,
       mapboxgl: mapboxgl,
     }) as unknown as mapboxgl.IControl);
-    this.map.on('load', data => this.emit('load', data));
+    this.map.on('load', data => {
+      if (this.map) this.incidentsLayer.addTo(this.map);
+      this.emit('load', data);
+    });
     this.map.on('move', data => this.emit('move', data));
     this.map.on('contextmenu', evt => {
       if (evt.originalEvent && typeof evt.originalEvent.preventDefault === 'function') {
@@ -256,11 +265,23 @@ export default class SearchMap extends EventEmitter {
   setMapStyle = (styleUrl: string) => {
     if (!this.map) return;
     this.map.once('style.load', () => {
+      this.incidentsLayer.render();
       if (this.markers.ipp && this.behavior) this.statsLayer.drawRings(this.markers.ipp, this.behavior);
       if (this.markers.ipp && this.markers.destination && this.behavior) {
         this.statsLayer.drawDispersion(this.markers.ipp, this.markers.destination, this.behavior);
       }
     });
     this.map.setStyle(styleUrl);
+  };
+  setIncidentsVisible = (visible: boolean) => {
+    this.incidentsLayer.setVisible(visible);
+    useAppStore.getState().setIncidentsVisible(visible);
+  };
+  selectIncident = (id: string | null, { focus = true }: { focus?: boolean } = {}) => {
+    const incident = getIncidentById(id);
+    if (incident && !this.incidentsLayer.visible) this.setIncidentsVisible(true);
+    this.incidentsLayer.setSelected(incident ? incident.id : null);
+    useAppStore.getState().setSelectedIncidentId(incident ? incident.id : null);
+    if (incident && focus) this.incidentsLayer.focus(incident);
   };
 }

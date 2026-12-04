@@ -74,6 +74,29 @@ A mapping tool for search and rescue operations, built with statistical behavior
 └── tsconfig.json           # TypeScript configuration
 ```
 
+## Incident Database
+
+`src/data/incidents.json` is a seed database of publicly documented SAR
+missions. Each record carries a **last known point** (`lkp`) and the location
+where the subject was **found**, shown on the map as a hollow ring joined to a
+filled dot. Open **Incidents** in the navbar to browse them; selecting one
+shows its details, sources and location-uncertainty radii, and can load its
+last known point as the planning point to compare the outcome against the
+statistical behavior model.
+
+Coordinates are inferred from public reports rather than taken from official
+SAR records, so every point records how it was derived:
+
+| `precision`                  | Meaning                                                           |
+| ---------------------------- | ----------------------------------------------------------------- |
+| `published_coordinates`      | Coordinates stated in a cited source                              |
+| `named_feature`              | A cited source names a place, located with a gazetteer            |
+| `estimated_from_description` | Placed from a narrative description (e.g. "a mile north-east of") |
+
+`uncertaintyM` is the estimated radius of error in metres and `derivation`
+explains where the coordinates came from. The schema and validation rules live
+in `src/services/incidents/Incident.ts`; `pnpm test` validates every record.
+
 ## Configuration Files
 
 ### `vite.config.ts`

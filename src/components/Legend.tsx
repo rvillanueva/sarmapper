@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
 import { Info, X } from "lucide-react";
+import { useAppStore } from "../store/appStore";
+import { INCIDENT_COLORS } from "../services/incidents/IncidentsLayer";
 
 const MOBILE_QUERY = "(max-width: 720px)";
 
 export default function Legend() {
   const [open, setOpen] = useState(true);
   const [isMobile, setIsMobile] = useState(false);
+  const incidentsVisible = useAppStore((s) => s.incidentsVisible);
 
   useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return;
@@ -89,6 +92,35 @@ export default function Legend() {
                 Direction line
               </span>
             </li>
+            {incidentsVisible && (
+              <>
+                <li className="flex items-center gap-2.5">
+                  <span
+                    aria-hidden
+                    className="inline-block h-3 w-3 rounded-full bg-white shrink-0"
+                    style={{ border: `2.5px solid ${INCIDENT_COLORS.deceased}` }}
+                  />
+                  <span className="text-[12px] text-charcoal leading-snug">
+                    Incident: last known point
+                  </span>
+                </li>
+                <li className="flex items-center gap-2.5">
+                  <span aria-hidden className="inline-flex w-3 shrink-0 flex-col gap-0.5">
+                    <span
+                      className="block h-1.5 w-3 rounded-full"
+                      style={{ background: INCIDENT_COLORS.alive }}
+                    />
+                    <span
+                      className="block h-1.5 w-3 rounded-full"
+                      style={{ background: INCIDENT_COLORS.deceased }}
+                    />
+                  </span>
+                  <span className="text-[12px] text-charcoal leading-snug">
+                    Incident: found alive / deceased
+                  </span>
+                </li>
+              </>
+            )}
           </ul>
           <div className="mt-3 pt-2 border-t border-rule font-mono text-[9px] uppercase tracking-[0.12em] text-warm-gray leading-relaxed">
             {isMobile ? "Long-press" : "Right-click"} the map to place a marker

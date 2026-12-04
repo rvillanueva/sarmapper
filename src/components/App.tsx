@@ -5,6 +5,11 @@ import MapSwitcher from "./MapSwitcher";
 import Legend from "./Legend";
 import BehaviorBadge from "./BehaviorBadge";
 import MapContextMenu from "./MapContextMenu";
+import IncidentCard from "./IncidentCard";
+import {
+  getBehaviorHierarchy,
+  type Incident,
+} from "../services/incidents/Incident";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { useAppStore } from "../store/appStore";
 import searchMap from "../store/searchMap";
@@ -130,6 +135,14 @@ export default function App() {
     searchMap.setBehavior(behavior);
   }, []);
 
+  const analyzeIncident = useCallback((incident: Incident) => {
+    searchMap.setBehavior(
+      profiles.getClosestBehaviorByHierarchy(getBehaviorHierarchy(incident)),
+    );
+    searchMap.clearDestinationMarker();
+    searchMap.setIPPMarker(incident.lkp);
+  }, []);
+
   return (
     <div className="app">
       <Navbar
@@ -151,6 +164,7 @@ export default function App() {
             />
             <Legend />
           </div>
+          <IncidentCard onAnalyze={analyzeIncident} />
           {contextMenu && (
             <MapContextMenu
               x={contextMenu.x}
