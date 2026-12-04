@@ -7,6 +7,7 @@ const UNCERTAINTY_SOURCE_ID = 'incidents-uncertainty';
 
 const LAYER_IDS = {
   uncertainty: 'incidents-uncertainty',
+  trackCasing: 'incidents-track-casing',
   tracks: 'incidents-tracks',
   lkp: 'incidents-lkp',
   found: 'incidents-found',
@@ -162,6 +163,19 @@ export default class IncidentsLayer {
         'fill-color': INCIDENT_COLORS.deceased,
         'fill-opacity': 0.08,
         'fill-outline-color': INCIDENT_COLORS.deceased,
+      },
+    });
+    // Light casing keeps tracks legible on dark and satellite basemaps.
+    map.addLayer({
+      id: LAYER_IDS.trackCasing,
+      type: 'line',
+      source: SOURCE_ID,
+      filter: ['==', ['get', 'kind'], 'track'],
+      layout: { 'line-cap': 'round' },
+      paint: {
+        'line-color': INCIDENT_COLORS.halo,
+        'line-width': ['case', isSelected, 6, 4] as MapboxGL.ExpressionSpecification,
+        'line-opacity': 0.6,
       },
     });
     map.addLayer({
