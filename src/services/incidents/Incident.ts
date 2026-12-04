@@ -118,6 +118,38 @@ export function getBehaviorHierarchy(incident: Incident): string[] {
   return [profile, incident.environment, incident.terrain];
 }
 
+/**
+ * Name-like words from an incident's `subject`. Names are kept in the data for
+ * reference but must not appear in any text shown in the app.
+ */
+export function getSubjectNameTokens(incident: Incident): string[] {
+  const place = `${incident.locationName} ${incident.region}`;
+  return (incident.subject.match(/\p{Lu}[\p{L}-]{2,}/gu) ?? []).filter(
+    (word) => !place.includes(word),
+  );
+}
+
+/** The free text shown in the app for an incident. */
+export function getDisplayedText(incident: Incident): string {
+  return [
+    incident.locationName,
+    incident.region,
+    incident.summary,
+    incident.notes,
+    incident.lkp.description,
+    incident.found.description,
+  ].join('\n');
+}
+
+/** Short publisher label for a source link, e.g. "nps.gov". */
+export function getSourceLabel(source: IncidentSource): string {
+  try {
+    return new URL(source.url).hostname.replace(/^www\./, '');
+  } catch {
+    return 'Source';
+  }
+}
+
 export function formatDistance(meters: number): string {
   if (meters < 1000) return `${Math.round(meters / 10) * 10} m`;
   const km = meters / 1000;

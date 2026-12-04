@@ -64,10 +64,10 @@ export default function IncidentList({ onSelect }: IncidentListProps) {
                 />
                 <span className="min-w-0 flex-1">
                   <span className="block font-serif text-[15px] text-ink leading-tight">
-                    {incident.subject}
+                    {incident.locationName}
                   </span>
                   <span className="mt-0.5 block text-[12px] text-slate-warm leading-snug">
-                    {incident.locationName}, {incident.region}
+                    {incident.region}
                   </span>
                   <span className="mt-1 block font-mono text-[9px] uppercase tracking-[0.12em] text-warm-gray">
                     {incident.dateMissing.slice(0, 4)} ·{" "}

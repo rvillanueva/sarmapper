@@ -10,6 +10,7 @@ import {
   getCategoryLabel,
   getIncidentBearing,
   getIncidentDistance,
+  getSourceLabel,
   type Incident,
   type IncidentPoint,
 } from "../services/incidents/Incident";
@@ -79,7 +80,7 @@ export default function IncidentCard({ onAnalyze }: IncidentCardProps) {
 
   return (
     <section
-      aria-label={`Incident: ${incident.subject}`}
+      aria-label={`Incident: ${incident.locationName}`}
       className="absolute bottom-7 left-2 z-10 flex max-h-[calc(100%-180px)] w-[300px] max-w-[calc(100%-1rem)] flex-col overflow-hidden rounded-lg bg-white shadow-[0_1px_4px_rgba(0,0,0,0.06),0_0_0_1px_var(--plk-rule-strong)]"
     >
       <div className="flex items-start justify-between gap-2 px-3 pt-3 pb-2">
@@ -88,10 +89,10 @@ export default function IncidentCard({ onAnalyze }: IncidentCardProps) {
             Incident · {incident.dateMissing}
           </div>
           <h2 className="m-0 mt-0.5 font-serif text-[17px] font-normal text-ink leading-tight">
-            {incident.subject}
+            {incident.locationName}
           </h2>
           <div className="mt-0.5 text-[12px] text-slate-warm leading-snug">
-            {incident.locationName}, {incident.region}
+            {incident.region}
           </div>
         </div>
         <button
@@ -181,7 +182,7 @@ export default function IncidentCard({ onAnalyze }: IncidentCardProps) {
                 rel="noopener noreferrer"
                 className="text-orange-brand hover:text-charcoal transition-colors"
               >
-                {source.title}
+                {getSourceLabel(source)}
               </a>
             </li>
           ))}

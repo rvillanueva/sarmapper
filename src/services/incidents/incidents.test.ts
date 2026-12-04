@@ -2,6 +2,9 @@ import { incidents, getIncidentById } from './incidents';
 import {
   formatDistance,
   getBehaviorHierarchy,
+  getDisplayedText,
+  getSourceLabel,
+  getSubjectNameTokens,
   getIncidentBearing,
   getIncidentDistance,
   validateIncident,
@@ -70,6 +73,17 @@ describe('incident dataset', () => {
     }
   });
 
+  it('never shows subject names in displayed text', () => {
+    for (const incident of incidents) {
+      const text = getDisplayedText(incident);
+      for (const token of getSubjectNameTokens(incident)) {
+        expect(text, `${incident.id}: "${token}"`).not.toMatch(
+          new RegExp(`(?<![\\p{L}])${token}(?![\\p{L}])`, 'u'),
+        );
+      }
+    }
+  });
+
   it('is sorted newest first', () => {
     const dates = incidents.map((i) => i.dateMissing);
     expect(dates).toEqual(dates.slice().sort().reverse());
@@ -123,6 +137,12 @@ describe('incident geometry', () => {
     expect(formatDistance(444)).toBe('440 m');
     expect(formatDistance(1234)).toBe('1.2 km');
     expect(formatDistance(23456)).toBe('23 km');
+  });
+
+  it('labels sources by publisher rather than title', () => {
+    expect(getSourceLabel({ title: 'Named Person found', url: 'https://www.nps.gov/x' })).toBe(
+      'nps.gov',
+    );
   });
 
   it('maps categories to behavior hierarchies', () => {

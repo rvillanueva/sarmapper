@@ -69,7 +69,7 @@
       "lat": 42.6885,
       "lng": -123.7773,
       "type": "last_sighting",
-      "description": "Family's snowbound car on BLM Road 34-8-36, where James Kim left his wife and two daughters on foot on 2 Dec 2006 to seek help",
+      "description": "Family's snowbound car on BLM Road 34-8-36, where the father left his wife and two daughters on foot on 2 Dec 2006 to seek help",
       "precision": "published_coordinates",
       "uncertaintyM": 500,
       "derivation": "Coordinates published in the Wikipedia article 'James Kim' ({{coord|42.6885|N|123.7773|W|name=Location of Kim's family}}), read from the article wikitext. Wikipedia does not cite a primary source for the coordinate, hence the 500 m uncertainty."
@@ -84,7 +84,7 @@
       "derivation": "Coordinates published in the Wikipedia article 'James Kim' ({{coord|42.645575|N|123.723575|W|name=Location of Kim's Body}}). Cross-checked: the point is ~0.7 km from the USGS GNIS mouth of Big Windy Creek (42.65206, -123.72537; carto.nationalmap.gov geonames service), matching news reports of 'a half-mile from the Rogue River', and ~1.5 km from Black Bar Lodge (OSM Nominatim 42.65698, -123.73369), matching 'about one mile'."
     },
     "reportedDistance": "Wikipedia: he had walked about 16.2 miles (26 km); CBS News (6 Dec 2006): body 'about seven miles from his car'. Other contemporary reports cited in search results said about one mile straight-line.",
-    "summary": "The Kim family became stranded in snow on a remote BLM logging road off Bear Camp Road on 25-26 November 2006. After a week, James Kim set out on foot on 2 December to find help. He was found deceased in Big Windy Creek on 6 December, after backtracking along the road and descending the creek drainage.",
+    "summary": "A family of four became stranded in snow on a remote BLM logging road off Bear Camp Road on 25-26 November 2006. After a week, the father set out on foot on 2 December to find help. He was found deceased in Big Windy Creek on 6 December, after backtracking along the road and descending the creek drainage.",
     "notes": "Category: stranded motorist who left the vehicle on foot (family of four stranded; he travelled alone, so groupSize=1). dateMissing is the day he left the car; the family had been overdue since 25 Nov. Sources conflict on car-to-body distance: early reports ranged from about one mile to seven miles; the straight-line distance between the two Wikipedia coordinates is ~6.5 km (4 mi), while his walked route was ~16 mi. The car coordinate is the least certain element. The official Oregon State Sheriffs' Association review was not located online during this research.",
     "sources": [
       {
@@ -135,7 +135,7 @@
       "derivation": "No coordinates published. Rossmo, Velarde & Mahood (J. Search & Rescue 6(1), 2023) state the spot was 'about 3.9 miles (6.3 km) north of Quail Mountain ... and 7.6 miles (12.2 km) northwest of his parked vehicle'. I intersected a 6.3 km circle around Quail Mountain (34.007231,-116.2413963, GNIS coordinates as given in Wikipedia 'Quail Mountain (California)') with a 12.2 km circle around the Juniper Flats parking area (OSM, above) and took the northern solution (bearing 356 deg from Quail Mtn, 323 deg from the vehicle, matching 'north' and 'northwest')."
     },
     "reportedDistance": "7.6 miles (12.2 km) northwest of his parked vehicle (Rossmo, Velarde & Mahood 2023)",
-    "summary": "Bill Ewasko, 65, visiting from Georgia, went on a solo day hike on 24 June 2010; his rental car was found two days later at the Juniper Flats Trailhead and a large official search plus years of volunteer searching found nothing. Hikers discovered his remains in February 2022 on a ridge saddle about 7.6 miles north-west of the car, close to the 10.6-mile radius of a single cell-phone ping recorded during the original search.",
+    "summary": "A 65-year-old man visiting from Georgia went on a solo day hike on 24 June 2010; his rental car was found two days later at the Juniper Flats Trailhead and a large official search plus years of volunteer searching found nothing. Hikers discovered his remains in February 2022 on a ridge saddle about 7.6 miles north-west of the car, close to the 10.6-mile radius of a single cell-phone ping recorded during the original search.",
     "notes": "Found point is a two-distance trilateration from published offsets, not a published coordinate; rounding of the stated distances gives roughly +/-300-500 m. Some news reports instead placed the find 'near the Panorama Loop / Bigfoot (Burro) trails' in the park's north-west corner, which conflicts with the JSAR paper; I followed the paper (co-authored by Tom Mahood, with site photos and map). Exact day of discovery in February 2022 was not confirmed in sources I opened.",
     "sources": [
       {
@@ -187,7 +187,7 @@
     },
     "reportedDistance": "'about two miles east of First Water Trailhead' (Kollenborn); computed straight-line to Yellow Peak summit 4.1 km / 2.6 mi",
     "summary": "Three men from Salt Lake City (reported ages 67, 62 and 51) entered the Superstition Wilderness from First Water Trailhead in early July 2010 to look for the Lost Dutchman mine and did not return; a summer search found nothing. In January 2011 a prospector found two sets of remains on the NNE slope of Yellow Peak, and Superstition Search and Rescue located the third about half a mile to the north ten days later.",
-    "notes": "Single found point used (the first discovery site); the third man was found 'about .51 miles N of Yellow Peak' in one Kollenborn post and 'about 3/4 mile north of the first site' in another. Dates conflict slightly: Kollenborn gives 6 July 2010 for the disappearance and 5 Jan 2011 for the first find; Deseret News says the car was found 11 July and the remains were found 7 Jan 2011. Computed distance (2.6 mi) is somewhat more than the 'about two miles' reported. Spelling varies (Ardean/Adrean, Merworth/Meriworth). They were treasure hunters on foot; 'hiker' chosen as closest category.",
+    "notes": "Single found point used (the first discovery site); the third man was found 'about .51 miles N of Yellow Peak' in one Kollenborn post and 'about 3/4 mile north of the first site' in another. Dates conflict slightly: Kollenborn gives 6 July 2010 for the disappearance and 5 Jan 2011 for the first find; Deseret News says the car was found 11 July and the remains were found 7 Jan 2011. Computed distance (2.6 mi) is somewhat more than the 'about two miles' reported. They were treasure hunters on foot; 'hiker' chosen as closest category.",
     "sources": [
       {
         "title": "Tom Kollenborn Chronicles: A Deadly Vision",
@@ -237,7 +237,7 @@
       "derivation": "Bangor Daily News (citing the Maine Warden Service report) places the site 'about 3,500 feet east of Redington Pond's eastern shore, north of the AT'. Redington Pond from OpenStreetMap Nominatim (https://nominatim.openstreetmap.org/search?q=Redington Pond, Maine&format=json) -> OSM way 304116200, bounding box lat 44.98306..44.98527, east edge lon -70.41522. Point computed 3,500 ft (1,067 m) due east of the east edge at the pond's mid-latitude. No coordinates are published in the sources opened."
     },
     "reportedDistance": "Press: 'two or three miles from where she was last seen'; site variously '3,000 feet' (Wikipedia), '3,000 yards' or 'two miles' (NBC) from the trail",
-    "summary": "Largay, a 66-year-old Appalachian Trail thru-hiker, was last seen at Poplar Ridge Lean-to on 22 July 2013; she stepped off the trail, became lost and texted (undelivered) that she was lost. She camped on a knoll and survived at least into August 2013. A forestry surveyor found her campsite and remains on Navy land on 14 October 2015.",
+    "summary": "A 66-year-old Appalachian Trail thru-hiker was last seen at Poplar Ridge Lean-to on 22 July 2013; she stepped off the trail, became lost and texted (undelivered) that she was lost. She camped on a knoll and survived at least into August 2013. A forestry surveyor found her campsite and remains on Navy land on 14 October 2015.",
     "notes": "Sources conflict on the site's distance from the AT (about 3,000 ft per Wikipedia; '3,000 yards'/'two miles' in some press). The found point is derived from the Redington Pond offset, not published coordinates. The lean-to is the last confirmed sighting; the point where she actually left the trail (believed further north along the AT, 'somewhere north of woods road' per her text) is not pinned here. One search snippet gave 11 Oct 2015 as discovery date; Wikipedia and Bangor Daily News say 14 Oct 2015. The Maine IFW release pages returned HTTP 403 and were not read directly.",
     "sources": [
       {
@@ -282,14 +282,14 @@
       "lat": 43.40742,
       "lng": -113.57674,
       "type": "subject_found",
-      "description": "Amy Linkert's body, in open lava field '1.5 miles west of the Tree Molds Trail and 2 miles southwest of the Tree Molds parking lot' (NPS)",
+      "description": "First subject's body, in open lava field '1.5 miles west of the Tree Molds Trail and 2 miles southwest of the Tree Molds parking lot' (NPS)",
       "precision": "estimated_from_description",
       "uncertaintyM": 800,
       "derivation": "Computed as a 2.0 mile (3,219 m) offset on bearing 225 deg (south-west) from the Tree Molds parking lot coordinate above. The NPS bearing is a compass-point description, so +/-800 m."
     },
     "reportedDistance": "2 miles southwest of the Tree Molds parking lot (NPS release, 26 Sep 2013)",
-    "summary": "Two friends from the Boise area were last seen on 19 September 2013 at a campground in Arco and were reported missing on 24 September; their vehicle was at the Tree Molds Trailhead. Amy Linkert was found deceased in the lava field on 25 September, with exposure the believed cause. Dr. Jo Elliott-Blakeslee, 63, was found by helicopter on 22 October about one mile from Linkert's location, in lava fields north and west of the Tree Molds Trail.",
-    "notes": "The found point is for Linkert only. Elliott-Blakeslee's location is documented only as 'approximately one mile' from Linkert's with no bearing, so it is not mapped. The day they actually started hiking is not documented; dateMissing is the last confirmed sighting. Linkert's age is given as 69 (one day short of 70) by NPS, 70 in some news reports. The first body found was initially misidentified as Elliott-Blakeslee.",
+    "summary": "Two friends from the Boise area were last seen on 19 September 2013 at a campground in Arco and were reported missing on 24 September; their vehicle was at the Tree Molds Trailhead. One of them, aged 69, was found deceased in the lava field on 25 September, with exposure the believed cause. The other, aged 63, was found by helicopter on 22 October about one mile from the first location, in lava fields north and west of the Tree Molds Trail.",
+    "notes": "The found point is for the first subject located only. The second subject's location is documented only as 'approximately one mile' from the first with no bearing, so it is not mapped. The day they actually started hiking is not documented; dateMissing is the last confirmed sighting. The first subject's age is given as 69 (one day short of 70) by NPS, 70 in some news reports.",
     "sources": [
       {
         "title": "Lost Hikers - NPS Craters of the Moon news release (26 Sep 2013)",
@@ -335,7 +335,7 @@
       "derivation": "NPS release: 'lying below a steep cliff band near Inspiration Point'. Coordinates of Inspiration Point from OSM Nominatim (cliff way 955903880: 43.7671041, -110.7480415)."
     },
     "reportedDistance": null,
-    "summary": "Will Cornyn, 36, of San Francisco left the south-east shore of Jenny Lake on the afternoon of 20 July 2014 for a solo day hike toward Lake Solitude and did not return to his campsite. His girlfriend reported him overdue the next day and more than 70 searchers were deployed. On 22 July a search team found him deceased below a cliff band near Inspiration Point, after an apparent fall.",
+    "summary": "A 36-year-old man from San Francisco left the south-east shore of Jenny Lake on the afternoon of 20 July 2014 for a solo day hike toward Lake Solitude and did not return to his campsite. His girlfriend reported him overdue the next day and more than 70 searchers were deployed. On 22 July a search team found him deceased below a cliff band near Inspiration Point, after an apparent fall.",
     "notes": "Found location is close to his outbound route (the Jenny Lake / Cascade Canyon trail passes Inspiration Point), well short of his stated destination.",
     "sources": [
       {
@@ -382,7 +382,7 @@
       "derivation": "NHPR / NH Fish and Game: body found 'near Star Lake between Mount Madison and Mount Adams'; AMC: 'off the Star Lake Trail'. Coordinates are those of Star Lake from OpenStreetMap Nominatim (https://nominatim.openstreetmap.org/search?q=Star Lake, New Hampshire&format=json) -> OSM way 118381938. Exact spot not published in sources opened."
     },
     "reportedDistance": "'A little over four miles' of trail from the trailhead to the first beacon position (NHPR)",
-    "summary": "Matrosova set out alone before dawn on 15 February 2015 for a winter Presidential traverse in extreme cold and wind. She activated a personal locator beacon at about 3:30 p.m.; the first signal placed her on the Star Lake Trail, but later signals were scattered over roughly a mile. Rescuers found her the next afternoon near Star Lake; she had died of exposure.",
+    "summary": "A 32-year-old woman set out alone before dawn on 15 February 2015 for a winter Presidential traverse in extreme cold and wind. She activated a personal locator beacon at about 3:30 p.m.; the first signal placed her on the Star Lake Trail, but later signals were scattered over roughly a mile. Rescuers found her the next afternoon near Star Lake; she had died of exposure.",
     "notes": "Beacon coordinates are described but not published numerically in the sources opened. Later beacon fixes were scattered (one below tree line) and misdirected one team; the first fix proved accurate. Wikipedia has no article at the URL tried.",
     "sources": [
       {
@@ -535,7 +535,7 @@
       "derivation": "Location is from the family's account reported by Peninsula Daily News ('near Hoh Lake', clothes 'scattered along a ridge line near Hoh Lake'); NPS said only 'a very remote area' of the park wilderness. Coordinates are Hoh Lake itself from OSM Nominatim (way 37750284: 47.8986805, -123.7865549); the actual ridge position is not published."
     },
     "reportedDistance": "Peninsula Daily News: Hoh Lake is 'about 10 miles from the Sol Duc trailhead' (trail distance, not from the bicycle)",
-    "summary": "Jacob Gray, 22, left Port Townsend by bicycle on 5 April 2017; his bike, trailer and gear were found the next day beside Sol Duc Hot Springs Road in Olympic National Park. Searches of the Sol Duc River corridor found no trace. On 10-11 August 2018 a park field crew and rangers found clothing, equipment and skeletal remains high in the park near Hoh Lake, later identified as his.",
+    "summary": "A 22-year-old man left Port Townsend by bicycle on 5 April 2017; his bike, trailer and gear were found the next day beside Sol Duc Hot Springs Road in Olympic National Park. Searches of the Sol Duc River corridor found no trace. On 10-11 August 2018 a park field crew and rangers found clothing, equipment and skeletal remains high in the park near Hoh Lake, later identified as his.",
     "notes": "The found location rests on the family's statement; the park declined to confirm it at the time, so uncertainty is large (the upper end of the acceptable range). Category set to 'other': he was a touring cyclist who left his bike at the roadside and travelled on foot. Remains: gear found 10 Aug, skeletal remains 11 Aug 2018.",
     "sources": [
       {
@@ -586,7 +586,7 @@
       "derivation": "IOPC report locates the clothing 'in a field north of the mile markers by Blackers Hole' and the body ~300 m from it. Coordinates = OSM natural=cliff way 237105111 'Blacker's Hole' via Photon/OSM geocoder (https://photon.komoot.io/api/?q=Blackers Hole)."
     },
     "reportedDistance": "~2,365 m (1.47 miles) on foot from Priests Road to the scene (IOPC timed walk); clothing ~2,000 m from the Morrison Road place last seen",
-    "summary": "Gaia Pope-Sutherland, 19, who had severe epilepsy and was in acute mental distress, ran from her aunt's home in Swanage on the afternoon of 7 November 2017. Her clothing was found by members of the public in a clifftop field on 16 November and police search officers found her body in dense gorse nearby on 18 November. The inquest concluded she died of hypothermia, probably within about 18 hours of going missing.",
+    "summary": "A 19-year-old woman who had severe epilepsy and was in acute mental distress ran from her aunt's home in Swanage on the afternoon of 7 November 2017. Her clothing was found by members of the public in a clifftop field on 16 November and police search officers found her body in dense gorse nearby on 18 November. The inquest concluded she died of hypothermia, probably within about 18 hours of going missing.",
     "notes": "Category 'other': she was an adult in a mental-health/medical crisis (not well described by 'despondent'). The IOPC report describes the path as 'the Zig Zag' coastal path; press described the site as between Dancing Ledge and Anvil Point.",
     "sources": [
       {
@@ -633,7 +633,7 @@
       "derivation": "NPS gives direction (south-west of the summit) but no distance, so the point is the Mount Meeker summit itself (OSM Nominatim node 358912567: 40.2484361, -105.6049383) with a 500 m radius; the true location lies in the south-west part of that circle."
     },
     "reportedDistance": null,
-    "summary": "Brian Perri, 38, of Fort Collins texted a friend a photo from the summit of Mount Meeker on 30 June 2018 and did not return from his day hike. He was reported missing on 5 July and his car was found at the Sandbeach Lake Trailhead. A climbing ranger found his body on 28 July south-west of the summit; he had apparently fallen 25-40 feet.",
+    "summary": "A 38-year-old man from Fort Collins texted a friend a photo from the summit of Mount Meeker on 30 June 2018 and did not return from his day hike. He was reported missing on 5 July and his car was found at the Sandbeach Lake Trailhead. A climbing ranger found his body on 28 July south-west of the summit; he had apparently fallen 25-40 feet.",
     "notes": "The last confirmed position is actually the summit (the texted photo), only a short distance from where he was found; the vehicle is used as the LKP/initial planning point. NPS first reported the body as north-west of the summit and then corrected this to south-west; some news outlets retain the uncorrected direction.",
     "sources": [
       {
@@ -680,8 +680,8 @@
       "derivation": "NPS release: 'Huggins Creek drainage ... approximately two miles from the Clingmans Dome parking area and 3/4 mile south of the Appalachian Trail'; Blue Ridge Outdoors adds 'west' and 'near the headwaters' of the creek, near Loggy Ridge. Coordinates are the upstream end of Huggins Creek in OSM (way 43411584, via Nominatim lookup with polygon_geojson), which is 3.5 km (2.2 mi) west of the parking area - consistent with the release."
     },
     "reportedDistance": "About 2 miles from the Clingmans Dome parking area (NPS); no LKP-to-find distance stated",
-    "summary": "Clements was hiking back from Andrews Bald with her daughter on 25 September 2018 when the two separated about a quarter mile from the bald; she never reached the Clingmans Dome parking lot. After a week-long search her body was found on 2 October off-trail in the Huggins Creek drainage. Foul play was not suspected.",
-    "notes": "NPS spells the name 'Mitzie'; some media use 'Mitzi'. Blue Ridge Outdoors renders the creek as 'Higgins Creek'; NPS says Huggins Creek. The NPS release gives no compass direction ('west' comes from Blue Ridge Outdoors). Both points are derived from descriptions, not published coordinates.",
+    "summary": "A 53-year-old woman was hiking back from Andrews Bald with her daughter on 25 September 2018 when the two separated about a quarter mile from the bald; she never reached the Clingmans Dome parking lot. After a week-long search her body was found on 2 October off-trail in the Huggins Creek drainage. Foul play was not suspected.",
+    "notes": "Blue Ridge Outdoors renders the creek as 'Higgins Creek'; NPS says Huggins Creek. The NPS release gives no compass direction ('west' comes from Blue Ridge Outdoors). Both points are derived from descriptions, not published coordinates.",
     "sources": [
       {
         "title": "NPS news release: Body of Missing Woman Found",
@@ -731,7 +731,7 @@
       "derivation": "NPS release names The Trough at ~12,300 ft. Coordinates are the OSM Nominatim point for the gully 'The Trough' (way 1229909362: 40.2577418, -105.6226203); the 12,300 ft spot is in the lower gully, so the exact position along the gully is uncertain."
     },
     "reportedDistance": null,
-    "summary": "Ryan Albert, 30, of Marlton, New Jersey, was last seen on 4 October 2018 near Granite Pass heading for the Keyhole on Longs Peak. The search was suspended in November 2018 without finding him. Rangers located his body in The Trough at about 12,300 ft on 30 May 2019 after finding a matching glove nearby.",
+    "summary": "A 30-year-old man from Marlton, New Jersey, was last seen on 4 October 2018 near Granite Pass heading for the Keyhole on Longs Peak. The search was suspended in November 2018 without finding him. Rangers located his body in The Trough at about 12,300 ft on 30 May 2019 after finding a matching glove nearby.",
     "notes": "The release does not say where his vehicle was parked. Elevation at the gazetteer point was not verified against 12,300 ft.",
     "sources": [
       {
@@ -778,7 +778,7 @@
       "derivation": "Sources say 'near the Montenegro Springs area'. Coordinates from OpenStreetMap Nominatim (https://nominatim.openstreetmap.org/search?q=...&format=json) for 'Montenegro Springs, California' -> natural=spring 'Montenegro Spring' (OSM node 4469568341): 37.2949774,-118.1957723. Source wording is 'near', so a 1 km radius is assigned."
     },
     "reportedDistance": "Dog found about 2.5 miles from where she disappeared; she was found near/below that spot (Fox6/CNN). Computed straight-line campground-to-spring: 4.4 km / 2.7 mi",
-    "summary": "Sheryl Powell, 60, vanished from Grandview Campground in the Bristlecone Pine Forest area on 12 July 2019 while walking her dog. After a four-day search her dog was located about 2.5 miles away, and she was found alive shortly afterwards near Montenegro Springs.",
+    "summary": "A 60-year-old woman vanished from Grandview Campground in the Bristlecone Pine Forest area on 12 July 2019 while walking her dog. After a four-day search her dog was located about 2.5 miles away, and she was found alive shortly afterwards near Montenegro Springs.",
     "notes": "Found point is the named spring itself; reports only say 'near the Montenegro Springs area'.",
     "sources": [
       {
@@ -829,7 +829,7 @@
       "derivation": "NPS release: found 'only 3/4 of a mile from the point last seen' near the Cataloochee Divide Trail, after fresh footprints were found 'leading toward the Ferguson Cabin'. NO BEARING IS PUBLISHED: the point is placed 0.75 mi (1,207 m) from The Swag along the straight line toward Ferguson Cabin (OSM way 237614367, 35.58176, -83.07275, via Nominatim) as an assumption. Only the distance is sourced."
     },
     "reportedDistance": "About 3/4 mile from the point last seen (NPS)",
-    "summary": "Lynch, a 58-year-old visitor with dementia, walked away from The Swag resort on the park boundary on 27 July 2019. Grid searchers found his hat and sunglasses about 1,600 feet southeast of the Cataloochee Divide Trail and then fresh footprints; he answered searchers' calls and was found alert and responsive on 31 July after four nights out.",
+    "summary": "A 58-year-old visitor with dementia walked away from The Swag resort on the park boundary on 27 July 2019. Grid searchers found his hat and sunglasses about 1,600 feet southeast of the Cataloochee Divide Trail and then fresh footprints; he answered searchers' calls and was found alert and responsive on 31 July after four nights out.",
     "notes": "The found point's direction from the LKP is an assumption (toward Ferguson Cabin); treat only the 3/4-mile distance as reliable. The hat/sunglasses clue was reported southeast of the trail, which could indicate a different bearing.",
     "sources": [
       {
@@ -880,7 +880,7 @@
       "derivation": "No coordinates published. Computed as a 2.5 km offset on a bearing of 045 deg from the OSM resort node, using the police-stated distance (2.5 km) and an inquest witness's description of the site as 'roughly north-east of The Dusun Resort'."
     },
     "reportedDistance": "About 2.5 km from the resort (police); other reports say about 2 km / 1.9 km",
-    "summary": "Nóra Quoirin, a 15-year-old with learning and physical disabilities, disappeared from her family's cottage at The Dusun resort the night they arrived. After a ten-day search her body was found by volunteer hikers beside a stream in steep plantation terrain about 2.5 km away. A Malaysian coroner ruled in January 2021 that the death was most likely misadventure with no third-party involvement.",
+    "summary": "A 15-year-old with learning and physical disabilities disappeared from her family's cottage at The Dusun resort the night they arrived. After a ten-day search her body was found by volunteer hikers beside a stream in steep plantation terrain about 2.5 km away. A Malaysian coroner ruled in January 2021 that the death was most likely misadventure with no third-party involvement.",
     "notes": "Found location is an estimate from distance + rough direction only; treat as approximate. Reported distances vary between about 2 km and 2.5 km. Category chosen by age; she had holoprosencephaly and significant cognitive and mobility limitations, which is relevant to lost-person behaviour modelling.",
     "sources": [
       {
@@ -927,7 +927,7 @@
       "derivation": "Sources name the Belvedere di Ciolandrea area. Coordinates = OSM tourism=viewpoint node 1307602407 'Pianoro di Ciolandrea' via OpenStreetMap Nominatim (https://nominatim.openstreetmap.org/search?q=...&format=json) q=Belvedere di Ciolandrea; the ravine is below/near the viewpoint, exact spot not published."
     },
     "reportedDistance": null,
-    "summary": "Simon Gautier, a French hiker living in Rome, set out alone from Scario on 9 August 2019 on a coastal trek. That morning he phoned emergency services saying he had lost the path, fallen down a slope and broken both legs, but could not say where he was; the phone cell covered a very large area. Alpine rescue teams found his body nine days later in a ravine near the Belvedere di Ciolandrea; he is believed to have died within about an hour of the call.",
+    "summary": "A 27-year-old French hiker living in Rome set out alone from Scario on 9 August 2019 on a coastal trek. That morning he phoned emergency services saying he had lost the path, fallen down a slope and broken both legs, but could not say where he was; the phone cell covered a very large area. Alpine rescue teams found his body nine days later in a ravine near the Belvedere di Ciolandrea; he is believed to have died within about an hour of the call.",
     "notes": "The emergency call could only be localised to a cell area of roughly 143 sq km between Policastro, Scario and Punta degli Infreschi, so no usable cell-ping point exists. Last CCTV sighting was at Policastro Bussentino station on 8 Aug. Some reports give 8 Aug as the date he went missing; the emergency call was on 9 Aug.",
     "sources": [
       {
@@ -974,7 +974,7 @@
       "derivation": "Sources name the top of Darwin Glacier, just below Mount Darwin. Coordinates from OpenStreetMap Nominatim (https://nominatim.openstreetmap.org/search?q=...&format=json) for 'Darwin Glacier' -> natural=glacier, Fresno County, California (OSM way 905874479) centroid: 37.1708627,-118.6770629. Mount Darwin summit (OSM node 358797495) is 37.16713,-118.67247, c. 580 m away, so the 'top of the glacier' lies within the stated radius."
     },
     "reportedDistance": null,
-    "summary": "Alan Stringer, 40, left for a solo day hike in the Bishop area on 3 November 2019 without telling anyone his route, and his vehicle was found at North Lake. After a multi-day search, Sequoia and Kings Canyon National Park staff located his body on 7 November at the top of the Darwin Glacier, just below Mount Darwin.",
+    "summary": "A 40-year-old man left for a solo day hike in the Bishop area on 3 November 2019 without telling anyone his route, and his vehicle was found at North Lake. After a multi-day search, Sequoia and Kings Canyon National Park staff located his body on 7 November at the top of the Darwin Glacier, just below Mount Darwin.",
     "notes": "Computed straight-line distance from North Lake to the glacier is 8.8 km over the Sierra crest (Lamarck Col). He carried an ice axe and crampons, so 'climber' could also be argued; sources describe him as a hiker equipped for a day hike. Date missing is the day he set out (reported missing 4 Nov).",
     "sources": [
       {
@@ -1025,7 +1025,7 @@
       "derivation": "Coroner's findings name Pyke Creek gorge but give no coordinates. Coordinates = representative point of OSM waterway relation 9501018 'Pyke Creek' via OpenStreetMap Nominatim (https://nominatim.openstreetmap.org/search?q=...&format=json) q=Pyke Creek; position along the creek is not known, hence large uncertainty."
     },
     "reportedDistance": "Body ~1.5 km from the last GPS-watch position and ~800 m downstream of her boots (coroner)",
-    "summary": "Stephanie Simpson climbed the Brewster Track from the Fantail Falls car park to Brewster Hut on 8 February 2020, continued towards Mt Armstrong and the Brewster Glacier, then descended into the headwall of Pyke Creek. Her GPS watch stopped recording in the gorge at 18:05. Searchers found her boots and pack, and then her body in the Pyke Creek gorge on 14 February; the coroner found she drowned after a fall.",
+    "summary": "A 32-year-old woman climbed the Brewster Track from the Fantail Falls car park to Brewster Hut on 8 February 2020, continued towards Mt Armstrong and the Brewster Glacier, then descended into the headwall of Pyke Creek. Her GPS watch stopped recording in the gorge at 18:05. Searchers found her boots and pack, and then her body in the Pyke Creek gorge on 14 February; the coroner found she drowned after a fall.",
     "notes": "A later, more precise last known point exists (GPS watch track ending in the Pyke Creek gorge at 18:05, shown on a map in the coroner's findings) but no coordinates are published. Brewster Hut (reached 12:34, left 13:09) is OSM way 1027254454 at -44.08783, 169.41227.",
     "sources": [
       {
@@ -1072,7 +1072,7 @@
       "derivation": "Sources say remains were near the path below the Port de la Glère on the French side. Coordinates = OSM node 4293325889 'Port de la Glère' via OpenStreetMap Nominatim (https://nominatim.openstreetmap.org/search?q=...&format=json) q=Port de la Glera; exact spot below the pass not published."
     },
     "reportedDistance": "'a few kilometres to the west of where Dingley was last seen' (Wikipedia)",
-    "summary": "Esther Dingley was on a solo multi-day trek from Benasque when she last made contact from the summit of Pic de Sauvegarde on the afternoon of 22 November 2020. A skull fragment was found by mountain runners near the Port de la Glère in late July 2021, and her partner located her body and equipment nearby on 9 August 2021. French investigators concluded she died in an accidental fall of roughly 30 m.",
+    "summary": "A 37-year-old woman was on a solo multi-day trek from Benasque when she last made contact from the summit of Pic de Sauvegarde on the afternoon of 22 November 2020. A skull fragment was found by mountain runners near the Port de la Glère in late July 2021, and her partner located her body and equipment nearby on 9 August 2021. French investigators concluded she died in an accidental fall of roughly 30 m.",
     "notes": "First remains (skull fragment) found ~23 July 2021 and DNA-confirmed 30 July; dateFound is the date the body was located. She was also seen by descending hikers at about 15:00 on her way up. Her van remained in Benasque (Spain). LKP summit lies on the border; found location is in France.",
     "sources": [
       {
@@ -1119,8 +1119,8 @@
       "derivation": "Source (Fox LA quoting LASD) says he was found 'near Twin Peaks East and Triplet Rocks'. I took the midpoint of the two named features from OpenStreetMap Nominatim (https://nominatim.openstreetmap.org/search?q=...&format=json): 'Twin Peaks' natural=peak (OSM node 358795142) 34.3158342,-117.9267310 and 'Triplet Rocks' natural=peak (OSM node 3861306047) 34.3017464,-117.9033884 (2.66 km apart); the uncertainty radius covers both."
     },
     "reportedDistance": null,
-    "summary": "Rene Compean, 45, became lost on a solo day hike on 12 April 2021 and texted a friend a photo of his legs dangling over a canyon before his phone died. A volunteer geolocated the photo from satellite imagery and passed coordinates to the sheriff's department; a helicopter crew found him alive the next afternoon on a ridge near Twin Peaks East and Triplet Rocks, reportedly within about 1.2 km of the suggested coordinates.",
-    "notes": "The volunteer's (Ben Kuo's) coordinates were tweeted at the time, but none of the articles I could open reproduced them, so they are not used here; a search-result snippet quoted them as 34 19.051'N 117 53.996'W (unverified - that point lies c. 1.7 km NE of my midpoint, so the true location may be towards the eastern part of my uncertainty circle or slightly beyond it). OSM 'Twin Peaks' node may be the west or east summit.",
+    "summary": "A 45-year-old man became lost on a solo day hike on 12 April 2021 and texted a friend a photo of his legs dangling over a canyon before his phone died. A volunteer geolocated the photo from satellite imagery and passed coordinates to the sheriff's department; a helicopter crew found him alive the next afternoon on a ridge near Twin Peaks East and Triplet Rocks, reportedly within about 1.2 km of the suggested coordinates.",
+    "notes": "The volunteer's coordinates were tweeted at the time, but none of the articles I could open reproduced them, so they are not used here; a search-result snippet quoted them as 34 19.051'N 117 53.996'W (unverified - that point lies c. 1.7 km NE of my midpoint, so the true location may be towards the eastern part of my uncertainty circle or slightly beyond it). OSM 'Twin Peaks' node may be the west or east summit.",
     "sources": [
       {
         "title": "Fox LA: Hiker missing in Angeles National Forest found safe after community member pinpoints location from photo",
@@ -1217,7 +1217,7 @@
       "derivation": "NH Fish and Game (via NHPR, The Trek): found on the Gulfside Trail near Mount Clay at 10:38 p.m.; Yankee Magazine: about 15 feet off the Gulfside Trail near its junction with the Jewell Trail. Coordinates are the upper (Gulfside) end of the Jewell Trail in OSM (way 118667346, via Nominatim lookup with polygon_geojson)."
     },
     "reportedDistance": null,
-    "summary": "Chen was attempting a solo Presidential Traverse on 18 June 2022 in winter-like weather with 80 mph gusts. He texted his wife that afternoon that he was cold, wet and could not go on; she called Fish and Game at about 6:30 p.m. Rescuers reached him at 10:38 p.m., unresponsive and severely hypothermic, and carried him to the Mount Washington summit; he was pronounced dead at hospital.",
+    "summary": "A 53-year-old man was attempting a solo Presidential Traverse on 18 June 2022 in winter-like weather with 80 mph gusts. He texted his wife that afternoon that he was cold, wet and could not go on; she called Fish and Game at about 6:30 p.m. Rescuers reached him at 10:38 p.m., unresponsive and severely hypothermic, and carried him to the Mount Washington summit; he was pronounced dead at hospital.",
     "notes": "He was alive but unresponsive when rescuers reached him and died within hours, so the outcome is recorded as deceased. He had camped the previous night at a tent site off the Valley Way (not located in the gazetteers queried), so the route origin is the Valley Way side; the LKP used here is his last documented position rather than a trailhead. His own texts placed him 'about a mile from Lakes of the Clouds Hut' at 5:30 p.m.",
     "sources": [
       {
@@ -1268,7 +1268,7 @@
       "derivation": "NH Fish and Game (via Boston.com and other press): tracks and belongings found 'at the headwaters of Lafayette Brook', body found on 'the northwest side of Mount Lafayette', reported as near the headwaters, 3/4 mile from the trail. Coordinates are the upstream end of Lafayette Brook in OSM (way 404365157, via Nominatim lookup with polygon_geojson); this lies about 850 m NW of the Mount Lafayette summit (OSM node 357730240)."
     },
     "reportedDistance": "Found 'a little more than three miles from the start of the trail where she was dropped off' and about 3/4 mile from the trail (press citing NH Fish and Game)",
-    "summary": "Sotelo, 19, was dropped off at Lafayette Place Campground to hike Mount Lafayette and the Franconia Ridge alone, and did not return. Searchers found her tracks and belongings at the headwaters of Lafayette Brook on 22 November and her body nearby the following morning, the day she would have turned 20. Officials believe she lost the trail above tree line and died of exposure.",
+    "summary": "A 19-year-old woman was dropped off at Lafayette Place Campground to hike Mount Lafayette and the Franconia Ridge alone, and did not return. Searchers found her tracks and belongings at the headwaters of Lafayette Brook on 22 November and her body nearby the following morning, the day she would have turned 20. Officials believe she lost the trail above tree line and died of exposure.",
     "notes": "Exact recovery coordinates are not published; the point is the mapped head of Lafayette Brook. The 3/4-mile and 3-mile figures come from search-result summaries of press reports rather than a Fish and Game document read directly. Some reports give her age as 20. Only one source page was opened directly; NHPR (https://www.nhpr.org/nh-news/2022-11-23/body-of-missing-hiker-found-in-new-hampshire) and CBS Boston coverage were seen only as search-result summaries.",
     "sources": [
       {
@@ -1311,7 +1311,7 @@
       "derivation": "No coordinates published. Estimated as 500 m due west of the OSM natural=peak node 289110736 'Stob Coire nam Beith' (56.64564, -5.03689, via OpenStreetMap Nominatim (https://nominatim.openstreetmap.org/search?q=...&format=json)), based on Glencoe MRT's description: gully on the west side of the hill, ~800 m up the 1,107 m peak, above Fionn Ghleann."
     },
     "reportedDistance": null,
-    "summary": "Kyle Sambrook travelled to Glen Coe on 18 February 2023 intending to walk and wild camp with his beagle, and was last seen in the Lost Valley the next day. After a multi-day search Glencoe Mountain Rescue Team found him and his dog on 25 February in a gully on the west side of Stob Coire nam Beith. Rescuers believe he fell about 30 m in very poor weather, possibly while carrying the dog.",
+    "summary": "A 33-year-old man travelled to Glen Coe on 18 February 2023 intending to walk and wild camp with his beagle, and was last seen in the Lost Valley the next day. After a multi-day search Glencoe Mountain Rescue Team found him and his dog on 25 February in a gully on the west side of Stob Coire nam Beith. Rescuers believe he fell about 30 m in very poor weather, possibly while carrying the dog.",
     "notes": "Found point is an estimate from a verbal description (side of hill + altitude), not a published position. The vehicle location (Three Sisters car park, A82) could not be resolved in the gazetteers used; he had reportedly intended to climb Buachaille Etive Mòr, a different mountain.",
     "sources": [
       {
@@ -1362,7 +1362,7 @@
       "derivation": "NPS release: 'Mills Glacier, near the base of Lamb's Slide'. Coordinates are the OSM Nominatim point for Mills Glacier (way 694323906: 40.2553473, -105.6099254); OSM 'Lambs Slide' gully (way 694323907) is at 40.2545732, -105.6093309, about 100 m away."
     },
     "reportedDistance": null,
-    "summary": "Lucas Macaj, 23, of Colorado Springs set out from the Longs Peak Trailhead early on 12 May 2024 to climb the Keyhole Route and texted a friend from the summit at about 1 p.m. He was reported overdue that night. Searchers found his body on Mills Glacier near the base of Lamb's Slide on 16 May; the park said he appeared to have taken a significant fall.",
+    "summary": "A 23-year-old man from Colorado Springs set out from the Longs Peak Trailhead early on 12 May 2024 to climb the Keyhole Route and texted a friend from the summit at about 1 p.m. He was reported overdue that night. Searchers found his body on Mills Glacier near the base of Lamb's Slide on 16 May; the park said he appeared to have taken a significant fall.",
     "notes": "LKP is a self-reported position by text message, not a located cell ping. He started from the Longs Peak Trailhead (the alternative initial planning point).",
     "sources": [
       {
@@ -1409,7 +1409,7 @@
       "derivation": "Sources place the body beside the fence of the Agia Marina resort. Coordinates = OSM natural=bay node 'Αγία Μαρίνα' (node 1824082983) via OpenStreetMap Nominatim (https://nominatim.openstreetmap.org/search?q=...&format=json) q=Agia Marina Symi; the resort sits on this small bay."
     },
     "reportedDistance": "Body ~90 m (100 yd) from the Agia Marina restaurant; Pedi described as ~30 minutes' walk from Agia Marina",
-    "summary": "Michael Mosley left his wife and friends at Agios Nikolaos beach on Symi at about 13:30 on 5 June 2024 to walk back to Symi town in extreme heat, without his phone. CCTV recorded him passing through Pedi; he then took a path over rocky hillside towards Agia Marina. His body was found four days later on a slope beside the Agia Marina resort fence; the UK inquest recorded the cause of death as unascertainable.",
+    "summary": "A 67-year-old man left his wife and friends at Agios Nikolaos beach on Symi at about 13:30 on 5 June 2024 to walk back to Symi town in extreme heat, without his phone. CCTV recorded him passing through Pedi; he then took a path over rocky hillside towards Agia Marina. His body was found four days later on a slope beside the Agia Marina resort fence; the UK inquest recorded the cause of death as unascertainable.",
     "notes": "Reports differ on distance from the sea (about 10 m vs about 90 m). The point he departed from (Agios Nikolaos beach, OSM way 345279272, 36.61474, 27.86914) is an alternative initial planning point; Pedi CCTV is the later confirmed sighting. Further CCTV from Agia Marina itself reportedly showed him descending the slope near where he was found.",
     "sources": [
       {
@@ -1456,7 +1456,7 @@
       "derivation": "NPS release: 'one-third of a mile east of McPartland Peak'. Computed as a 536 m offset due east (bearing 90 deg) from the OSM Nominatim McPartland Mountain summit (48.6905284, -113.8637308)."
     },
     "reportedDistance": "Found one-third of a mile east of McPartland Peak (NPS)",
-    "summary": "Grant Marcuccio, 32, of Whitefish, Montana, left his hiking party on 18 August 2024 during an off-trail traverse from Heavens Peak to McPartland Peak, intending to summit McPartland alone and rejoin them at an agreed point. He did not arrive and a multi-agency search followed. Two Bear Air located his body on 25 August; the park said his injuries and the location indicated a fall.",
+    "summary": "A 32-year-old man from Whitefish, Montana, left his hiking party on 18 August 2024 during an off-trail traverse from Heavens Peak to McPartland Peak, intending to summit McPartland alone and rejoin them at an agreed point. He did not arrive and a multi-agency search followed. Two Bear Air located his body on 25 August; the park said his injuries and the location indicated a fall.",
     "notes": "He was with a party but was alone when he went missing, so groupSize=1. The separation point is not published, so the LKP radius is large. The peak is 'McPartland Mountain' in gazetteers and 'McPartland Peak' in NPS releases.",
     "sources": [
       {
@@ -1503,7 +1503,7 @@
       "derivation": "NSW Police/SES: 'off the circuit walk near Blue Lake'. Coordinates = OSM lake way 29276122 'Blue Lake' via OpenStreetMap Nominatim (https://nominatim.openstreetmap.org/search?q=...&format=json) q=Blue Lake, New South Wales; exact position relative to the lake not published."
     },
     "reportedDistance": "'around 10 km as the crow flies from the campground' / 'about 10 km from where he was last seen'",
-    "summary": "Hadi Nazari separated from two friends to take photographs while descending the Hannels Spur Trail on 26 December 2024 and did not arrive at the Geehi campground. A 13-day search by more than 300 people found his hiking poles and rubbish near Kosciuszko Creek and a campfire site with camera gear near the Geehi River. He was found alive and in good condition by hikers near Blue Lake on 8 January 2025.",
+    "summary": "A 23-year-old man separated from two friends to take photographs while descending the Hannels Spur Trail on 26 December 2024 and did not arrive at the Geehi campground. A 13-day search by more than 300 people found his hiking poles and rubbish near Kosciuszko Creek and a campfire site with camera gear near the Geehi River. He was found alive and in good condition by hikers near Blue Lake on 8 January 2025.",
     "notes": "LKP caveat: the published point last seen is only 'descending the Hannels Spur Trail' (a long, steep track with about 1,800 m of elevation change), so the campground meeting point is used as the IPP; the true point last seen may be several km to the south-east along the trail. Straight-line distance from the campground to the Blue Lake gazetteer point is ~12.5 km versus the reported ~10 km, suggesting he was found somewhat west of the lake or that the figure was rounded/measured from the point last seen. Intermediate clue locations (Kosciuszko Creek, Geehi River campfire) are named but not pinned down.",
     "sources": [
       {
