@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { MapPin, BarChart3, Download, Info, X } from "lucide-react";
+import { MapPin, BarChart3, Database, Download, Info, X } from "lucide-react";
 import { useAppStore } from "../store/appStore";
 import BehaviorProfiles from "../services/statistics/StatisticalBehaviorProfiles";
 import { downloadGPX, downloadKML } from "../actions/downloadActions";
@@ -9,8 +9,9 @@ import MarkerManager from "./MarkerManager";
 import Subscribe from "./Subscribe";
 import ProfileSelector from "./ProfileSelector";
 import BehaviorStats from "./BehaviorStats";
+import IncidentList from "./IncidentList";
 
-export type ModalType = "markers" | "behavior" | "export" | "about" | null;
+export type ModalType = "markers" | "behavior" | "incidents" | "export" | "about" | null;
 
 interface NavbarProps {
   setBehaviorByKeys: (keys: string[]) => void;
@@ -21,6 +22,7 @@ interface NavbarProps {
 const navItems = [
   { id: "markers" as const, label: "Markers", icon: MapPin },
   { id: "behavior" as const, label: "Behavior", icon: BarChart3 },
+  { id: "incidents" as const, label: "Incidents", icon: Database },
   { id: "export" as const, label: "Export", icon: Download },
   { id: "about" as const, label: "About", icon: Info },
 ];
@@ -191,6 +193,27 @@ export default function Navbar({
         </Dialog.Portal>
       </Dialog.Root>
 
+      {/* Incidents Modal */}
+      <Dialog.Root open={activeModal === "incidents"} onOpenChange={handleOpenChange}>
+        <Dialog.Portal>
+          <Dialog.Backdrop className="fixed inset-0 bg-ink/30 backdrop-blur-[2px] z-100" />
+          <Dialog.Popup className={modalPanelClass}>
+            <div className="flex items-center justify-between mb-5 pb-4 border-b border-rule">
+              <div>
+                <div className={eyebrowClass + " mb-1"}>Section 03</div>
+                <Dialog.Title className="font-serif text-2xl text-ink m-0 leading-none">
+                  Incidents
+                </Dialog.Title>
+              </div>
+              <Dialog.Close className="p-1 rounded-sm hover:bg-silver-light text-warm-gray hover:text-charcoal cursor-pointer transition-colors">
+                <X size={18} strokeWidth={1.5} />
+              </Dialog.Close>
+            </div>
+            <IncidentList onSelect={closeModal} />
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
+
       {/* Export Modal */}
       <Dialog.Root open={activeModal === "export"} onOpenChange={handleOpenChange}>
         <Dialog.Portal>
@@ -198,7 +221,7 @@ export default function Navbar({
           <Dialog.Popup className={`${modalPanelBase} max-w-sm`}>
             <div className="flex items-center justify-between mb-5 pb-4 border-b border-rule">
               <div>
-                <div className={eyebrowClass + " mb-1"}>Section 03</div>
+                <div className={eyebrowClass + " mb-1"}>Section 04</div>
                 <Dialog.Title className="font-serif text-2xl text-ink m-0 leading-none">
                   Export
                 </Dialog.Title>
