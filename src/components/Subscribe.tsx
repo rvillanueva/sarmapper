@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ghostButtonClass, inputClass, primaryButtonClass } from './ui';
 
 const LOOPS_FORM_URL =
   'https://app.loops.so/api/newsletter-form/cmoukeakw05640i1ejr2oq33w';
@@ -66,56 +67,54 @@ export default function Subscribe() {
 
   return (
     <div>
-      <div className="font-mono text-[10px] tracking-[0.18em] uppercase text-warm-gray mb-2">
-        Stay in the loop
-      </div>
-      <p className="text-[13px] text-slate-warm font-light mb-3 leading-relaxed">
+      <div className="text-[13px] font-medium text-ink">Stay in the loop</div>
+      <p className="text-[13px] text-slate-warm mt-0.5 mb-3 leading-relaxed">
         Sign up to hear about feature releases.
       </p>
 
       {status === 'success' ? (
         <div className="flex items-center justify-between">
-          <p className="text-[13px] text-slate-warm font-light leading-relaxed m-0">
+          <p className="text-[13px] text-charcoal leading-relaxed m-0">
             Thanks! We'll be in touch.
           </p>
           <button
             type="button"
             onClick={reset}
-            className="font-mono text-[10px] uppercase tracking-[0.14em] text-warm-gray hover:text-charcoal transition-colors cursor-pointer bg-transparent border-0 p-0"
+            className={`${ghostButtonClass} px-2 py-1 text-[12px]`}
           >
-            ← Back
+            Back
           </button>
         </div>
       ) : status === 'error' ? (
         <div className="flex items-center justify-between gap-3">
-          <p className="text-[13px] text-red-700 font-light leading-relaxed m-0">
+          <p className="text-[13px] text-red-700 leading-relaxed m-0">
             {errorMessage || 'Oops! Something went wrong, please try again'}
           </p>
           <button
             type="button"
             onClick={reset}
-            className="font-mono text-[10px] uppercase tracking-[0.14em] text-warm-gray hover:text-charcoal transition-colors cursor-pointer bg-transparent border-0 p-0 whitespace-nowrap"
+            className={`${ghostButtonClass} px-2 py-1 text-[12px] whitespace-nowrap`}
           >
-            ← Back
+            Back
           </button>
         </div>
       ) : (
         <form onSubmit={handleSubmit} noValidate>
-          <div className="flex">
+          <div className="flex gap-2">
             <input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               name="email"
-              placeholder="email@address"
+              placeholder="you@example.com"
               required
               disabled={status === 'loading'}
-              className="flex-1 rounded-l-sm border border-rule-strong border-r-0 bg-white px-3 py-2 font-mono text-[12px] text-charcoal outline-none focus:border-charcoal transition-colors placeholder:text-warm-gray disabled:opacity-60"
+              className={`${inputClass} flex-1 disabled:opacity-60`}
             />
             <button
               type="submit"
               disabled={status === 'loading'}
-              className="rounded-r-sm bg-ink px-4 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-white hover:bg-charcoal transition-colors cursor-pointer border-0 disabled:opacity-60 disabled:cursor-wait"
+              className={primaryButtonClass}
             >
               {status === 'loading' ? 'Please wait…' : 'Subscribe'}
             </button>

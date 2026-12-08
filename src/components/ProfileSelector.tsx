@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react';
 import { names } from '../data/behaviors';
 
 type LevelKey = 'profiles' | 'environments' | 'terrain';
@@ -47,18 +48,26 @@ function BehaviorSelector({ profiles, behavior, setBehaviorByKeys }: BehaviorSel
         </option>
       ));
     const selector = (
-      <div className="flex items-center gap-3 mb-2" key={levels[l]}>
-        <label className="w-28 shrink-0 font-mono text-[10px] uppercase tracking-[0.14em] text-warm-gray">
+      <label className="flex items-center gap-3" key={levels[l]}>
+        <span className="w-24 shrink-0 text-[13px] text-slate-warm">
           {levelNames[levels[l]]}
-        </label>
-        <select
-          className="flex-1 rounded-sm border border-rule-strong bg-white px-3 py-2 text-[13px] text-charcoal outline-none focus:border-charcoal transition-colors cursor-pointer font-light"
-          value={behavior.hierarchy[l]}
-          onChange={(evt) => handleChange(l, evt.target.value)}
-        >
-          {options}
-        </select>
-      </div>
+        </span>
+        <span className="relative flex-1">
+          <select
+            className="w-full appearance-none rounded-md border border-rule-strong bg-white pl-3 pr-8 py-2 text-[14px] text-ink outline-none transition-colors cursor-pointer hover:border-aluminum focus:border-charcoal"
+            value={behavior.hierarchy[l]}
+            onChange={(evt) => handleChange(l, evt.target.value)}
+          >
+            {options}
+          </select>
+          <ChevronDown
+            size={15}
+            strokeWidth={1.75}
+            aria-hidden
+            className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-warm-gray"
+          />
+        </span>
+      </label>
     );
     selectors.push(selector);
     if (children[behavior.hierarchy[l]]) {
@@ -71,7 +80,7 @@ function BehaviorSelector({ profiles, behavior, setBehaviorByKeys }: BehaviorSel
       {},
     ),
   });
-  return <div>{selectors}</div>;
+  return <div className="space-y-2">{selectors}</div>;
 }
 
 export default BehaviorSelector;

@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { X } from "lucide-react";
+import { Sparkles, X } from "lucide-react";
 import {
   bearingBetween,
   isValidLatLng,
@@ -11,6 +11,16 @@ import {
   type LatLng,
 } from "../utils/initialSetup";
 import { parseSearchDescription } from "../server/parseSearchDescription";
+import {
+  backdropClass,
+  closeButtonClass,
+  ghostButtonClass,
+  inputClass,
+  modalDescriptionClass,
+  modalPanelBase,
+  modalTitleClass,
+  primaryButtonClass,
+} from "./ui";
 
 export interface InitialSetupResult {
   behaviorKeys: string[];
@@ -26,9 +36,6 @@ interface Props {
   onSkip: () => void;
 }
 
-const eyebrowClass =
-  "font-mono text-[10px] tracking-[0.18em] uppercase text-warm-gray font-normal";
-
 export default function InitialSetupModal({
   open,
   defaultBehaviorKeys,
@@ -38,6 +45,7 @@ export default function InitialSetupModal({
   const [description, setDescription] = useState("");
   const [parsing, setParsing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   async function submit() {
     if (parsing) return;
@@ -98,20 +106,21 @@ export default function InitialSetupModal({
   return (
     <Dialog.Root open={open} onOpenChange={handleOpenChange}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 bg-ink/30 backdrop-blur-[2px] z-100" />
-        <Dialog.Popup className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-101 bg-white border border-rule-strong rounded-md shadow-[0_8px_32px_rgba(0,0,0,0.10),0_1px_3px_rgba(0,0,0,0.04)] w-[calc(100vw-2rem)] max-w-md max-h-[90vh] overflow-y-auto p-7">
-          <div className="flex items-start justify-between mb-5 pb-4 border-b border-rule">
+        <Dialog.Backdrop className={backdropClass} />
+        <Dialog.Popup
+          initialFocus={textareaRef}
+          className={`${modalPanelBase} max-w-lg`}
+        >
+          <div className="flex items-start justify-between gap-4 mb-4">
             <div>
-              <div className={eyebrowClass + " mb-1"}>New search</div>
-              <Dialog.Title className="font-serif text-2xl text-ink m-0 leading-none">
-                Missing subject
-              </Dialog.Title>
+              <Dialog.Title className={modalTitleClass}>New search</Dialog.Title>
+              <Dialog.Description className={modalDescriptionClass}>
+                Describe the missing subject, where they were last seen and
+                which way they were heading.
+              </Dialog.Description>
             </div>
-            <Dialog.Close
-              aria-label="Skip setup"
-              className="p-1 rounded-sm hover:bg-silver-light text-warm-gray hover:text-charcoal cursor-pointer transition-colors"
-            >
-              <X size={18} strokeWidth={1.5} />
+            <Dialog.Close aria-label="Skip setup" className={closeButtonClass}>
+              <X size={18} strokeWidth={1.75} />
             </Dialog.Close>
           </div>
 
@@ -121,18 +130,15 @@ export default function InitialSetupModal({
               submit();
             }}
           >
-            <label
-              htmlFor="situation-input"
-              className="block mb-3 text-[13px] text-slate-warm font-light leading-relaxed"
-            >
-              Describe the missing subject, where they were last seen and
-              which way they were heading.
+            <label htmlFor="situation-input" className="sr-only">
+              Situation description
             </label>
             <textarea
               id="situation-input"
+              ref={textareaRef}
               rows={5}
-              className={`w-full resize-y rounded-sm border bg-white px-3 py-2 text-[14px] text-charcoal outline-none focus:border-charcoal transition-colors font-light leading-relaxed ${
-                error ? "border-orange-brand" : "border-rule-strong"
+              className={`${inputClass} resize-y leading-relaxed ${
+                error ? "!border-orange-brand" : ""
               }`}
               placeholder="e.g. 72-year-old man with dementia walked away from Tuolumne Meadows Campground in Yosemite around 4pm, last seen heading east along the river."
               value={description}
@@ -154,30 +160,31 @@ export default function InitialSetupModal({
               <p
                 id="situation-error"
                 role="alert"
-                className="mt-1.5 mb-0 text-[12px] text-orange-brand leading-snug"
+                className="mt-1.5 mb-0 text-[13px] text-orange-brand leading-snug"
               >
                 {error}
               </p>
             )}
-            <p className="mt-2 mb-0 text-[11.5px] text-warm-gray font-light leading-relaxed">
+            <p className="mt-2 mb-0 text-[12px] text-warm-gray leading-relaxed">
               Locations from place names are approximate. Drag the markers on
               the map to adjust.
             </p>
 
-            <div className="mt-5 flex items-center justify-between gap-3 pt-4 border-t border-rule">
+            <div className="mt-5 flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={onSkip}
                 disabled={parsing}
-                className="px-3 py-2.5 font-mono text-[10px] uppercase tracking-[0.14em] text-warm-gray hover:text-charcoal transition-colors cursor-pointer disabled:opacity-50"
+                className={ghostButtonClass}
               >
                 Skip
               </button>
               <button
                 type="submit"
                 disabled={parsing}
-                className="px-5 py-2.5 rounded-sm bg-ink text-white font-mono text-[11px] uppercase tracking-[0.14em] hover:bg-charcoal transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+                className={`${primaryButtonClass} disabled:cursor-wait`}
               >
+                <Sparkles size={14} strokeWidth={1.75} />
                 {parsing ? "Reading…" : "Plot search area"}
               </button>
             </div>
