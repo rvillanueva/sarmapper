@@ -4,18 +4,18 @@ A mapping tool for search and rescue operations, built with statistical behavior
 
 ## Tech Stack
 
-- **Framework** -- [TanStack Start](https://tanstack.com/start) (React 19, file-based routing)
-- **Build** -- [Vite 7](https://vite.dev/) with [Nitro](https://nitro.build/) server
+- **Framework** -- [Next.js](https://nextjs.org/) (App Router, React 19)
+- **Analytics** -- [Vercel Web Analytics](https://vercel.com/docs/analytics) (`@vercel/analytics/next`)
 - **Styling** -- [Tailwind CSS 4](https://tailwindcss.com/)
 - **State Management** -- [Zustand](https://zustand-demo.pmnd.rs/)
 - **Maps** -- [Mapbox GL JS](https://docs.mapbox.com/mapbox-gl-js/)
-- **Monitoring** -- [Sentry](https://sentry.io/) (via `@sentry/tanstackstart-react`)
+- **Monitoring** -- [Sentry](https://sentry.io/) (via `@sentry/nextjs`)
 - **Testing** -- [Vitest](https://vitest.dev/) (unit) + [Playwright](https://playwright.dev/) (e2e)
 - **Linting / Formatting** -- [oxlint](https://oxc.rs/docs/guide/usage/linter) + [oxfmt](https://oxc.rs/)
 
 ## Prerequisites
 
-- Node.js >= 20
+- Node.js >= 22.12
 
 ## Getting Started
 
@@ -30,12 +30,13 @@ A mapping tool for search and rescue operations, built with statistical behavior
    Create a `.env.local` file in the project root with the following (optional) variables:
 
    ```dotenv
-   VITE_SENTRY_DSN=<your-sentry-dsn>
+   SENTRY_DSN=<your-sentry-dsn>
+   NEXT_PUBLIC_SENTRY_DSN=<your-sentry-dsn>
    ANTHROPIC_API_KEY=<your-anthropic-api-key>
    MAPBOX_ACCESS_TOKEN=<optional-server-side-mapbox-token>
    ```
 
-   If `VITE_SENTRY_DSN` is not set, Sentry will be disabled and a warning will be logged on startup.
+   `SENTRY_DSN` enables server-side error reporting and `NEXT_PUBLIC_SENTRY_DSN` enables it in the browser (the server also falls back to it). If neither is set, Sentry is disabled and a warning is logged on startup.
 
    `ANTHROPIC_API_KEY` is read on the server only. The new-search dialog sends the planner's free-text incident description to Claude (Sonnet), which extracts the subject profile, last known point and direction of travel. Without it the dialog reports that parsing is not configured, and planners can skip it and place markers by hand.
 
@@ -53,10 +54,10 @@ A mapping tool for search and rescue operations, built with statistical behavior
 
 | Command             | Description                                                                 |
 | ------------------- | --------------------------------------------------------------------------- |
-| `npm run dev`       | Start the Vite dev server on port 3000 (with Sentry instrumentation)        |
-| `npm run build`     | Build for production (outputs to `.output/`)                                |
-| `npm run preview`   | Preview the production build locally                                        |
-| `npm start`         | Run the production server from `.output/server/index.mjs`                   |
+| `npm run dev`       | Start the Next.js dev server on port 3000                                   |
+| `npm run build`     | Build for production (outputs to `.next/`)                                  |
+| `npm run preview`   | Build, then serve the production build locally                              |
+| `npm start`         | Serve the production build from `.next/`                                    |
 | `npm test`          | Run unit tests with Vitest                                                  |
 
 ## Data for LLMs and agents
@@ -69,24 +70,26 @@ The behavior statistics behind the range rings are served as plain Markdown so L
 | `/data.md` | Every profile with distances, dispersion and sample size |
 | `/data.md?profile=hiker&environment=temperate&terrain=mtn` | Closest matching profile (same fallback as the map), its percentiles, and a map link. `b=hiker,temperate,mtn` also works |
 
-Agents find these via `robots.txt`, and via `<link rel="alternate" type="text/markdown">` and `<link rel="help">` in the page head. Rendering lives in `src/services/markdown/dataMarkdown.ts`; routes are `src/routes/data[.]md.ts` and `src/routes/llms[.]txt.ts`.
+Agents find these via `robots.txt`, and via `<link rel="alternate" type="text/markdown">` and `<link rel="help">` in the page head. Rendering lives in `src/services/markdown/dataMarkdown.ts`; route handlers are `src/app/data.md/route.ts` and `src/app/llms.txt/route.ts`.
 
 ## Project Structure
 
 ```
 ├── e2e/                    # Playwright end-to-end tests
 ├── src/
-│   ├── actions/            # Server actions (e.g. downloads)
+│   ├── actions/            # Client-side actions (e.g. downloads)
+│   ├── app/                # Next.js App Router: layout, page, route handlers
 │   ├── components/         # React components (App, Navbar, Map, etc.)
 │   ├── config/             # App configuration (env, Mapbox keys)
 │   ├── data/               # Static data / datasets
 │   ├── lib/                # Shared library utilities
-│   ├── routes/             # TanStack file-based routes
+│   ├── server/             # Server-only code (Server Actions, geocoding)
 │   ├── services/           # Domain services (statistics, geometry)
 │   ├── store/              # Zustand stores
 │   └── utils/              # General-purpose utilities
 ├── tools/                  # Test setup and tooling scripts
-├── vite.config.ts          # Vite + TanStack Start + Tailwind config
+├── next.config.ts          # Next.js config
+├── postcss.config.mjs      # Tailwind CSS (PostCSS plugin)
 ├── vitest.config.ts        # Vitest unit test config
 ├── playwright.config.ts    # Playwright e2e test config
 └── tsconfig.json           # TypeScript configuration
@@ -94,16 +97,9 @@ Agents find these via `robots.txt`, and via `<link rel="alternate" type="text/ma
 
 ## Configuration Files
 
-### `vite.config.ts`
+### `next.config.ts`
 
-Vite is configured with the following plugins:
-
-- `@tanstack/react-start` -- SSR-capable file-based routing
-- `@tanstack/devtools-vite` -- TanStack DevTools
-- `@tanstack/nitro-v2-vite-plugin` -- Nitro server integration
-- `@vitejs/plugin-react` -- React Fast Refresh
-- `@tailwindcss/vite` -- Tailwind CSS compilation
-- `vite-tsconfig-paths` -- Resolve TypeScript path aliases (`@/*` -> `./src/*`)
+Default Next.js configuration. Tailwind CSS 4 is compiled through `@tailwindcss/postcss` (`postcss.config.mjs`), and Sentry is initialised in `src/instrumentation.ts` (server) and `src/instrumentation-client.ts` (browser).
 
 ### `vitest.config.ts`
 
@@ -114,12 +110,12 @@ Vite is configured with the following plugins:
 
 - Test directory: `./e2e`
 - Base URL: `http://localhost:3000`
-- Runs `yarn preview` as the web server before tests
+- Runs `pnpm preview` as the web server before tests
 - CI-specific settings for retries, workers, tracing, and video capture
 
 ### `tsconfig.json`
 
-- Target: ES2022, JSX: `react-jsx`
+- Target: ES2022, JSX: `react-jsx`, Next.js TypeScript plugin
 - Module resolution: `bundler`
 - Strict mode enabled
 - Path alias: `@/*` maps to `./src/*`

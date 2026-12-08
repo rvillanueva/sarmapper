@@ -1,3 +1,5 @@
+"use client";
+
 import { useEffect, useCallback, useState } from "react";
 import "./App.css";
 import Navbar, { type ModalType } from "./Navbar";
