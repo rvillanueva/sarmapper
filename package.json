@@ -51,6 +51,7 @@
   "scripts": {
     "dev": "dotenv -e .env.local -- next dev --port 3000",
     "build": "next build",
+    "vercel-build": "next build",
     "start": "next start --port 3000",
     "preview": "next build && next start --port 3000",
     "test": "vitest run",
