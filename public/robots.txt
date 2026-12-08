@@ -1,3 +1,6 @@
 # https://www.robotstxt.org/robotstxt.html
 User-agent: *
 Disallow:
+
+# LLMs and agents: instructions at /llms.txt
+# Behavior data as Markdown: /data.md (query with ?profile=&environment=&terrain=)
