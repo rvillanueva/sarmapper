@@ -7,6 +7,7 @@
     "node": ">=22.12"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
     "@base-ui/react": "^1.9.0",
     "@dwayneparton/geojson-to-gpx": "^0.2.0",
     "@fortawesome/fontawesome-svg-core": "^7.3.1",
@@ -38,6 +39,7 @@
     "vite": "^8.4.1",
     "vite-tsconfig-paths": "^6.1.1",
     "vitest": "^5.1.2",
+    "zod": "^4.6.7",
     "zustand": "^5.1.0"
   },
   "devDependencies": {

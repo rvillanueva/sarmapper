@@ -27,13 +27,16 @@ A mapping tool for search and rescue operations, built with statistical behavior
 
 2. **Configure environment variables**
 
-   Create a `.env.local` file in the project root with the following (optional) variable:
+   Create a `.env.local` file in the project root with the following (optional) variables:
 
    ```dotenv
    VITE_SENTRY_DSN=<your-sentry-dsn>
+   ANTHROPIC_API_KEY=<your-anthropic-api-key>
    ```
 
    If `VITE_SENTRY_DSN` is not set, Sentry will be disabled and a warning will be logged on startup.
+
+   `ANTHROPIC_API_KEY` is read on the server only. It powers "Fill in from description" in the new-search dialog, which uses Claude (Sonnet) to turn a free-text incident description into a subject profile, last known point and direction of travel. Without it the dialog still works; that button shows a "not configured" message.
 
 3. **Start the dev server**
 
