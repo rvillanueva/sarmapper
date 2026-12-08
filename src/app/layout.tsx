@@ -33,19 +33,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           rel="stylesheet"
           href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Hanken+Grotesk:wght@300;400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap"
         />
-        {/* Machine-readable entry points for LLMs and agents (see /llms.txt). */}
-        <link
-          rel="alternate"
-          type="text/markdown"
-          href="/data.md"
-          title="Lost-person behavior data (Markdown)"
-        />
-        <link
-          rel="help"
-          type="text/plain"
-          href="/llms.txt"
-          title="Instructions for LLMs and agents"
-        />
       </head>
       <body>
         {children}

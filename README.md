@@ -60,18 +60,6 @@ A mapping tool for search and rescue operations, built with statistical behavior
 | `npm start`         | Serve the production build from `.next/`                                    |
 | `npm test`          | Run unit tests with Vitest                                                  |
 
-## Data for LLMs and agents
-
-The behavior statistics behind the range rings are served as plain Markdown so LLMs, agents and scripts can query them without running the map:
-
-| Path | Returns |
-| --- | --- |
-| `/llms.txt` | Instructions for agents ([llms.txt](https://llmstxt.org/) convention) |
-| `/data.md` | Every profile with distances, dispersion and sample size |
-| `/data.md?profile=hiker&environment=temperate&terrain=mtn` | Closest matching profile (same fallback as the map), its percentiles, and a map link. `b=hiker,temperate,mtn` also works |
-
-Agents find these via `robots.txt`, and via `<link rel="alternate" type="text/markdown">` and `<link rel="help">` in the page head. Rendering lives in `src/services/markdown/dataMarkdown.ts`; route handlers are `src/app/data.md/route.ts` and `src/app/llms.txt/route.ts`.
-
 ## Project Structure
 
 ```
