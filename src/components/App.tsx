@@ -6,6 +6,7 @@ import Legend from "./Legend";
 import BehaviorBadge from "./BehaviorBadge";
 import MapContextMenu from "./MapContextMenu";
 import SimulationPanel from "./SimulationPanel";
+import InitialSetupModal, { type InitialSetupResult } from "./InitialSetupModal";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { useAppStore } from "../store/appStore";
 import searchMap from "../store/searchMap";
@@ -16,10 +17,20 @@ import {
   sameStringArray,
   writeUrlState,
 } from "../utils/urlState";
+import { getDirectionPoint } from "../utils/initialSetup";
 
 const profiles = new BehaviorProfiles();
 const DEFAULT_BEHAVIOR_KEYS = ["hiker", "temperate", "mtn"];
 const DEFAULT_START_POINT = { lat: 37.775754, lng: -119.348739 };
+
+// Read once per page load: the store subscription below rewrites the URL
+// (dropping `ipp` until the marker exists), so a second effect run in
+// StrictMode would otherwise see the planning point as missing.
+let initialUrlState: ReturnType<typeof readUrlState> | null = null;
+function getInitialUrlState() {
+  if (!initialUrlState) initialUrlState = readUrlState();
+  return initialUrlState;
+}
 
 interface ContextMenuState {
   x: number;
@@ -34,12 +45,16 @@ export default function App() {
   const behavior = useAppStore((s) => s.behavior);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [activeModal, setActiveModal] = useState<ModalType>(null);
+  // Ask for the subject, last known point and direction of travel when the
+  // page opens without any search data (no planning point in the URL).
+  const [setupOpen, setSetupOpen] = useState(false);
 
   useEffect(() => {
-    const urlState = readUrlState();
+    const urlState = getInitialUrlState();
     const behaviorKeys = urlState.behaviorHierarchy ?? DEFAULT_BEHAVIOR_KEYS;
     const behavior = profiles.getClosestBehaviorByHierarchy(behaviorKeys);
     const startPoint = urlState.ipp ?? DEFAULT_START_POINT;
+    if (!urlState.ipp) setSetupOpen(true);
 
     let isDragging = false;
 
@@ -96,12 +111,14 @@ export default function App() {
 
     setMapCenter(startPoint);
     searchMap.setBehavior(behavior);
-    searchMap.on("load", () => {
-      searchMap.setIPPMarker(startPoint);
-      if (urlState.direction) {
-        searchMap.setDestinationMarker(urlState.direction);
-      }
-    });
+    if (urlState.ipp) {
+      searchMap.on("load", () => {
+        searchMap.setIPPMarker(startPoint);
+        if (urlState.direction) {
+          searchMap.setDestinationMarker(urlState.direction);
+        }
+      });
+    }
     searchMap.on("move", () => setMapCenter(searchMap.getLngLat()));
     searchMap.load("map", startPoint);
 
@@ -131,6 +148,36 @@ export default function App() {
     searchMap.setBehavior(behavior);
   }, []);
 
+  const handleSetupSubmit = useCallback(
+    ({ behaviorKeys, lastKnownPoint, bearing }: InitialSetupResult) => {
+      setSetupOpen(false);
+      const behavior = profiles.getClosestBehaviorByHierarchy(behaviorKeys);
+      searchMap.setBehavior(behavior);
+      searchMap.whenLoaded(() => {
+        searchMap.setIPPMarker(lastKnownPoint);
+        if (bearing !== null) {
+          searchMap.setDestinationMarker(
+            getDirectionPoint(lastKnownPoint, bearing, behavior.distances),
+          );
+        }
+        searchMap.flyTo(lastKnownPoint);
+      });
+    },
+    [],
+  );
+
+  const handleSetupSkip = useCallback(() => {
+    setSetupOpen(false);
+    // Fall back to a planning point at the current map center so the map
+    // still shows range rings; it can be moved from the map or Markers panel.
+    searchMap.whenLoaded(() => {
+      const center = searchMap.getLngLat() ?? DEFAULT_START_POINT;
+      if (!useAppStore.getState().markers.byId.ipp) {
+        searchMap.setIPPMarker(center);
+      }
+    });
+  }, []);
+
   return (
     <div className="app">
       <Navbar
@@ -155,6 +202,12 @@ export default function App() {
             />
             <Legend />
           </div>
+          <InitialSetupModal
+            open={setupOpen}
+            defaultBehaviorKeys={DEFAULT_BEHAVIOR_KEYS}
+            onSubmit={handleSetupSubmit}
+            onSkip={handleSetupSkip}
+          />
           {contextMenu && (
             <MapContextMenu
               x={contextMenu.x}

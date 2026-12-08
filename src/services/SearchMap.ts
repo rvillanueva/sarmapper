@@ -23,6 +23,7 @@ export default class SearchMap extends EventEmitter {
   simulationLayer: SimulationLayer;
   markers: Markers;
   behavior?: StatisticalBehavior;
+  isLoaded = false;
   _touchActive = false;
   _contextmenuEmittedDuringTouch = false;
 
@@ -48,7 +49,10 @@ export default class SearchMap extends EventEmitter {
       accessToken: mapboxgl.accessToken,
       mapboxgl: mapboxgl,
     }) as unknown as mapboxgl.IControl);
-    this.map.on('load', data => this.emit('load', data));
+    this.map.on('load', data => {
+      this.isLoaded = true;
+      this.emit('load', data);
+    });
     this.map.on('move', data => this.emit('move', data));
     this.map.on('contextmenu', evt => {
       if (evt.originalEvent && typeof evt.originalEvent.preventDefault === 'function') {
@@ -109,6 +113,11 @@ export default class SearchMap extends EventEmitter {
     }, { passive: true });
     container.addEventListener('touchend', cancel);
     container.addEventListener('touchcancel', cancel);
+  }
+  /** Runs `fn` now if the map has loaded, otherwise once it does. */
+  whenLoaded(fn: () => void) {
+    if (this.isLoaded) fn();
+    else this.once('load', fn);
   }
   resize() {
     if (this.map) this.map.resize();

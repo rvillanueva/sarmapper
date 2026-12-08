@@ -27,13 +27,19 @@ A mapping tool for search and rescue operations, built with statistical behavior
 
 2. **Configure environment variables**
 
-   Create a `.env.local` file in the project root with the following (optional) variable:
+   Create a `.env.local` file in the project root with the following (optional) variables:
 
    ```dotenv
    VITE_SENTRY_DSN=<your-sentry-dsn>
+   ANTHROPIC_API_KEY=<your-anthropic-api-key>
+   MAPBOX_ACCESS_TOKEN=<optional-server-side-mapbox-token>
    ```
 
    If `VITE_SENTRY_DSN` is not set, Sentry will be disabled and a warning will be logged on startup.
+
+   `ANTHROPIC_API_KEY` is read on the server only. The new-search dialog sends the planner's free-text incident description to Claude (Sonnet), which extracts the subject profile, last known point and direction of travel. Without it the dialog reports that parsing is not configured, and planners can skip it and place markers by hand.
+
+   To find named places, Claude searches from the server in both the Mapbox Search Box API and OpenStreetMap [Nominatim](https://nominatim.org/). Mapbox uses `MAPBOX_ACCESS_TOKEN` if set, otherwise the app's public token. The public Nominatim instance allows one request per second and may reject requests from shared cloud IPs; to use a Nominatim-compatible provider instead (e.g. `https://us1.locationiq.com/v1`), set `NOMINATIM_URL` and `NOMINATIM_API_KEY`. If one source fails, the other is still used.
 
 3. **Start the dev server**
 
@@ -52,6 +58,18 @@ A mapping tool for search and rescue operations, built with statistical behavior
 | `npm run preview`   | Preview the production build locally                                        |
 | `npm start`         | Run the production server from `.output/server/index.mjs`                   |
 | `npm test`          | Run unit tests with Vitest                                                  |
+
+## Data for LLMs and agents
+
+The behavior statistics behind the range rings are served as plain Markdown so LLMs, agents and scripts can query them without running the map:
+
+| Path | Returns |
+| --- | --- |
+| `/llms.txt` | Instructions for agents ([llms.txt](https://llmstxt.org/) convention) |
+| `/data.md` | Every profile with distances, dispersion and sample size |
+| `/data.md?profile=hiker&environment=temperate&terrain=mtn` | Closest matching profile (same fallback as the map), its percentiles, and a map link. `b=hiker,temperate,mtn` also works |
+
+Agents find these via `robots.txt`, and via `<link rel="alternate" type="text/markdown">` and `<link rel="help">` in the page head. Rendering lives in `src/services/markdown/dataMarkdown.ts`; routes are `src/routes/data[.]md.ts` and `src/routes/llms[.]txt.ts`.
 
 ## Project Structure
 

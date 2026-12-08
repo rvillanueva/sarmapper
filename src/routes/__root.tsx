@@ -64,6 +64,19 @@ export const Route = createRootRoute({
         rel: "manifest",
         href: "/site.webmanifest",
       },
+      // Machine-readable entry points for LLMs and agents (see /llms.txt).
+      {
+        rel: "alternate",
+        type: "text/markdown",
+        href: "/data.md",
+        title: "Lost-person behavior data (Markdown)",
+      },
+      {
+        rel: "help",
+        type: "text/plain",
+        href: "/llms.txt",
+        title: "Instructions for LLMs and agents",
+      },
     ],
   }),
   shellComponent: RootDocument,
