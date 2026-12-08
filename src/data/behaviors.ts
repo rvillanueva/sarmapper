@@ -43,168 +43,6 @@ export const names = {
     mtn: "Mountain",
   },
 };
-export const dispersions = [
-  {
-    hierarchy: [],
-    n: 532,
-    angles: {
-      p25: 10,
-      p50: 30,
-      p75: 78,
-      p95: 144,
-    },
-  },
-  {
-    hierarchy: ["angler"],
-    n: 17,
-    angles: {
-      p25: 28,
-      p50: 50,
-      p75: 59,
-      p95: 111,
-    },
-  },
-  {
-    hierarchy: ["child1to3", "temperate"],
-    n: 36,
-    angles: {
-      p25: 0,
-      p50: 23,
-      p75: 66,
-      p95: 137,
-    },
-  },
-  {
-    hierarchy: ["child4to6", "temperate"],
-    n: 36,
-    angles: {
-      p25: 0,
-      p50: 23,
-      p75: 66,
-      p95: 137,
-    },
-  },
-  {
-    hierarchy: ["child7to9", "temperate"],
-    n: 28,
-    angles: {
-      p25: 21,
-      p50: 40,
-      p75: 57,
-      p95: 146,
-    },
-  },
-  {
-    hierarchy: ["child10to12", "temperate"],
-    n: 28,
-    angles: {
-      p25: 21,
-      p50: 40,
-      p75: 57,
-      p95: 146,
-    },
-  },
-  {
-    hierarchy: ["child13to15", "temperate"],
-    n: 9,
-    angles: {
-      p25: 0,
-      p50: 6,
-      p75: 48,
-      p95: 139,
-    },
-  },
-  {
-    hierarchy: ["climber", "temperate"],
-    n: 6,
-    angles: {
-      p25: 5,
-      p50: 28,
-      p75: 50,
-      p95: 146,
-    },
-  },
-  {
-    hierarchy: ["dementia", "temperate"],
-    n: 11,
-    angles: {
-      p25: 11,
-      p50: 23,
-      p75: 66,
-      p95: 70,
-    },
-  },
-  {
-    hierarchy: ["despondent", "temperate"],
-    n: 6,
-    angles: {
-      p25: 0,
-      p50: 0,
-      p75: 3,
-      p95: 30,
-    },
-  },
-  {
-    hierarchy: ["hiker", "temperate"],
-    n: 134,
-    angles: {
-      p25: 2,
-      p50: 23,
-      p75: 64,
-      p95: 132,
-    },
-  },
-  {
-    hierarchy: ["hiker", "dry"],
-    n: 28,
-    angles: {
-      p25: 20,
-      p50: 47,
-      p75: 124,
-      p95: 175,
-    },
-  },
-  {
-    hierarchy: ["hunter", "temperate"],
-    n: 196,
-    angles: {
-      p25: 12,
-      p50: 45,
-      p75: 90,
-      p95: 156,
-    },
-  },
-  {
-    hierarchy: ["mountainbiker", "dry"],
-    n: 28,
-    angles: {
-      p25: 21,
-      p50: 40,
-      p75: 57,
-      p95: 146,
-    },
-  },
-  {
-    hierarchy: ["skiernordic", "dry"],
-    n: 22,
-    angles: {
-      p25: 16,
-      p50: 48,
-      p75: 149,
-      p95: 165,
-    },
-  },
-  {
-    hierarchy: ["snowmobiler", "temperate"],
-    n: 11,
-    angles: {
-      p25: 7,
-      p50: 11,
-      p75: 58,
-      p95: 169,
-    },
-  },
-];
 export const profiles = {
   abduction: {
     children: null,
@@ -235,15 +73,6 @@ export const profiles = {
               n: 62,
               hierarchy: ["angler", "temperate", "flat"],
               distances: [0.8, 1.6, 3.9, 14.9],
-            },
-          },
-          dispersion: {
-            children: null,
-            behavior: {
-              _id: "angler__temperate__dispersion",
-              n: 17,
-              hierarchy: ["angler", "temperate", "dispersion"],
-              distances: [28, 50, 59, 111],
             },
           },
         },
@@ -381,15 +210,6 @@ export const profiles = {
               distances: [0.2, 0.3, 1, 3.2],
             },
           },
-          dispersion: {
-            children: null,
-            behavior: {
-              _id: "child1to3__temperate__dispersion",
-              n: 36,
-              hierarchy: ["child1to3", "temperate", "dispersion"],
-              distances: [0, 23, 66, 137],
-            },
-          },
         },
         behavior: null,
       },
@@ -436,15 +256,6 @@ export const profiles = {
               distances: [0.2, 0.6, 1.5, 6.6],
             },
           },
-          dispersion: {
-            children: null,
-            behavior: {
-              _id: "child4to6__temperate__dispersion",
-              n: 36,
-              hierarchy: ["child4to6", "temperate", "dispersion"],
-              distances: [0, 23, 66, 137],
-            },
-          },
         },
         behavior: null,
       },
@@ -489,15 +300,6 @@ export const profiles = {
               n: 79,
               hierarchy: ["child7to9", "temperate", "flat"],
               distances: [0.2, 0.8, 2, 8],
-            },
-          },
-          dispersion: {
-            children: null,
-            behavior: {
-              _id: "child7to9__temperate__dispersion",
-              n: 28,
-              hierarchy: ["child7to9", "temperate", "dispersion"],
-              distances: [21, 40, 57, 146],
             },
           },
         },
@@ -549,15 +351,6 @@ export const profiles = {
               n: 57,
               hierarchy: ["child10to12", "temperate", "flat"],
               distances: [0.4, 1.6, 4.8, 10],
-            },
-          },
-          dispersion: {
-            children: null,
-            behavior: {
-              _id: "child10to12__temperate__dispersion",
-              n: 28,
-              hierarchy: ["child10to12", "temperate", "dispersion"],
-              distances: [21, 40, 57, 146],
             },
           },
         },
@@ -620,15 +413,6 @@ export const profiles = {
               distances: [0.6, 1.3, 3.2, 10],
             },
           },
-          dispersion: {
-            children: null,
-            behavior: {
-              _id: "child13to15__temperate__dispersion",
-              n: 9,
-              hierarchy: ["child13to15", "temperate", "dispersion"],
-              distances: [0, 6, 48, 139],
-            },
-          },
         },
         behavior: null,
       },
@@ -658,13 +442,6 @@ export const profiles = {
           n: 25,
           hierarchy: ["climber", "temperate"],
           distances: [0.2, 1.6, 3.2, 14.7],
-          dispersion: {
-            n: 6,
-            p25: 5,
-            p50: 28,
-            p75: 50,
-            p95: 146,
-          },
         },
       },
       dry: {
@@ -699,15 +476,6 @@ export const profiles = {
               n: 175,
               hierarchy: ["dementia", "temperate", "flat"],
               distances: [0.3, 0.8, 2.4, 12.8],
-            },
-          },
-          dispersion: {
-            children: null,
-            behavior: {
-              _id: "dementia__temperate__dispersion",
-              n: 11,
-              hierarchy: ["dementia", "temperate", "dispersion"],
-              distances: [11, 23, 66, 70],
             },
           },
         },
@@ -768,15 +536,6 @@ export const profiles = {
               n: 193,
               hierarchy: ["despondent", "temperate", "flat"],
               distances: [0.3, 0.8, 2.3, 17.3],
-            },
-          },
-          dispersion: {
-            children: null,
-            behavior: {
-              _id: "despondent__temperate__dispersion",
-              n: 6,
-              hierarchy: ["despondent", "temperate", "dispersion"],
-              distances: [0, 0, 3, 30],
             },
           },
         },
@@ -867,15 +626,6 @@ export const profiles = {
               distances: [0.6, 1.8, 3.2, 9.9],
             },
           },
-          dispersion: {
-            children: null,
-            behavior: {
-              _id: "hiker__temperate__dispersion",
-              n: 134,
-              hierarchy: ["hiker", "temperate", "dispersion"],
-              distances: [2, 23, 64, 132],
-            },
-          },
         },
         behavior: null,
       },
@@ -897,15 +647,6 @@ export const profiles = {
               n: 58,
               hierarchy: ["hiker", "dry", "flat"],
               distances: [1.3, 2.1, 6.6, 13.1],
-            },
-          },
-          dispersion: {
-            children: null,
-            behavior: {
-              _id: "hiker__dry__dispersion",
-              n: 28,
-              hierarchy: ["hiker", "dry", "dispersion"],
-              distances: [20, 47, 124, 175],
             },
           },
         },
@@ -952,15 +693,6 @@ export const profiles = {
               n: 465,
               hierarchy: ["hunter", "temperate", "flat"],
               distances: [0.6, 1.6, 3.1, 13.7],
-            },
-          },
-          dispersion: {
-            children: null,
-            behavior: {
-              _id: "hunter__temperate__dispersion",
-              n: 196,
-              hierarchy: ["hunter", "temperate", "dispersion"],
-              distances: [12, 45, 90, 156],
             },
           },
         },
@@ -1112,13 +844,6 @@ export const profiles = {
           n: 21,
           hierarchy: ["mountainbiker", "dry"],
           distances: [1.1, 4, 8.7, 62.6],
-          dispersion: {
-            n: 28,
-            p25: 21,
-            p50: 40,
-            p75: 57,
-            p95: 146,
-          },
         },
       },
       urban: {
@@ -1211,15 +936,6 @@ export const profiles = {
               distances: [1.9, 4.3, 6.4, 19.5],
             },
           },
-          dispersion: {
-            children: null,
-            behavior: {
-              _id: "skiernordic__dry__dispersion",
-              n: 22,
-              hierarchy: ["skiernordic", "dry", "dispersion"],
-              distances: [16, 48, 149, 165],
-            },
-          },
         },
         behavior: null,
       },
@@ -1265,15 +981,6 @@ export const profiles = {
               n: 14,
               hierarchy: ["snowmobiler", "temperate", "flat"],
               distances: [0.8, 2.9, 25.5, 59.7],
-            },
-          },
-          dispersion: {
-            children: null,
-            behavior: {
-              _id: "snowmobiler__temperate__dispersion",
-              n: 11,
-              hierarchy: ["snowmobiler", "temperate", "dispersion"],
-              distances: [7, 11, 58, 169],
             },
           },
         },

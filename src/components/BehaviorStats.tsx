@@ -2,10 +2,6 @@ interface BehaviorStatsProps {
   behavior: {
     n: number;
     distances: number[];
-    dispersion: {
-      n?: number;
-      angles: number[];
-    };
   };
 }
 
@@ -21,34 +17,28 @@ export default function BehaviorStats({ behavior }: BehaviorStatsProps) {
           <tr className="bg-silver-light border-b border-rule">
             <th className={headerClass}></th>
             <th className={headerClass}>Distances</th>
-            <th className={headerClass}>Dispersion</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-rule">
           <tr>
             <td className={rowLabelClass}>n</td>
             <td className={cellClass}>{behavior.n}</td>
-            <td className={cellClass}>{behavior.dispersion.n}</td>
           </tr>
           <tr>
             <td className={rowLabelClass}>25%</td>
             <td className={cellClass}>{behavior.distances[0]} km</td>
-            <td className={cellClass}>{behavior.dispersion.angles[0]}&deg;</td>
           </tr>
           <tr>
             <td className={rowLabelClass}>50%</td>
             <td className={cellClass}>{behavior.distances[1]} km</td>
-            <td className={cellClass}>{behavior.dispersion.angles[1]}&deg;</td>
           </tr>
           <tr>
             <td className={rowLabelClass}>75%</td>
             <td className={cellClass}>{behavior.distances[2]} km</td>
-            <td className={cellClass}>{behavior.dispersion.angles[2]}&deg;</td>
           </tr>
           <tr>
             <td className={rowLabelClass}>95%</td>
             <td className={cellClass}>{behavior.distances[3]} km</td>
-            <td className={cellClass}>{behavior.dispersion.angles[3]}&deg;</td>
           </tr>
         </tbody>
       </table>

@@ -53,16 +53,14 @@ describe("toGeoJSON", () => {
     });
   });
 
-  it("adds dispersion lines and a direction line when a direction marker is set", () => {
+  it("adds a direction line when a direction marker is set", () => {
     const withDir = toGeoJSON(makeMarkers(true), behavior);
     const withoutDir = toGeoJSON(makeMarkers(false), behavior);
     // Should have more features when a direction is set.
     expect(withDir.features.length).toBeGreaterThan(withoutDir.features.length);
-    const dispersionFeatures = withDir.features.filter(
-      (f: any) => f.properties && f.properties.name === "Dispersion",
-    );
-    // 4 angles on each side -> 8 dispersion lines
-    expect(dispersionFeatures).toHaveLength(8);
+    expect(
+      withDir.features.some((f: any) => f.properties?.name === "Dispersion"),
+    ).toBe(false);
     const directionFeature = withDir.features.find(
       (f: any) =>
         f.properties && f.properties.name === "Direction of Travel Line",
@@ -75,16 +73,12 @@ describe("toGeoJSON", () => {
     ]);
   });
 
-  it("omits dispersion and direction features when ipp has no direction marker", () => {
+  it("omits the direction feature when ipp has no direction marker", () => {
     const result = toGeoJSON(makeMarkers(false), behavior);
-    const dispersion = result.features.filter(
-      (f: any) => f.properties && f.properties.name === "Dispersion",
-    );
     const direction = result.features.filter(
       (f: any) =>
         f.properties && f.properties.name === "Direction of Travel Line",
     );
-    expect(dispersion).toHaveLength(0);
     expect(direction).toHaveLength(0);
   });
 });
@@ -143,20 +137,19 @@ describe("downloadGPX", () => {
     });
   });
 
-  it("includes dispersion and direction tracks when a direction marker is set", () => {
+  it("includes a direction track when a direction marker is set", () => {
     setStore(true);
     downloadGPX();
     const { data } = lastDownload();
 
     const parsed = new DOMParser().parseFromString(data, "application/xml");
     const trks = parsed.getElementsByTagName("trk");
-    // 4 rings + 8 dispersion lines + 1 direction line = 13 tracks
-    expect(trks).toHaveLength(13);
+    // 4 rings + 1 direction line = 5 tracks
+    expect(trks).toHaveLength(5);
 
     const names = Array.from(trks).map(
       (trk) => trk.getElementsByTagName("name")[0]?.textContent,
     );
-    expect(names.filter((n) => n === "Dispersion")).toHaveLength(8);
     expect(names.filter((n) => n === "Direction of Travel Line")).toHaveLength(
       1,
     );
@@ -204,20 +197,19 @@ describe("downloadKML", () => {
     });
   });
 
-  it("includes dispersion and direction placemarks when a direction marker is set", () => {
+  it("includes a direction placemark when a direction marker is set", () => {
     setStore(true);
     downloadKML();
     const { data } = lastDownload();
 
     const parsed = new DOMParser().parseFromString(data, "application/xml");
     const placemarks = parsed.getElementsByTagName("Placemark");
-    // 4 rings + 8 dispersion + 1 direction = 13 placemarks
-    expect(placemarks).toHaveLength(13);
+    // 4 rings + 1 direction = 5 placemarks
+    expect(placemarks).toHaveLength(5);
 
     const names = Array.from(placemarks).map(
       (pm) => pm.getElementsByTagName("name")[0]?.textContent,
     );
-    expect(names.filter((n) => n === "Dispersion")).toHaveLength(8);
     expect(
       names.filter((n) => n === "Direction of Travel Line"),
     ).toHaveLength(1);
