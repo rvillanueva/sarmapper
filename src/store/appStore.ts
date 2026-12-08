@@ -34,7 +34,7 @@ export const useAppStore = create<AppState>((set) => ({
   markers: initializeNormalState(),
   behavior: null,
   mapCenter: null,
-  incidentsVisible: true,
+  incidentsVisible: false,
   selectedIncidentId: null,
 
   setIppMarker: (items) =>

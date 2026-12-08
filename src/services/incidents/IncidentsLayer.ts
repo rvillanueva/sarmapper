@@ -92,7 +92,7 @@ const outcomeColor = [
 export default class IncidentsLayer {
   map: MapboxGL.Map | null = null;
   incidents: Incident[];
-  visible = true;
+  visible = false;
   selectedId: string | null = null;
   onSelect: (id: string) => void = () => {};
   private listenersAttached = false;

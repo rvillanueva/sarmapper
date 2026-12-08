@@ -79,7 +79,8 @@ A mapping tool for search and rescue operations, built with statistical behavior
 `src/data/incidents.json` is a seed database of publicly documented SAR
 missions. Each record carries a **last known point** (`lkp`) and the location
 where the subject was **found**, shown on the map as a hollow ring joined to a
-filled dot. Open **Incidents** in the navbar to browse them; selecting one
+filled dot. They are hidden by default: open **Incidents** in the navbar and turn on
+"Show incidents on map", or pick one from the list; selecting one
 shows its details, sources and location-uncertainty radii, and can load its
 last known point as the planning point to compare the outcome against the
 statistical behavior model.
