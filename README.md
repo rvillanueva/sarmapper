@@ -32,11 +32,14 @@ A mapping tool for search and rescue operations, built with statistical behavior
    ```dotenv
    VITE_SENTRY_DSN=<your-sentry-dsn>
    ANTHROPIC_API_KEY=<your-anthropic-api-key>
+   MAPBOX_ACCESS_TOKEN=<optional-server-side-mapbox-token>
    ```
 
    If `VITE_SENTRY_DSN` is not set, Sentry will be disabled and a warning will be logged on startup.
 
    `ANTHROPIC_API_KEY` is read on the server only. The new-search dialog sends the planner's free-text incident description to Claude (Sonnet), which extracts the subject profile, last known point and direction of travel. Without it the dialog reports that parsing is not configured, and planners can skip it and place markers by hand.
+
+   To find named places, Claude searches from the server in both the Mapbox Search Box API and OpenStreetMap [Nominatim](https://nominatim.org/). Mapbox uses `MAPBOX_ACCESS_TOKEN` if set, otherwise the app's public token. The public Nominatim instance allows one request per second and may reject requests from shared cloud IPs; to use a Nominatim-compatible provider instead (e.g. `https://us1.locationiq.com/v1`), set `NOMINATIM_URL` and `NOMINATIM_API_KEY`. If one source fails, the other is still used.
 
 3. **Start the dev server**
 

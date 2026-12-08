@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getDistance, getRhumbLineBearing } from 'geolib';
 import {
+  bearingBetween,
   getDirectionPoint,
   isValidLatLng,
   mergeBehaviorKeys,
@@ -24,6 +25,13 @@ describe('normalizeBearing', () => {
     expect(normalizeBearing(-90)).toBe(270);
     expect(normalizeBearing(360)).toBe(0);
     expect(normalizeBearing(45)).toBe(45);
+  });
+});
+
+describe('bearingBetween', () => {
+  it('returns the bearing from one point to another', () => {
+    expect(bearingBetween({ lat: 0, lng: 0 }, { lat: 0, lng: 1 })).toBeCloseTo(90, 0);
+    expect(bearingBetween({ lat: 0, lng: 0 }, { lat: -1, lng: 0 })).toBeCloseTo(180, 0);
   });
 });
 

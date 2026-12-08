@@ -23,6 +23,10 @@ export function normalizeBearing(bearing: number): number {
   return ((bearing % 360) + 360) % 360;
 }
 
+export function bearingBetween(from: LatLng, to: LatLng): number {
+  return normalizeBearing(new LngLat(from).getBearingTo(to));
+}
+
 /**
  * Fills a behavior hierarchy from parsed values, keeping the default for any
  * level the parser left empty.

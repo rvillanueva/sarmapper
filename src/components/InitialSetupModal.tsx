@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { X } from "lucide-react";
 import {
+  bearingBetween,
   isValidLatLng,
   mergeBehaviorKeys,
   normalizeBearing,
@@ -60,11 +61,18 @@ export default function InitialSetupModal({
         );
         return;
       }
-      const bearing =
+      let bearing: number | null = null;
+      if (
         parsed.bearing_degrees !== null &&
         Number.isFinite(parsed.bearing_degrees)
-          ? normalizeBearing(Math.round(parsed.bearing_degrees))
-          : null;
+      ) {
+        bearing = normalizeBearing(Math.round(parsed.bearing_degrees));
+      } else if (
+        parsed.heading_toward_point &&
+        isValidLatLng(parsed.heading_toward_point)
+      ) {
+        bearing = Math.round(bearingBetween(point, parsed.heading_toward_point));
+      }
       onSubmit({
         behaviorKeys: mergeBehaviorKeys(defaultBehaviorKeys, [
           parsed.profile,
