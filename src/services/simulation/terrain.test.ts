@@ -68,6 +68,25 @@ describe('MapboxTerrainProvider', () => {
     expect(fetchMock.mock.calls.length).toBe(calls);
   });
 
+  it('fetches street tiles at z13+ (where trails exist) and limits coverage instead of zooming out', async () => {
+    const urls: string[] = [];
+    const provider = new MapboxTerrainProvider({
+      accessToken: 'x',
+      maxVectorTiles: 25,
+      fetch: (async (u: string) => {
+        urls.push(String(u));
+        return new Response('', { status: 404 });
+      }) as unknown as typeof fetch,
+    });
+    const { warnings } = await provider.load(ORIGIN, 30000);
+    const vectorZooms = urls
+      .filter(u => u.includes('streets'))
+      .map(u => Number(u.split('mapbox-streets-v8/')[1].split('/')[0]));
+    expect(vectorZooms.length).toBeLessThanOrEqual(25);
+    expect(Math.min(...vectorZooms)).toBeGreaterThanOrEqual(13);
+    expect(warnings.some(w => w.includes('within about'))).toBe(true);
+  });
+
   it('falls back to flat terrain when nothing loads', async () => {
     const provider = new MapboxTerrainProvider({
       accessToken: 'x',

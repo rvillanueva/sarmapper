@@ -4,6 +4,8 @@ import TerrainGrid, { Land, type LandClass } from './TerrainGrid';
 import type { LngLatLike } from './projection';
 import {
   decodeTerrainRGB,
+  latToTileY,
+  lngToTileX,
   metersPerPixel,
   tileXToLng,
   tileYToLat,
@@ -34,8 +36,13 @@ export interface MapboxTerrainOptions {
   fetch?: typeof fetch;
   /** Override PNG decoding (e.g. for Node). */
   decodeImage?: (blob: Blob) => Promise<RasterImage>;
-  /** Cap on tiles per layer to keep requests bounded. */
+  /** Cap on elevation tiles, to keep requests bounded. */
   maxTiles?: number;
+  /**
+   * Cap on street (trail/water) tiles. These must be z13+ to include
+   * footpaths and streams, so large searches cover only a central area.
+   */
+  maxVectorTiles?: number;
   onProgress?: (fraction: number, message: string) => void;
 }
 
@@ -45,8 +52,10 @@ const ROAD_DRIVABLE_CLASSES = new Set([
   'secondary', 'secondary_link', 'tertiary', 'tertiary_link', 'street',
   'street_limited', 'service',
 ]);
-const BARRIER_WATERWAYS = new Set(['river', 'canal']);
-const STREAM_WATERWAYS = new Set(['stream', 'drain', 'ditch']);
+// Waterway *lines* are all treated as passable drainages: in the backcountry
+// most mapped "rivers" are wadeable forks and creeks. Rivers too wide to
+// cross are mapped as `water` polygons, which are barriers.
+const STREAM_WATERWAYS = new Set(['river', 'stream', 'canal', 'drain', 'ditch']);
 
 async function defaultDecodeImage(blob: Blob): Promise<RasterImage> {
   const bitmap = await createImageBitmap(blob);
@@ -70,6 +79,7 @@ export default class MapboxTerrainProvider {
       fetch: options.fetch ?? ((...args: Parameters<typeof fetch>) => fetch(...args)),
       decodeImage: options.decodeImage ?? defaultDecodeImage,
       maxTiles: options.maxTiles ?? 100,
+      maxVectorTiles: options.maxVectorTiles ?? 225,
     };
   }
 
@@ -94,7 +104,7 @@ export default class MapboxTerrainProvider {
 
     progress(0.5, 'Fetching trails and water');
     try {
-      const ok = await this.loadFeatures(grid, bounds, f => progress(0.5 + f * 0.45, 'Fetching trails and water'));
+      const ok = await this.loadFeatures(grid, bounds, f => progress(0.5 + f * 0.45, 'Fetching trails and water'), warnings);
       if (!ok) warnings.push('Trail/water data unavailable — trails and barriers ignored.');
     } catch (err) {
       warnings.push(`Trail data failed: ${(err as Error).message}. Trails and barriers ignored.`);
@@ -183,11 +193,26 @@ export default class MapboxTerrainProvider {
 
   // --- Trails, roads, water ----------------------------------------------
 
-  private async loadFeatures(grid: TerrainGrid, bounds: LngLatBounds, progress: (f: number) => void) {
-    // Streets v8 carries paths and tracks from z12 up and full detail at z14.
-    let z = 14;
-    while (z > 12 && tilesCovering(bounds, z).length > this.opts.maxTiles) z--;
-    const tiles = tilesCovering(bounds, z);
+  private async loadFeatures(
+    grid: TerrainGrid,
+    bounds: LngLatBounds,
+    progress: (f: number) => void,
+    warnings: string[],
+  ) {
+    // Streets v8 only carries footpaths, tracks and streams from z13 up, so
+    // never go below it. If the whole area needs too many tiles, cover a
+    // central square around the IPP instead and say so.
+    const z = tilesCovering(bounds, 14).length <= this.opts.maxVectorTiles ? 14 : 13;
+    let tiles = tilesCovering(bounds, z);
+    if (tiles.length > this.opts.maxVectorTiles) {
+      const side = Math.floor(Math.sqrt(this.opts.maxVectorTiles));
+      const cx = Math.floor(lngToTileX(grid.spec.origin.lng, z));
+      const cy = Math.floor(latToTileY(grid.spec.origin.lat, z));
+      const half = Math.floor(side / 2);
+      tiles = tiles.filter(t => Math.abs(t.x - cx) <= half && Math.abs(t.y - cy) <= half);
+      const km = (metersPerPixel(grid.spec.origin.lat, z) * 256 * (half + 0.5)) / 1000;
+      warnings.push(`Trails and water mapped within about ${km.toFixed(0)} km of the IPP; ignored beyond that.`);
+    }
     let done = 0;
     const loaded = await Promise.all(
       tiles.map(async t => {
@@ -210,11 +235,8 @@ export default class MapboxTerrainProvider {
       forEachGeometry(vt, 'waterway', t, grid, (lines, type, props) => {
         if (type !== 2) return;
         const cls = String(props.class ?? '');
-        const landClass: LandClass | null = BARRIER_WATERWAYS.has(cls)
-          ? Land.WATER
-          : STREAM_WATERWAYS.has(cls) ? Land.STREAM : null;
-        if (landClass == null) return;
-        for (const line of lines) grid.paintLine(line, landClass, landClass === Land.WATER ? 1 : 0);
+        if (!STREAM_WATERWAYS.has(cls)) return;
+        for (const line of lines) grid.paintLine(line, Land.STREAM, 0);
       });
     }
     for (const [t, vt] of valid) {
