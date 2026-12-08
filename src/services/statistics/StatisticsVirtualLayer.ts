@@ -64,10 +64,14 @@ export default class StatisticsVirtualLayer {
       this.layers.directionLine.addTo(this.map);
     }
 
-    this.layers.labels = createRingLabelsLayer(ippLngLat, this.behavior);
-    this.layers.labels.addTo(this.map);
+    // Ring labels ("50% · 3.1km") would read as a second, different set of
+    // containment levels next to a simulation's, so they hide with the heatmap.
+    if (this.heatmapVisible) {
+      this.layers.labels = createRingLabelsLayer(ippLngLat, this.behavior);
+      this.layers.labels.addTo(this.map);
+    }
   }
-  /** Hide the ring heatmap, e.g. while a simulation result is shown. */
+  /** Hide the ring heatmap and ring labels, e.g. while a simulation result is shown. */
   setHeatmapVisible(visible: boolean) {
     if (this.heatmapVisible === visible) return;
     this.heatmapVisible = visible;

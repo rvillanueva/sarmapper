@@ -26,11 +26,14 @@ interface SimulationState {
   hoursElapsed: number | null;
   mode: SimulationDisplayMode;
   showTracks: boolean;
+  /** Hotspot highlighted on the map and in the list. */
+  selectedRank: number | null;
 
   setAgents: (agents: number) => void;
   setHoursElapsed: (hours: number | null) => void;
   setMode: (mode: SimulationDisplayMode) => void;
   setShowTracks: (show: boolean) => void;
+  selectHotspot: (rank: number | null, fly?: boolean) => void;
   run: () => Promise<void>;
   cancel: () => void;
   clear: () => void;
@@ -66,6 +69,7 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
   hoursElapsed: null,
   mode: 'final',
   showTracks: false,
+  selectedRank: null,
 
   setAgents: agents => set({ agents }),
   setHoursElapsed: hoursElapsed => set({ hoursElapsed }),
@@ -76,6 +80,14 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
   setShowTracks: showTracks => {
     set({ showTracks });
     searchMap.simulationLayer.setOptions({ showTracks });
+  },
+
+  selectHotspot: (rank, fly = false) => {
+    const next = get().selectedRank === rank ? null : rank;
+    set({ selectedRank: next });
+    searchMap.simulationLayer.setOptions({ selectedRank: next });
+    const h = next != null ? get().result?.hotspots.find(x => x.rank === next) : null;
+    if (h && fly) searchMap.flyTo({ lng: h.lng, lat: h.lat });
   },
 
   run: async () => {
@@ -107,6 +119,7 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
       set({
         status: 'done',
         progress: 1,
+        selectedRank: null,
         message: '',
         stale: false,
         result: {
@@ -133,9 +146,12 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
     client?.cancel();
     searchMap.simulationLayer.clear();
     searchMap.statsLayer.setHeatmapVisible(true);
-    set({ status: 'idle', result: null, stale: false, progress: 0, message: '', error: null });
+    set({ status: 'idle', result: null, stale: false, progress: 0, message: '', error: null, selectedRank: null });
   },
 }));
+
+// Clicking a hotspot badge on the map selects it in the panel too.
+searchMap.simulationLayer.setOnSelect(rank => useSimulationStore.getState().selectHotspot(rank));
 
 // Flag the result as stale when the IPP, direction or behavior changes.
 useAppStore.subscribe(() => {

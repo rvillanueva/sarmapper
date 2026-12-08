@@ -46,7 +46,6 @@ scope.onmessage = async (event: MessageEvent<WorkerRunMessage>) => {
     post({ type: 'result', id, output }, [
       output.density.buffer,
       output.pathDensity.buffer,
-      output.hotspotLabels.buffer,
     ]);
   } catch (err) {
     post({ type: 'error', id, error: (err as Error)?.message ?? String(err) });

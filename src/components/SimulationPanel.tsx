@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Dices, X, Play, Square, Trash2, TriangleAlert } from "lucide-react";
 import { useSimulationStore } from "../store/simulationStore";
-import searchMap from "../store/searchMap";
 import { STRATEGIES, type StrategyId } from "../services/simulation/strategies";
 import { STRATEGY_COLORS } from "../services/simulation/SimulationLayer";
 
@@ -189,8 +188,11 @@ export default function SimulationPanel() {
                   {result.hotspots.map((h) => (
                     <li key={h.rank}>
                       <button
-                        onClick={() => searchMap.flyTo({ lng: h.lng, lat: h.lat })}
-                        className="w-full flex items-center gap-2 px-1 py-0.5 rounded-sm hover:bg-snow cursor-pointer text-left"
+                        onClick={() => s.selectHotspot(h.rank, true)}
+                        aria-pressed={s.selectedRank === h.rank}
+                        className={`w-full flex items-center gap-2 px-1 py-0.5 rounded-sm cursor-pointer text-left ${
+                          s.selectedRank === h.rank ? "bg-silver-light" : "hover:bg-snow"
+                        }`}
                       >
                         <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-ink text-white font-mono text-[9px]">
                           {h.rank}

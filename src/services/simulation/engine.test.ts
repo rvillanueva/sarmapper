@@ -227,6 +227,12 @@ describe('simulateOnTerrain', () => {
     expect(out.tracks).toHaveLength(5);
     expect(out.containment.thresholds[0]).toBeGreaterThan(out.containment.thresholds[3]);
     expect(out.grid.corners[0][1]).toBeGreaterThan(ORIGIN.lat);
+    // Vector outlines for the map.
+    expect(out.containmentPolygons.features.map(f => f.properties.level)).toEqual([50, 75, 95]);
+    expect(out.hotspotPolygons.features.length).toBe(out.hotspots.length);
+    const [lng, lat] = out.containmentPolygons.features[0].geometry.coordinates[0][0][0];
+    expect(Math.abs(lng - ORIGIN.lng)).toBeLessThan(0.2);
+    expect(Math.abs(lat - ORIGIN.lat)).toBeLessThan(0.2);
   });
 
   it('computes bearings', () => {
