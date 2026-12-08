@@ -20,6 +20,7 @@ export default class StatisticsVirtualLayer {
   ipp: MapMarker | null;
   destination: MapMarker | null;
   behavior: BehaviorData | null;
+  heatmapVisible = true;
 
   constructor() {
     this.map = null;
@@ -53,8 +54,10 @@ export default class StatisticsVirtualLayer {
     const ippLngLat = this.ipp.getLngLat();
     const destLngLat = this.destination ? this.destination.getLngLat() : null;
 
-    this.layers.heatmap = createHeatmapLayer(ippLngLat, destLngLat, this.behavior);
-    this.layers.heatmap.addTo(this.map);
+    if (this.heatmapVisible) {
+      this.layers.heatmap = createHeatmapLayer(ippLngLat, destLngLat, this.behavior);
+      this.layers.heatmap.addTo(this.map);
+    }
 
     if (destLngLat) {
       this.layers.directionLine = createDirectionLineLayer(ippLngLat, destLngLat);
@@ -63,6 +66,12 @@ export default class StatisticsVirtualLayer {
 
     this.layers.labels = createRingLabelsLayer(ippLngLat, this.behavior);
     this.layers.labels.addTo(this.map);
+  }
+  /** Hide the ring heatmap, e.g. while a simulation result is shown. */
+  setHeatmapVisible(visible: boolean) {
+    if (this.heatmapVisible === visible) return;
+    this.heatmapVisible = visible;
+    this._render();
   }
   clearRings = () => {
     this.ipp = null;
