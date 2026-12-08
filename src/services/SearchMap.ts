@@ -51,7 +51,6 @@ export default class SearchMap extends EventEmitter {
       this.emit('load', data);
     });
     this.map.on('move', data => this.emit('move', data));
-    this.map.on('click', evt => this.emit('click', { lngLat: evt.lngLat, point: evt.point }));
     this.map.on('contextmenu', evt => {
       if (evt.originalEvent && typeof evt.originalEvent.preventDefault === 'function') {
         evt.originalEvent.preventDefault();

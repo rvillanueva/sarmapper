@@ -36,7 +36,7 @@ A mapping tool for search and rescue operations, built with statistical behavior
 
    If `VITE_SENTRY_DSN` is not set, Sentry will be disabled and a warning will be logged on startup.
 
-   `ANTHROPIC_API_KEY` is read on the server only. It powers "Fill in from description" in the new-search dialog, which uses Claude (Sonnet) to turn a free-text incident description into a subject profile, last known point and direction of travel. Without it the dialog still works; that button shows a "not configured" message.
+   `ANTHROPIC_API_KEY` is read on the server only. The new-search dialog sends the planner's free-text incident description to Claude (Sonnet), which extracts the subject profile, last known point and direction of travel. Without it the dialog reports that parsing is not configured, and planners can skip it and place markers by hand.
 
 3. **Start the dev server**
 

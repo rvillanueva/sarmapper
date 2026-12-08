@@ -44,7 +44,6 @@ export default function App() {
   const behavior = useAppStore((s) => s.behavior);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [activeModal, setActiveModal] = useState<ModalType>(null);
-  const mapCenter = useAppStore((s) => s.mapCenter);
   // Ask for the subject, last known point and direction of travel when the
   // page opens without any search data (no planning point in the URL).
   const [setupOpen, setSetupOpen] = useState(false);
@@ -202,7 +201,6 @@ export default function App() {
           <InitialSetupModal
             open={setupOpen}
             defaultBehaviorKeys={DEFAULT_BEHAVIOR_KEYS}
-            mapCenter={mapCenter}
             onSubmit={handleSetupSubmit}
             onSkip={handleSetupSkip}
           />
