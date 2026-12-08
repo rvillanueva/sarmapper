@@ -3,7 +3,6 @@ import GeoJsonToGpx from "@dwayneparton/geojson-to-gpx";
 import toKML from "@maphubs/tokml";
 import {
   createRingsLayer,
-  createDispersionLinesLayer,
   createDirectionLineLayer,
 } from "../services/statistics/geometry";
 import { useAppStore } from "../store/appStore";
@@ -18,12 +17,6 @@ export function toGeoJSON(markers: any, behavior: any) {
   };
   let features: any[] = ringsSource.data.features;
   if (destinationLngLat) {
-    const dispersionSource = createDispersionLinesLayer(
-      ippLngLat,
-      destinationLngLat,
-      behavior,
-    ).toJSON().source as { data: { features: any[] } };
-    features = features.concat(dispersionSource.data.features);
     const directionSource = createDirectionLineLayer(
       ippLngLat,
       destinationLngLat,

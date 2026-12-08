@@ -158,7 +158,7 @@ export default class SearchMap extends EventEmitter {
         this.emit('marker:dragstart');
         updateStore();
         this.statsLayer.clearRings();
-        this.statsLayer.clearDispersion();
+        this.statsLayer.clearDirection();
       });
       ipp.on('drag', () => {
         if (this.markers.destination && dragStartIpp && dragStartDest) {
@@ -174,7 +174,7 @@ export default class SearchMap extends EventEmitter {
       ipp.on('dragend', () => {
         if (this.behavior) this.statsLayer.drawRings(ipp, this.behavior);
         if (this.markers.destination && this.behavior) {
-          this.statsLayer.drawDispersion(ipp, this.markers.destination, this.behavior);
+          this.statsLayer.drawDirection(ipp, this.markers.destination, this.behavior);
         }
         if (this.markers.destination) {
           useAppStore.getState().setDirectionMarker([{ _id: 'direction', lngLat: this.markers.destination.getLngLat() }]);
@@ -187,7 +187,7 @@ export default class SearchMap extends EventEmitter {
     }
     if (this.behavior) this.statsLayer.drawRings(this.markers.ipp, this.behavior);
     if (this.markers.destination && this.behavior) {
-      this.statsLayer.drawDispersion(this.markers.ipp, this.markers.destination, this.behavior);
+      this.statsLayer.drawDirection(this.markers.ipp, this.markers.destination, this.behavior);
     }
     this._updateDirectionRotation();
     updateStore();
@@ -196,7 +196,7 @@ export default class SearchMap extends EventEmitter {
     if (this.markers.ipp) this.markers.ipp.remove();
     this.markers.ipp = null;
     this.statsLayer.clearRings();
-    this.statsLayer.clearDispersion();
+    this.statsLayer.clearDirection();
     useAppStore.getState().clearIppMarker();
   };
   flyTo = (lngLat: LngLatInput) => {
@@ -225,7 +225,7 @@ export default class SearchMap extends EventEmitter {
       destination.setLngLat(next.toJSON());
       if (this.map) destination.addTo(this.map);
       destination.on('dragstart', () => {
-        this.statsLayer.clearDispersion();
+        this.statsLayer.clearDirection();
         this.emit('marker:dragstart');
       });
       destination.on('drag', () => {
@@ -233,7 +233,7 @@ export default class SearchMap extends EventEmitter {
       });
       destination.on('dragend', () => {
         if (this.markers.ipp && this.behavior) {
-          this.statsLayer.drawDispersion(this.markers.ipp, destination, this.behavior);
+          this.statsLayer.drawDirection(this.markers.ipp, destination, this.behavior);
         }
         this._updateDirectionRotation();
         useAppStore.getState().setDirectionMarker([{ _id: 'direction', lngLat: destination.getLngLat() }]);
@@ -243,7 +243,7 @@ export default class SearchMap extends EventEmitter {
     this._updateDirectionRotation();
     useAppStore.getState().setDirectionMarker([{ _id: 'direction', lngLat: this.markers.destination.getLngLat() }]);
     if (this.markers.ipp && this.behavior) {
-      this.statsLayer.drawDispersion(this.markers.ipp, this.markers.destination, this.behavior);
+      this.statsLayer.drawDirection(this.markers.ipp, this.markers.destination, this.behavior);
     }
   }
   clearDestinationMarker() {
@@ -251,14 +251,14 @@ export default class SearchMap extends EventEmitter {
       this.markers.destination.remove();
     }
     this.markers.destination = null;
-    this.statsLayer.clearDispersion();
+    this.statsLayer.clearDirection();
     useAppStore.getState().clearDirectionMarker();
   }
   setBehavior(behavior: StatisticalBehavior) {
     this.behavior = behavior;
     useAppStore.getState().setBehavior(behavior.toJSON());
     if (this.markers.ipp && this.markers.destination) {
-      this.statsLayer.drawDispersion(this.markers.ipp, this.markers.destination, this.behavior);
+      this.statsLayer.drawDirection(this.markers.ipp, this.markers.destination, this.behavior);
     }
     if (this.markers.ipp) this.statsLayer.drawRings(this.markers.ipp, this.behavior);
   }
@@ -267,7 +267,7 @@ export default class SearchMap extends EventEmitter {
     this.map.once('style.load', () => {
       if (this.markers.ipp && this.behavior) this.statsLayer.drawRings(this.markers.ipp, this.behavior);
       if (this.markers.ipp && this.markers.destination && this.behavior) {
-        this.statsLayer.drawDispersion(this.markers.ipp, this.markers.destination, this.behavior);
+        this.statsLayer.drawDirection(this.markers.ipp, this.markers.destination, this.behavior);
       }
     });
     this.map.setStyle(styleUrl);
