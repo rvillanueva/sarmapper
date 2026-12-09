@@ -2,15 +2,17 @@
 
 import { useEffect, useCallback, useState } from "react";
 import "./App.css";
-import Navbar, { type ModalType } from "./Navbar";
+import Navbar from "./Navbar";
 import MapSwitcher from "./MapSwitcher";
 import Legend from "./Legend";
 import BehaviorBadge from "./BehaviorBadge";
 import MapContextMenu from "./MapContextMenu";
 import SimulationPanel from "./SimulationPanel";
+import ChatSidebar from "./ChatSidebar";
 import InitialSetupModal, { type InitialSetupResult } from "./InitialSetupModal";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { useAppStore } from "../store/appStore";
+import { useUiStore } from "../store/uiStore";
 import searchMap from "../store/searchMap";
 import BehaviorProfiles from "../services/statistics/StatisticalBehaviorProfiles";
 import {
@@ -46,7 +48,8 @@ export default function App() {
   const direction = useAppStore((s) => s.markers.byId.direction);
   const behavior = useAppStore((s) => s.behavior);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
-  const [activeModal, setActiveModal] = useState<ModalType>(null);
+  const activeModal = useUiStore((s) => s.activeModal);
+  const setActiveModal = useUiStore((s) => s.setActiveModal);
   // Ask for the subject, last known point and direction of travel when the
   // page opens without any search data (no planning point in the URL).
   const [setupOpen, setSetupOpen] = useState(false);
@@ -131,6 +134,16 @@ export default function App() {
     };
   }, [setMapCenter]);
 
+  // Keep the map filling its container when the assistant sidebar opens or
+  // closes.
+  useEffect(() => {
+    const el = document.getElementById("map");
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => searchMap.resize());
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   useEffect(() => {
     const handler = (evt: any) => {
       setContextMenu({
@@ -187,7 +200,7 @@ export default function App() {
         activeModal={activeModal}
         setActiveModal={setActiveModal}
       />
-      <div className="app-content">
+      <div className="app-content relative">
         <div
           className="map-container"
           onContextMenu={(e) => e.preventDefault()}
@@ -224,6 +237,7 @@ export default function App() {
             />
           )}
         </div>
+        <ChatSidebar />
       </div>
     </div>
   );

@@ -1,15 +1,12 @@
 import { useState, useRef, useEffect } from "react";
 import { Check, Layers } from "lucide-react";
-import searchMap from "../store/searchMap";
-import {
-  MAP_STYLES,
-  DEFAULT_MAP_STYLE,
-  type MapStyleId,
-} from "../services/map/mapStyles";
+import { useUiStore } from "../store/uiStore";
+import { MAP_STYLES, type MapStyleId } from "../services/map/mapStyles";
 
 export default function MapSwitcher() {
   const [open, setOpen] = useState(false);
-  const [activeId, setActiveId] = useState<MapStyleId>(DEFAULT_MAP_STYLE.id);
+  const activeId = useUiStore((s) => s.mapStyleId);
+  const setMapStyle = useUiStore((s) => s.setMapStyle);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -22,9 +19,8 @@ export default function MapSwitcher() {
     return () => window.removeEventListener("mousedown", onClick);
   }, [open]);
 
-  const select = (id: MapStyleId, url: string) => {
-    setActiveId(id);
-    searchMap.setMapStyle(url);
+  const select = (id: MapStyleId) => {
+    setMapStyle(id);
     setOpen(false);
   };
 
@@ -46,7 +42,7 @@ export default function MapSwitcher() {
           {MAP_STYLES.map((s) => (
             <button
               key={s.id}
-              onClick={() => select(s.id, s.url)}
+              onClick={() => select(s.id)}
               className={`flex items-center justify-between gap-3 w-full text-left px-2.5 py-1.5 rounded-md text-[13px] transition-colors cursor-pointer hover:bg-silver-light ${
                 activeId === s.id ? "text-ink font-medium" : "text-charcoal"
               }`}

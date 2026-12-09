@@ -40,6 +40,8 @@ A mapping tool for search and rescue operations, built with statistical behavior
 
    `ANTHROPIC_API_KEY` is read on the server only. The new-search dialog sends the planner's free-text incident description to Claude (Sonnet), which extracts the subject profile, last known point and direction of travel. Without it the dialog reports that parsing is not configured, and planners can skip it and place markers by hand.
 
+   The same key powers the **Assistant** sidebar (navbar button), a chat agent on Claude Opus that operates the map: it places the last known point, sets the direction of travel and behavior profile, moves and restyles the map, and configures and runs the movement simulation. Without the key the sidebar reports that the assistant is not configured.
+
    To find named places, Claude searches from the server in both the Mapbox Search Box API and OpenStreetMap [Nominatim](https://nominatim.org/). Mapbox uses `MAPBOX_ACCESS_TOKEN` if set, otherwise the app's public token. The public Nominatim instance allows one request per second and may reject requests from shared cloud IPs; to use a Nominatim-compatible provider instead (e.g. `https://us1.locationiq.com/v1`), set `NOMINATIM_URL` and `NOMINATIM_API_KEY`. If one source fails, the other is still used.
 
 3. **Start the dev server**
@@ -109,6 +111,16 @@ A mapping tool for search and rescue operations, built with statistical behavior
 On featureless terrain the simulated distances reproduce the LPB quantiles; this is covered by a unit test. Terrain then moves that probability onto the real ground. The per-profile strategy mixes and weights in `strategies.ts` are heuristic defaults based on Koester's lost-person strategies. They are not fitted to data and should be tuned against local incidents.
 
 The simulation runs in a Web Worker (`simulation.worker.ts`), so the map stays responsive. 5,000 agents take a few seconds.
+
+## Assistant (AI chat sidebar)
+
+The Assistant sidebar is an agent that works the map for the planner. Each turn goes through `POST /api/chat` (`src/server/chatAgent.ts`), which streams one Claude turn back as NDJSON. The agent loop runs in the browser (`src/store/chatStore.ts`) because the tools act on the live map: when Claude calls a tool, the browser validates the input and runs it (`src/chat/executeTool.ts`), then posts the results back for the next turn. Assistant turns are sent back unchanged, thinking blocks included.
+
+- **Tools** (`src/chat/tools.ts`): read map state, search places (server action over the same Mapbox/Nominatim geocoder as the new-search dialog), set or clear the last known point and direction of travel, set the behavior profile, fly or fit the map, change map style, configure, run and clear the simulation, select a hotspot, and open panels.
+- **Context**: every user message carries an `<app_state>` JSON snapshot (`src/chat/appState.ts`) of the markers, profile and ring distances, map view, and simulation settings and results, so the assistant always sees what is on the map.
+- **Model**: `claude-opus-5-5` at medium effort, with server-side refusal fallbacks and progress updates between tool calls, which the sidebar shows in italics. A user message gets at most 20 tool rounds.
+
+`e2e/chat.spec.ts` drives the sidebar against a scripted `/api/chat`, so it runs without an API key.
 
 ## Configuration Files
 

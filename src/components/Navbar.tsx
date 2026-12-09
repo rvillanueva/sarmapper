@@ -1,8 +1,9 @@
 import { useCallback } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { Tooltip } from "@base-ui/react/tooltip";
-import { MapPin, BarChart3, Download, Info, X } from "lucide-react";
+import { MapPin, BarChart3, Download, Info, Sparkles, X } from "lucide-react";
 import { useAppStore } from "../store/appStore";
+import { useUiStore, type ModalType } from "../store/uiStore";
 import BehaviorProfiles from "../services/statistics/StatisticalBehaviorProfiles";
 import { downloadGPX, downloadKML } from "../actions/downloadActions";
 import searchMap from "../store/searchMap";
@@ -20,7 +21,7 @@ import {
   secondaryButtonClass,
 } from "./ui";
 
-export type ModalType = "markers" | "behavior" | "export" | "about" | null;
+export type { ModalType };
 
 interface NavbarProps {
   setBehaviorByKeys: (keys: string[]) => void;
@@ -74,6 +75,8 @@ export default function Navbar({
   const ipp = useAppStore((s) => s.markers.byId.ipp);
   const direction = useAppStore((s) => s.markers.byId.direction);
   const behavior = useAppStore((s) => s.behavior);
+  const chatOpen = useUiStore((s) => s.chatOpen);
+  const setChatOpen = useUiStore((s) => s.setChatOpen);
 
   const setMarkerLngLat = useCallback((markerId: string, lngLat: any) => {
     switch (markerId) {
@@ -150,6 +153,20 @@ export default function Navbar({
                 </Tooltip.Root>
               );
             })}
+            <div className="mx-1 h-5 w-px bg-rule" aria-hidden />
+            <button
+              onClick={() => setChatOpen(!chatOpen)}
+              aria-pressed={chatOpen}
+              aria-label="Assistant"
+              className={`flex items-center gap-1.5 h-8 px-2.5 rounded-md text-[13px] font-medium transition-colors duration-150 cursor-pointer ${
+                chatOpen
+                  ? "bg-ink text-white"
+                  : "text-charcoal hover:text-ink hover:bg-snow"
+              }`}
+            >
+              <Sparkles size={15} strokeWidth={1.75} />
+              <span className="hidden sm:inline">Assistant</span>
+            </button>
           </div>
         </Tooltip.Provider>
       </nav>

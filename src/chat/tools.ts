@@ -1,0 +1,245 @@
+import { z } from "zod";
+import { names } from "../data/behaviors";
+import { MAP_STYLES } from "../services/map/mapStyles";
+
+/**
+ * Tools the chat assistant can call. Every tool runs in the browser, where the
+ * map and stores live (see `executeTool.ts`); the server only relays them to
+ * Claude. Each tool has a JSON schema sent to the API and a Zod schema the
+ * client checks the input against before running it.
+ */
+
+const profileKeys = Object.keys(names.profiles) as [string, ...string[]];
+const environmentKeys = Object.keys(names.environments) as [string, ...string[]];
+const terrainKeys = Object.keys(names.terrain) as [string, ...string[]];
+const styleIds = MAP_STYLES.map((s) => s.id) as [string, ...string[]];
+
+export const SUBJECT_COUNTS = [1000, 2500, 5000, 10000] as const;
+
+const lat = z.number().min(-90).max(90);
+const lng = z.number().min(-180).max(180);
+
+export const toolInputSchemas = {
+  get_app_state: z.object({}),
+  search_places: z.object({ query: z.string().min(1).max(200) }),
+  set_last_known_point: z.object({
+    lat,
+    lng,
+    fly_to: z.boolean().optional(),
+  }),
+  set_direction_of_travel: z
+    .object({
+      bearing_degrees: z.number().optional(),
+      toward_lat: lat.optional(),
+      toward_lng: lng.optional(),
+    })
+    .refine(
+      (v) =>
+        v.bearing_degrees !== undefined ||
+        (v.toward_lat !== undefined && v.toward_lng !== undefined),
+      "Give bearing_degrees, or both toward_lat and toward_lng.",
+    ),
+  clear_markers: z.object({
+    which: z.enum(["direction_of_travel", "last_known_point", "both"]),
+  }),
+  set_subject_profile: z.object({
+    profile: z.enum(profileKeys).optional(),
+    environment: z.enum(environmentKeys).optional(),
+    terrain: z.enum(terrainKeys).optional(),
+  }),
+  set_map_view: z.object({
+    lat: lat.optional(),
+    lng: lng.optional(),
+    zoom: z.number().min(0).max(22).optional(),
+    fit: z.enum(["search_area", "hotspots"]).optional(),
+  }),
+  set_map_style: z.object({ style: z.enum(styleIds) }),
+  configure_simulation: z.object({
+    subjects: z
+      .number()
+      .refine((n) => (SUBJECT_COUNTS as readonly number[]).includes(n), {
+        message: `subjects must be one of ${SUBJECT_COUNTS.join(", ")}`,
+      })
+      .optional(),
+    hours_missing: z.number().min(0).max(24 * 60).nullable().optional(),
+    display_mode: z.enum(["final", "paths"]).optional(),
+    show_tracks: z.boolean().optional(),
+  }),
+  run_simulation: z.object({}),
+  clear_simulation: z.object({}),
+  select_hotspot: z.object({ rank: z.number().int().min(1).nullable() }),
+  show_panel: z.object({
+    panel: z.enum(["simulation", "behavior_details", "markers", "export"]),
+  }),
+} as const;
+
+export type ToolName = keyof typeof toolInputSchemas;
+
+export function isToolName(name: string): name is ToolName {
+  return Object.prototype.hasOwnProperty.call(toolInputSchemas, name);
+}
+
+/** Short labels for the tool-call chips in the chat. */
+export const TOOL_LABELS: Record<ToolName, string> = {
+  get_app_state: "Read map state",
+  search_places: "Search places",
+  set_last_known_point: "Set last known point",
+  set_direction_of_travel: "Set direction of travel",
+  clear_markers: "Clear markers",
+  set_subject_profile: "Set subject profile",
+  set_map_view: "Move map",
+  set_map_style: "Change map style",
+  configure_simulation: "Configure simulation",
+  run_simulation: "Run simulation",
+  clear_simulation: "Clear simulation",
+  select_hotspot: "Select hotspot",
+  show_panel: "Open panel",
+};
+
+interface ToolDefinition {
+  name: ToolName;
+  description: string;
+  input_schema: {
+    type: "object";
+    properties: Record<string, unknown>;
+    required: string[];
+    additionalProperties: false;
+  };
+}
+
+const obj = (properties: Record<string, unknown>, required: string[] = []) => ({
+  type: "object" as const,
+  properties,
+  required,
+  additionalProperties: false as const,
+});
+
+const latProp = { type: "number", description: "Latitude in decimal degrees." };
+const lngProp = { type: "number", description: "Longitude in decimal degrees." };
+
+/** JSON schema definitions sent to the Messages API, in a fixed order so the prompt cache holds. */
+export const TOOL_DEFINITIONS: ToolDefinition[] = [
+  {
+    name: "get_app_state",
+    description:
+      "Read the current state of the map: last known point (LKP/IPP), direction of travel, subject profile and its distance rings, map view and style, and the movement simulation's settings and results. Each user message already carries a snapshot, so call this only to check the effect of earlier actions.",
+    input_schema: obj({}),
+  },
+  {
+    name: "search_places",
+    description:
+      "Search Mapbox and OpenStreetMap for a named place (peak, trailhead, campground, lake, road, town, address) and get candidates from both, each with source, coordinates, category and full location. Include region context in the query, e.g. 'Half Dome, Yosemite National Park'. Candidates can be wrong (same-named places in other states), so check each one's description against the incident before using it, and search again with a different query if none fits.",
+    input_schema: obj({ query: { type: "string", description: "Place name with region context." } }, [
+      "query",
+    ]),
+  },
+  {
+    name: "set_last_known_point",
+    description:
+      "Place or move the last known point / initial planning point (IPP) marker. The distance rings are drawn around it. If a direction of travel is set, its marker moves along with the IPP.",
+    input_schema: obj(
+      {
+        lat: latProp,
+        lng: lngProp,
+        fly_to: { type: "boolean", description: "Pan the map to the point. Defaults to true." },
+      },
+      ["lat", "lng"],
+    ),
+  },
+  {
+    name: "set_direction_of_travel",
+    description:
+      "Set the subject's direction of travel from the last known point, either as a compass bearing or toward a place. The arrow marker is placed on the 50% distance ring along that heading. Requires a last known point.",
+    input_schema: obj({
+      bearing_degrees: {
+        type: "number",
+        description: "Degrees clockwise from true north (N=0, E=90, S=180, W=270).",
+      },
+      toward_lat: { type: "number", description: "Latitude of a place the subject was heading toward." },
+      toward_lng: { type: "number", description: "Longitude of a place the subject was heading toward." },
+    }),
+  },
+  {
+    name: "clear_markers",
+    description:
+      "Remove the direction-of-travel marker, the last known point marker (which also removes the rings), or both.",
+    input_schema: obj(
+      { which: { type: "string", enum: ["direction_of_travel", "last_known_point", "both"] } },
+      ["which"],
+    ),
+  },
+  {
+    name: "set_subject_profile",
+    description:
+      "Change the lost person behavior profile used for the distance rings and the simulation. Give any of profile, environment and terrain; omitted levels keep their current value. Not every profile has every environment/terrain split, so the result reports the closest available match and its ring distances.",
+    input_schema: obj({
+      profile: { type: "string", enum: profileKeys },
+      environment: { type: "string", enum: environmentKeys },
+      terrain: { type: "string", enum: terrainKeys },
+    }),
+  },
+  {
+    name: "set_map_view",
+    description:
+      "Move the map. Either fly to a center (lat, lng, optional zoom), or fit the view: 'search_area' frames the outermost distance ring around the last known point, 'hotspots' frames the simulation hotspots.",
+    input_schema: obj({
+      lat: latProp,
+      lng: lngProp,
+      zoom: { type: "number", description: "Zoom level, 0 (world) to 22. About 10 shows a 50 km area, 14 a 3 km area." },
+      fit: { type: "string", enum: ["search_area", "hotspots"] },
+    }),
+  },
+  {
+    name: "set_map_style",
+    description: "Switch the base map: topo (default, contours and trails), satellite, streets or dark.",
+    input_schema: obj({ style: { type: "string", enum: styleIds } }, ["style"]),
+  },
+  {
+    name: "configure_simulation",
+    description:
+      "Change movement simulation settings. Omitted settings keep their value. Changing subjects or hours_missing needs a new run to take effect; display_mode and show_tracks apply to the current result immediately.",
+    input_schema: obj({
+      subjects: {
+        type: "integer",
+        enum: [...SUBJECT_COUNTS],
+        description: "Number of simulated subjects (default 5000).",
+      },
+      hours_missing: {
+        type: ["number", "null"],
+        description: "Hours since the subject was last seen; limits how far simulated subjects travel. null removes the limit.",
+      },
+      display_mode: {
+        type: "string",
+        enum: ["final", "paths"],
+        description: "'final' shows where simulated subjects ended up; 'paths' shows travel corridors.",
+      },
+      show_tracks: { type: "boolean", description: "Draw a sample of individual simulated tracks." },
+    }),
+  },
+  {
+    name: "run_simulation",
+    description:
+      "Run the Monte Carlo movement simulation from the last known point with the current profile, direction and settings, wait for it to finish (a few seconds), and return the ranked hotspots and summary statistics. Experimental: the movement rules are unvalidated estimates.",
+    input_schema: obj({}),
+  },
+  {
+    name: "clear_simulation",
+    description: "Remove the simulation result from the map.",
+    input_schema: obj({}),
+  },
+  {
+    name: "select_hotspot",
+    description:
+      "Highlight a simulation hotspot by rank on the map and in the panel, and fly to it. null clears the selection.",
+    input_schema: obj({ rank: { type: ["integer", "null"] } }, ["rank"]),
+  },
+  {
+    name: "show_panel",
+    description:
+      "Open part of the interface for the user: the simulation panel, the behavior details dialog (ring statistics), the markers dialog (coordinates), or the export dialog (GPX/KML download).",
+    input_schema: obj(
+      { panel: { type: "string", enum: ["simulation", "behavior_details", "markers", "export"] } },
+      ["panel"],
+    ),
+  },
+];
