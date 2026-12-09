@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import { Dialog } from "@base-ui/react/dialog";
+import { Tooltip } from "@base-ui/react/tooltip";
 import { MapPin, BarChart3, Download, Info, X } from "lucide-react";
 import { useAppStore } from "../store/appStore";
 import BehaviorProfiles from "../services/statistics/StatisticalBehaviorProfiles";
@@ -122,26 +123,35 @@ export default function Navbar({
             <span className="truncate">SAR Mapper</span>
           </a>
         </h1>
-        <div className="flex items-center gap-0.5">
-          {navItems.map(({ id, label, icon: Icon }) => {
-            const active = activeModal === id;
-            return (
-              <button
-                key={id}
-                onClick={() => openModal(id)}
-                className={`flex items-center gap-1.5 h-8 px-2.5 rounded-md text-[13px] font-medium transition-colors duration-150 cursor-pointer ${
-                  active
-                    ? "bg-silver-light text-ink"
-                    : "text-slate-warm hover:text-ink hover:bg-snow"
-                }`}
-                aria-label={label}
-              >
-                <Icon size={16} strokeWidth={1.75} />
-                <span className="hidden sm:inline">{label}</span>
-              </button>
-            );
-          })}
-        </div>
+        <Tooltip.Provider delay={300}>
+          <div className="flex items-center gap-0.5">
+            {navItems.map(({ id, label, icon: Icon }) => {
+              const active = activeModal === id;
+              return (
+                <Tooltip.Root key={id}>
+                  <Tooltip.Trigger
+                    onClick={() => openModal(id)}
+                    className={`flex items-center justify-center h-8 w-8 rounded-md transition-colors duration-150 cursor-pointer ${
+                      active
+                        ? "bg-silver-light text-ink"
+                        : "text-slate-warm hover:text-ink hover:bg-snow"
+                    }`}
+                    aria-label={label}
+                  >
+                    <Icon size={18} strokeWidth={1.75} />
+                  </Tooltip.Trigger>
+                  <Tooltip.Portal>
+                    <Tooltip.Positioner side="bottom" sideOffset={6} className="z-60">
+                      <Tooltip.Popup className="rounded-md bg-ink px-2 py-1 text-[12px] font-medium text-white shadow-md transition-opacity duration-100 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0">
+                        {label}
+                      </Tooltip.Popup>
+                    </Tooltip.Positioner>
+                  </Tooltip.Portal>
+                </Tooltip.Root>
+              );
+            })}
+          </div>
+        </Tooltip.Provider>
       </nav>
 
       {/* Markers Modal */}
