@@ -1,26 +1,30 @@
-import { test } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
+import { gotoApp, skipInitialSetup } from "./helpers";
+
+async function openExportDialog(page: Page) {
+  await gotoApp(page);
+  await skipInitialSetup(page);
+
+  await page.getByRole("button", { name: "Export" }).click();
+  const exportDialog = page.getByRole("dialog", { name: "Export" });
+  await expect(exportDialog).toBeVisible();
+  return exportDialog;
+}
 
 test("can download GPX", async ({ page }) => {
-  await page.goto("/");
-  await page.getByText("Export").click();
-  await page.waitForTimeout(2000);
-
+  const dialog = await openExportDialog(page);
   const downloadPromise = page.waitForEvent("download");
-
-  await page.getByRole("button", { name: "Download GPX" }).click();
+  await dialog.getByRole("button", { name: "GPX" }).click();
   const download = await downloadPromise;
-  // Wait for the download process to complete and save the downloaded file somewhere.
+  expect(download.suggestedFilename()).toMatch(/\.gpx$/);
   await download.saveAs("temp/" + download.suggestedFilename());
 });
 
 test("can download KML", async ({ page }) => {
-  await page.goto("/");
-  await page.getByText("Export").click();
-  await page.waitForTimeout(2000);
+  const dialog = await openExportDialog(page);
   const downloadPromise = page.waitForEvent("download");
-
-  await page.getByRole("button", { name: "Download KML" }).click();
+  await dialog.getByRole("button", { name: "KML" }).click();
   const download = await downloadPromise;
-  // Wait for the download process to complete and save the downloaded file somewhere.
+  expect(download.suggestedFilename()).toMatch(/\.kml$/);
   await download.saveAs("temp/" + download.suggestedFilename());
 });
