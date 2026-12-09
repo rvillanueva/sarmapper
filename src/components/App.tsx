@@ -9,10 +9,11 @@ import BehaviorBadge from "./BehaviorBadge";
 import MapContextMenu from "./MapContextMenu";
 import SimulationPanel from "./SimulationPanel";
 import ChatSidebar from "./ChatSidebar";
-import InitialSetupModal, { type InitialSetupResult } from "./InitialSetupModal";
+import InitialSetupModal from "./InitialSetupModal";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { useAppStore } from "../store/appStore";
 import { useUiStore } from "../store/uiStore";
+import { useChatStore } from "../store/chatStore";
 import searchMap from "../store/searchMap";
 import BehaviorProfiles from "../services/statistics/StatisticalBehaviorProfiles";
 import {
@@ -21,7 +22,6 @@ import {
   sameStringArray,
   writeUrlState,
 } from "../utils/urlState";
-import { getDirectionPoint } from "../utils/initialSetup";
 
 const profiles = new BehaviorProfiles();
 const DEFAULT_BEHAVIOR_KEYS = ["hiker", "temperate", "mtn"];
@@ -163,23 +163,12 @@ export default function App() {
     searchMap.setBehavior(behavior);
   }, []);
 
-  const handleSetupSubmit = useCallback(
-    ({ behaviorKeys, lastKnownPoint, bearing }: InitialSetupResult) => {
-      setSetupOpen(false);
-      const behavior = profiles.getClosestBehaviorByHierarchy(behaviorKeys);
-      searchMap.setBehavior(behavior);
-      searchMap.whenLoaded(() => {
-        searchMap.setIPPMarker(lastKnownPoint);
-        if (bearing !== null) {
-          searchMap.setDestinationMarker(
-            getDirectionPoint(lastKnownPoint, bearing, behavior.distances),
-          );
-        }
-        searchMap.flyTo(lastKnownPoint);
-      });
-    },
-    [],
-  );
+  // The assistant reads the description and sets up the map with its tools.
+  const handleSetupSubmit = useCallback((description: string) => {
+    setSetupOpen(false);
+    useUiStore.getState().setChatOpen(true);
+    useChatStore.getState().send(description);
+  }, []);
 
   const handleSetupSkip = useCallback(() => {
     setSetupOpen(false);
@@ -219,7 +208,6 @@ export default function App() {
           </div>
           <InitialSetupModal
             open={setupOpen}
-            defaultBehaviorKeys={DEFAULT_BEHAVIOR_KEYS}
             onSubmit={handleSetupSubmit}
             onSkip={handleSetupSkip}
           />

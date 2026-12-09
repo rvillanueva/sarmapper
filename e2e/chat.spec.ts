@@ -80,3 +80,28 @@ test("assistant sets up the map with tools", async ({ page }) => {
   await expect(page).toHaveURL(/dementia/);
   await expect(page).toHaveURL(/37\.8651/);
 });
+
+test("new search dialog sends the incident to the assistant", async ({ page }) => {
+  const requests: { messages: { role: string; content: { text: string }[] }[] }[] = [];
+  await page.route("**/api/chat", async (route: Route) => {
+    requests.push(route.request().postDataJSON());
+    await route.fulfill({
+      status: 200,
+      contentType: "application/x-ndjson",
+      body: turn([{ type: "text", text: "Plotting the search area now." }], "end_turn"),
+    });
+  });
+
+  // No planning point in the URL, so the dialog opens.
+  await page.goto("/");
+  await expect(page.locator(".mapboxgl-canvas")).toBeAttached();
+  const dialog = page.getByRole("dialog", { name: "New search" });
+  await dialog.getByRole("button", { name: "Child, Yosemite Valley" }).click();
+  await expect(dialog.getByLabel("Situation description")).toHaveValue(/Mirror Lake/);
+  await dialog.getByRole("button", { name: "Plot search area" }).click();
+
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Plotting the search area now.")).toBeVisible();
+  expect(requests).toHaveLength(1);
+  expect(requests[0].messages[0].content[0].text).toContain("6-year-old girl");
+});
