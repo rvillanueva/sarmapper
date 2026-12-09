@@ -177,7 +177,7 @@ export default function Navbar({
         <Dialog.Portal>
           <Dialog.Backdrop className={backdropClass} />
           <Dialog.Popup className={modalPanelClass}>
-            <ModalHeader title="Statistical Behavior" description="Distances and dispersion from historical lost-person incidents." />
+            <ModalHeader title="Statistical Behavior" description="How far lost subjects were found from the planning point in historical incidents." />
             <div>
               {behavior ? (
                 <ProfileSelector

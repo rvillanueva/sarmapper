@@ -7,6 +7,7 @@ import MapSwitcher from "./MapSwitcher";
 import Legend from "./Legend";
 import BehaviorBadge from "./BehaviorBadge";
 import MapContextMenu from "./MapContextMenu";
+import SimulationPanel from "./SimulationPanel";
 import InitialSetupModal, { type InitialSetupResult } from "./InitialSetupModal";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { useAppStore } from "../store/appStore";
@@ -193,6 +194,9 @@ export default function App() {
         >
           <div id="map" />
           <MapSwitcher />
+          <div className="absolute top-[158px] left-[10px] bottom-8 z-10 pointer-events-none flex flex-col items-start [&>*]:pointer-events-auto">
+            <SimulationPanel />
+          </div>
           <div className="absolute bottom-8 right-2.5 z-10 flex items-end gap-2">
             <BehaviorBadge
               behavior={behavior}

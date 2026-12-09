@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Info, X } from "lucide-react";
+import { useSimulationStore } from "../store/simulationStore";
+import { CONTAINMENT_COLOR } from "../services/simulation/SimulationLayer";
 
 const MOBILE_QUERY = "(max-width: 720px)";
 
@@ -11,6 +13,8 @@ export default function Legend() {
   const [open, setOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const simulationShown = useSimulationStore((s) => s.result != null);
+  const simulationMode = useSimulationStore((s) => s.mode);
 
   useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return;
@@ -83,20 +87,50 @@ export default function Legend() {
               </span>
               Range ring (25/50/75/95%)
             </li>
-            <li className="flex flex-col gap-1.5 pt-1">
-              <span
-                aria-hidden
-                className="block h-2 w-full rounded-full"
-                style={{
-                  background:
-                    "linear-gradient(to right, #2c7bb6 0%, #abd9e9 25%, #ffffbf 50%, #fdae61 75%, #d7191c 100%)",
-                }}
-              />
-              <span className="flex justify-between text-[11px] text-slate-warm">
-                <span>Lower probability</span>
-                <span>Higher</span>
-              </span>
-            </li>
+            {!simulationShown ? (
+              <li className="flex flex-col gap-1.5 pt-1">
+                <span
+                  aria-hidden
+                  className="block h-2 w-full rounded-full"
+                  style={{
+                    background:
+                      "linear-gradient(to right, #2c7bb6 0%, #abd9e9 25%, #ffffbf 50%, #fdae61 75%, #d7191c 100%)",
+                  }}
+                />
+                <span className="flex justify-between text-[11px] text-slate-warm">
+                  <span>Lower probability</span>
+                  <span>Higher</span>
+                </span>
+              </li>
+            ) : simulationMode === "final" ? (
+              <>
+                <li className={itemClass}>
+                  <span aria-hidden className={`${swatchClass} flex-col gap-[3px]`}>
+                    <span className="w-full" style={{ borderTop: "2px solid #b8401a" }} />
+                    <span className="w-full" style={{ borderTop: `1.5px solid ${CONTAINMENT_COLOR}` }} />
+                    <span className="w-full" style={{ borderTop: `1.25px dashed ${CONTAINMENT_COLOR}` }} />
+                  </span>
+                  Simulated 50/75/95% containment
+                </li>
+                <li className={itemClass}>
+                  <span aria-hidden className={swatchClass}>
+                    <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-ink text-white text-[9px] font-semibold border-2 border-white shadow-[0_0_0_1px_rgba(0,0,0,0.15)]">
+                      1
+                    </span>
+                  </span>
+                  Hotspot by rank (hover for POA)
+                </li>
+              </>
+            ) : (
+              <li className="flex flex-col gap-1.5 pt-1">
+                <span
+                  aria-hidden
+                  className="block h-2 w-full rounded-full"
+                  style={{ background: "linear-gradient(to right, rgba(94,60,153,0.1), rgba(94,60,153,0.7))" }}
+                />
+                <span className="text-[11px] text-slate-warm">Simulated travel corridors</span>
+              </li>
+            )}
           </ul>
           <p className="mt-3 mb-0 pt-2.5 border-t border-rule text-[12px] text-slate-warm leading-snug">
             {isMobile ? "Long-press" : "Right-click"} the map to place markers.
