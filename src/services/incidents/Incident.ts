@@ -150,6 +150,12 @@ export function getSourceLabel(source: IncidentSource): string {
   }
 }
 
+/** Link that opens the planning map with the IPP at the incident's LKP and its behavior profile. */
+export function getMapperHref(incident: Incident): string {
+  const ipp = `${incident.lkp.lng.toFixed(6)},${incident.lkp.lat.toFixed(6)}`;
+  return `/?ipp=${ipp}&b=${getBehaviorHierarchy(incident).join(',')}`;
+}
+
 export function formatDistance(meters: number): string {
   if (meters < 1000) return `${Math.round(meters / 10) * 10} m`;
   const km = meters / 1000;

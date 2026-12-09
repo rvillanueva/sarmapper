@@ -5,13 +5,12 @@ import DestinationMarker from '../services/DestinationMarker';
 import MapboxGeocoder from '@mapbox/mapbox-gl-geocoder';
 import '@mapbox/mapbox-gl-geocoder/dist/mapbox-gl-geocoder.css';
 import StatisticsVirtualLayer from './statistics/StatisticsVirtualLayer';
+import SimulationLayer from './simulation/SimulationLayer';
 import EventEmitter from 'events';
 import { useAppStore } from '../store/appStore';
 import { DEFAULT_MAP_STYLE } from './map/mapStyles';
 import type StatisticalBehavior from './statistics/StatisticalBehavior';
 import type MapMarker from './map/MapMarker';
-import IncidentsLayer from './incidents/IncidentsLayer';
-import { incidents, getIncidentById } from './incidents/incidents';
 
 interface Markers {
   ipp: MapMarker | null;
@@ -21,9 +20,10 @@ interface Markers {
 export default class SearchMap extends EventEmitter {
   map: mapboxgl.Map | null;
   statsLayer: StatisticsVirtualLayer;
-  incidentsLayer: IncidentsLayer;
+  simulationLayer: SimulationLayer;
   markers: Markers;
   behavior?: StatisticalBehavior;
+  isLoaded = false;
   _touchActive = false;
   _contextmenuEmittedDuringTouch = false;
 
@@ -31,9 +31,7 @@ export default class SearchMap extends EventEmitter {
     super();
     this.map = null;
     this.statsLayer = new StatisticsVirtualLayer();
-    this.incidentsLayer = new IncidentsLayer(incidents);
-    this.incidentsLayer.onSelect = (id) => this.selectIncident(id, { focus: false });
-    this.statsLayer.onRender = () => this.incidentsLayer.bringToFront();
+    this.simulationLayer = new SimulationLayer();
     this.markers = {
       ipp: null,
       destination: null,
@@ -52,7 +50,7 @@ export default class SearchMap extends EventEmitter {
       mapboxgl: mapboxgl,
     }) as unknown as mapboxgl.IControl);
     this.map.on('load', data => {
-      if (this.map) this.incidentsLayer.addTo(this.map);
+      this.isLoaded = true;
       this.emit('load', data);
     });
     this.map.on('move', data => this.emit('move', data));
@@ -70,6 +68,7 @@ export default class SearchMap extends EventEmitter {
     });
     this._attachLongPressHandler();
     this.statsLayer.addTo(this.map);
+    this.simulationLayer.addTo(this.map);
   }
   _attachLongPressHandler() {
     if (!this.map) return;
@@ -115,6 +114,11 @@ export default class SearchMap extends EventEmitter {
     container.addEventListener('touchend', cancel);
     container.addEventListener('touchcancel', cancel);
   }
+  /** Runs `fn` now if the map has loaded, otherwise once it does. */
+  whenLoaded(fn: () => void) {
+    if (this.isLoaded) fn();
+    else this.once('load', fn);
+  }
   resize() {
     if (this.map) this.map.resize();
   }
@@ -158,7 +162,7 @@ export default class SearchMap extends EventEmitter {
         this.emit('marker:dragstart');
         updateStore();
         this.statsLayer.clearRings();
-        this.statsLayer.clearDispersion();
+        this.statsLayer.clearDirection();
       });
       ipp.on('drag', () => {
         if (this.markers.destination && dragStartIpp && dragStartDest) {
@@ -174,7 +178,7 @@ export default class SearchMap extends EventEmitter {
       ipp.on('dragend', () => {
         if (this.behavior) this.statsLayer.drawRings(ipp, this.behavior);
         if (this.markers.destination && this.behavior) {
-          this.statsLayer.drawDispersion(ipp, this.markers.destination, this.behavior);
+          this.statsLayer.drawDirection(ipp, this.markers.destination, this.behavior);
         }
         if (this.markers.destination) {
           useAppStore.getState().setDirectionMarker([{ _id: 'direction', lngLat: this.markers.destination.getLngLat() }]);
@@ -187,7 +191,7 @@ export default class SearchMap extends EventEmitter {
     }
     if (this.behavior) this.statsLayer.drawRings(this.markers.ipp, this.behavior);
     if (this.markers.destination && this.behavior) {
-      this.statsLayer.drawDispersion(this.markers.ipp, this.markers.destination, this.behavior);
+      this.statsLayer.drawDirection(this.markers.ipp, this.markers.destination, this.behavior);
     }
     this._updateDirectionRotation();
     updateStore();
@@ -196,7 +200,7 @@ export default class SearchMap extends EventEmitter {
     if (this.markers.ipp) this.markers.ipp.remove();
     this.markers.ipp = null;
     this.statsLayer.clearRings();
-    this.statsLayer.clearDispersion();
+    this.statsLayer.clearDirection();
     useAppStore.getState().clearIppMarker();
   };
   flyTo = (lngLat: LngLatInput) => {
@@ -225,7 +229,7 @@ export default class SearchMap extends EventEmitter {
       destination.setLngLat(next.toJSON());
       if (this.map) destination.addTo(this.map);
       destination.on('dragstart', () => {
-        this.statsLayer.clearDispersion();
+        this.statsLayer.clearDirection();
         this.emit('marker:dragstart');
       });
       destination.on('drag', () => {
@@ -233,7 +237,7 @@ export default class SearchMap extends EventEmitter {
       });
       destination.on('dragend', () => {
         if (this.markers.ipp && this.behavior) {
-          this.statsLayer.drawDispersion(this.markers.ipp, destination, this.behavior);
+          this.statsLayer.drawDirection(this.markers.ipp, destination, this.behavior);
         }
         this._updateDirectionRotation();
         useAppStore.getState().setDirectionMarker([{ _id: 'direction', lngLat: destination.getLngLat() }]);
@@ -243,7 +247,7 @@ export default class SearchMap extends EventEmitter {
     this._updateDirectionRotation();
     useAppStore.getState().setDirectionMarker([{ _id: 'direction', lngLat: this.markers.destination.getLngLat() }]);
     if (this.markers.ipp && this.behavior) {
-      this.statsLayer.drawDispersion(this.markers.ipp, this.markers.destination, this.behavior);
+      this.statsLayer.drawDirection(this.markers.ipp, this.markers.destination, this.behavior);
     }
   }
   clearDestinationMarker() {
@@ -251,37 +255,26 @@ export default class SearchMap extends EventEmitter {
       this.markers.destination.remove();
     }
     this.markers.destination = null;
-    this.statsLayer.clearDispersion();
+    this.statsLayer.clearDirection();
     useAppStore.getState().clearDirectionMarker();
   }
   setBehavior(behavior: StatisticalBehavior) {
     this.behavior = behavior;
     useAppStore.getState().setBehavior(behavior.toJSON());
     if (this.markers.ipp && this.markers.destination) {
-      this.statsLayer.drawDispersion(this.markers.ipp, this.markers.destination, this.behavior);
+      this.statsLayer.drawDirection(this.markers.ipp, this.markers.destination, this.behavior);
     }
     if (this.markers.ipp) this.statsLayer.drawRings(this.markers.ipp, this.behavior);
   }
   setMapStyle = (styleUrl: string) => {
     if (!this.map) return;
     this.map.once('style.load', () => {
-      this.incidentsLayer.render();
       if (this.markers.ipp && this.behavior) this.statsLayer.drawRings(this.markers.ipp, this.behavior);
       if (this.markers.ipp && this.markers.destination && this.behavior) {
-        this.statsLayer.drawDispersion(this.markers.ipp, this.markers.destination, this.behavior);
+        this.statsLayer.drawDirection(this.markers.ipp, this.markers.destination, this.behavior);
       }
+      this.simulationLayer.render();
     });
     this.map.setStyle(styleUrl);
-  };
-  setIncidentsVisible = (visible: boolean) => {
-    this.incidentsLayer.setVisible(visible);
-    useAppStore.getState().setIncidentsVisible(visible);
-  };
-  selectIncident = (id: string | null, { focus = true }: { focus?: boolean } = {}) => {
-    const incident = getIncidentById(id);
-    if (incident && !this.incidentsLayer.visible) this.setIncidentsVisible(true);
-    this.incidentsLayer.setSelected(incident ? incident.id : null);
-    useAppStore.getState().setSelectedIncidentId(incident ? incident.id : null);
-    if (incident && focus) this.incidentsLayer.focus(incident);
   };
 }

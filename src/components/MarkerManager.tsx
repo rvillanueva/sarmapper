@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
+import { Crosshair, LocateFixed, Plus, X } from 'lucide-react';
 import LngLat from '../services/LngLat';
+import { ghostButtonClass, inputClass, primaryButtonClass, secondaryButtonClass } from './ui';
 
 function parseLatLngString(str: string) {
   const split = str.split(',');
@@ -59,54 +61,55 @@ export default function MarkerManager({ name, lngLat, setLngLat, remove, flyTo, 
   }
 
   return (
-    <div className="rounded-sm border border-rule bg-snow p-4">
-      <div className="font-mono text-[10px] tracking-[0.18em] uppercase text-warm-gray mb-3">
-        {name}
+    <div className="rounded-lg border border-rule-med p-3.5">
+      <div className="flex items-center justify-between mb-2.5">
+        <div className="text-[13px] font-medium text-ink">{name}</div>
+        {lngLat && (
+          <button
+            onClick={remove}
+            className={`${ghostButtonClass} -my-1 -mr-1.5 px-2 py-1 text-[12px]`}
+          >
+            <X size={13} strokeWidth={2} />
+            Clear
+          </button>
+        )}
       </div>
       {lngLat ? (
-        <div className="space-y-3">
-          <div className="flex items-center gap-2">
+        <div className="space-y-2">
+          <form
+            className="flex items-center gap-2"
+            onSubmit={(evt) => {
+              evt.preventDefault();
+              setLngLatFromInput();
+            }}
+          >
             <input
-              className="flex-1 rounded-sm border border-rule-strong bg-white px-3 py-2 font-mono text-[12px] text-charcoal outline-none focus:border-charcoal transition-colors"
+              aria-label={`${name} coordinates`}
+              className={`${inputClass} flex-1 font-mono tabular-nums`}
               value={lngLatInput}
               onChange={(evt) => handleInputChange(evt.target.value)}
             />
             {lngLatInputIsDirty && (
-              <button
-                onClick={setLngLatFromInput}
-                className="rounded-sm bg-ink px-3 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-white hover:bg-charcoal transition-colors cursor-pointer"
-              >
+              <button type="submit" className={primaryButtonClass}>
                 Update
               </button>
             )}
-          </div>
+          </form>
           <div className="flex items-center gap-2">
-            <button
-              onClick={() => setLngLat(mapLngLat)}
-              className="rounded-sm border border-rule-strong bg-white px-3 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-charcoal hover:border-charcoal hover:bg-snow transition-colors cursor-pointer"
-            >
-              Set Here
+            <button onClick={() => setLngLat(mapLngLat)} className={secondaryButtonClass}>
+              <Crosshair size={14} strokeWidth={1.75} />
+              Move to map center
             </button>
-            <button
-              onClick={() => flyTo(lngLat)}
-              className="rounded-sm border border-rule-strong bg-white px-3 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-charcoal hover:border-charcoal hover:bg-snow transition-colors cursor-pointer"
-            >
-              Go To
-            </button>
-            <button
-              onClick={remove}
-              className="rounded-sm border border-transparent bg-transparent px-3 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-orange-brand hover:bg-orange-tint transition-colors cursor-pointer ml-auto"
-            >
-              Clear
+            <button onClick={() => flyTo(lngLat)} className={secondaryButtonClass}>
+              <LocateFixed size={14} strokeWidth={1.75} />
+              Go to
             </button>
           </div>
         </div>
       ) : (
-        <button
-          onClick={() => setLngLat(mapLngLat)}
-          className="rounded-sm bg-ink px-4 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-white hover:bg-charcoal transition-colors cursor-pointer"
-        >
-          + Add Marker
+        <button onClick={() => setLngLat(mapLngLat)} className={secondaryButtonClass}>
+          <Plus size={14} strokeWidth={2} />
+          Add at map center
         </button>
       )}
     </div>

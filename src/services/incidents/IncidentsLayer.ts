@@ -92,7 +92,7 @@ const outcomeColor = [
 export default class IncidentsLayer {
   map: MapboxGL.Map | null = null;
   incidents: Incident[];
-  visible = false;
+  visible = true;
   selectedId: string | null = null;
   onSelect: (id: string) => void = () => {};
   private listenersAttached = false;
@@ -256,16 +256,21 @@ export default class IncidentsLayer {
   }
 
   /** Fits the map to the incident's LKP and find location. */
-  focus(incident: Incident) {
+  focus(incident: Incident, { animate = true }: { animate?: boolean } = {}) {
     if (!this.map) return;
     const lngs = [incident.lkp.lng, incident.found.lng];
     const lats = [incident.lkp.lat, incident.found.lat];
+    const container = this.map.getContainer();
+    const padding = Math.max(
+      20,
+      Math.min(120, Math.floor(Math.min(container.clientWidth, container.clientHeight) / 4)),
+    );
     this.map.fitBounds(
       [
         [Math.min(...lngs), Math.min(...lats)],
         [Math.max(...lngs), Math.max(...lats)],
       ],
-      { padding: 120, maxZoom: 14, duration: 1500 },
+      { padding, maxZoom: 14, duration: animate ? 1500 : 0 },
     );
   }
 }

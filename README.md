@@ -4,18 +4,18 @@ A mapping tool for search and rescue operations, built with statistical behavior
 
 ## Tech Stack
 
-- **Framework** -- [TanStack Start](https://tanstack.com/start) (React 19, file-based routing)
-- **Build** -- [Vite 7](https://vite.dev/) with [Nitro](https://nitro.build/) server
+- **Framework** -- [Next.js](https://nextjs.org/) (App Router, React 19)
+- **Analytics** -- [Vercel Web Analytics](https://vercel.com/docs/analytics) (`@vercel/analytics/next`)
 - **Styling** -- [Tailwind CSS 4](https://tailwindcss.com/)
 - **State Management** -- [Zustand](https://zustand-demo.pmnd.rs/)
 - **Maps** -- [Mapbox GL JS](https://docs.mapbox.com/mapbox-gl-js/)
-- **Monitoring** -- [Sentry](https://sentry.io/) (via `@sentry/tanstackstart-react`)
+- **Monitoring** -- [Sentry](https://sentry.io/) (via `@sentry/nextjs`)
 - **Testing** -- [Vitest](https://vitest.dev/) (unit) + [Playwright](https://playwright.dev/) (e2e)
 - **Linting / Formatting** -- [oxlint](https://oxc.rs/docs/guide/usage/linter) + [oxfmt](https://oxc.rs/)
 
 ## Prerequisites
 
-- Node.js >= 20
+- Node.js >= 22.12
 
 ## Getting Started
 
@@ -27,13 +27,20 @@ A mapping tool for search and rescue operations, built with statistical behavior
 
 2. **Configure environment variables**
 
-   Create a `.env.local` file in the project root with the following (optional) variable:
+   Create a `.env.local` file in the project root with the following (optional) variables:
 
    ```dotenv
-   VITE_SENTRY_DSN=<your-sentry-dsn>
+   SENTRY_DSN=<your-sentry-dsn>
+   NEXT_PUBLIC_SENTRY_DSN=<your-sentry-dsn>
+   ANTHROPIC_API_KEY=<your-anthropic-api-key>
+   MAPBOX_ACCESS_TOKEN=<optional-server-side-mapbox-token>
    ```
 
-   If `VITE_SENTRY_DSN` is not set, Sentry will be disabled and a warning will be logged on startup.
+   `SENTRY_DSN` enables server-side error reporting and `NEXT_PUBLIC_SENTRY_DSN` enables it in the browser (the server also falls back to it). If neither is set, Sentry is disabled and a warning is logged on startup.
+
+   `ANTHROPIC_API_KEY` is read on the server only. It powers the **Assistant** sidebar (navbar button), a chat agent on Claude Opus that operates the map: it places the last known point, sets the direction of travel and behavior profile, moves and restyles the map, and configures and runs the movement simulation. The new-search dialog that opens on a fresh page sends the planner's free-text incident description (typed, or picked from the example incidents) to the assistant as its first message, and the assistant sets up the map from it. Without the key the sidebar reports that the assistant is not configured, and planners can skip the dialog and place markers by hand.
+
+   To find named places, the assistant searches from the server in both the Mapbox Search Box API and OpenStreetMap [Nominatim](https://nominatim.org/). Mapbox uses `MAPBOX_ACCESS_TOKEN` if set, otherwise the app's public token. The public Nominatim instance allows one request per second and may reject requests from shared cloud IPs; to use a Nominatim-compatible provider instead (e.g. `https://us1.locationiq.com/v1`), set `NOMINATIM_URL` and `NOMINATIM_API_KEY`. If one source fails, the other is still used.
 
 3. **Start the dev server**
 
@@ -47,10 +54,10 @@ A mapping tool for search and rescue operations, built with statistical behavior
 
 | Command             | Description                                                                 |
 | ------------------- | --------------------------------------------------------------------------- |
-| `npm run dev`       | Start the Vite dev server on port 3000 (with Sentry instrumentation)        |
-| `npm run build`     | Build for production (outputs to `.output/`)                                |
-| `npm run preview`   | Preview the production build locally                                        |
-| `npm start`         | Run the production server from `.output/server/index.mjs`                   |
+| `npm run dev`       | Start the Next.js dev server on port 3000                                   |
+| `npm run build`     | Build for production (outputs to `.next/`)                                  |
+| `npm run preview`   | Build, then serve the production build locally                              |
+| `npm start`         | Serve the production build from `.next/`                                    |
 | `npm test`          | Run unit tests with Vitest                                                  |
 
 ## Project Structure
@@ -58,17 +65,19 @@ A mapping tool for search and rescue operations, built with statistical behavior
 ```
 ├── e2e/                    # Playwright end-to-end tests
 ├── src/
-│   ├── actions/            # Server actions (e.g. downloads)
+│   ├── actions/            # Client-side actions (e.g. downloads)
+│   ├── app/                # Next.js App Router: layout, page, route handlers
 │   ├── components/         # React components (App, Navbar, Map, etc.)
 │   ├── config/             # App configuration (env, Mapbox keys)
 │   ├── data/               # Static data / datasets
 │   ├── lib/                # Shared library utilities
-│   ├── routes/             # TanStack file-based routes
+│   ├── server/             # Server-only code (Server Actions, geocoding)
 │   ├── services/           # Domain services (statistics, geometry)
 │   ├── store/              # Zustand stores
 │   └── utils/              # General-purpose utilities
 ├── tools/                  # Test setup and tooling scripts
-├── vite.config.ts          # Vite + TanStack Start + Tailwind config
+├── next.config.ts          # Next.js config
+├── postcss.config.mjs      # Tailwind CSS (PostCSS plugin)
 ├── vitest.config.ts        # Vitest unit test config
 ├── playwright.config.ts    # Playwright e2e test config
 └── tsconfig.json           # TypeScript configuration
@@ -79,11 +88,12 @@ A mapping tool for search and rescue operations, built with statistical behavior
 `src/data/incidents.json` is a seed database of publicly documented SAR
 missions. Each record carries a **last known point** (`lkp`) and the location
 where the subject was **found**, shown on the map as a hollow ring joined to a
-filled dot. They are hidden by default: open **Incidents** in the navbar and turn on
-"Show incidents on map", or pick one from the list; selecting one
-shows its details, sources and location-uncertainty radii, and can load its
-last known point as the planning point to compare the outcome against the
-statistical behavior model.
+filled dot. They have their own page at `/incidents` (the database icon in the
+navbar): a list beside a map, where selecting an incident shows its details,
+sources and location-uncertainty radii. Each incident links back to the
+planning map with its last known point as the planning point, to compare the
+outcome against the statistical behavior model. `/incidents?id=<id>` links
+straight to one incident.
 
 Coordinates are inferred from public reports rather than taken from official
 SAR records, so every point records how it was derived:
@@ -98,18 +108,48 @@ SAR records, so every point records how it was derived:
 explains where the coordinates came from. The schema and validation rules live
 in `src/services/incidents/Incident.ts`; `pnpm test` validates every record.
 
+## Movement Simulation (experimental)
+
+> **Experimental.** The distance and direction inputs come from the LPB statistics, but the movement strategies, their mix for each profile, and the terrain weights are estimates. They haven't been validated against historical incidents. Treat simulation output as a planning aid alongside the statistical rings, not a replacement for them.
+
+`src/services/simulation/` contains a Monte Carlo engine. It simulates lost-subject movement over real terrain and turns the results into ranked search hotspots. To use it in the app, open the dice button under the layer switcher and choose **Run simulation**.
+
+**How it works**
+
+1. **Terrain** (`MapboxTerrainProvider`, `TerrainGrid`) builds a metric grid around the IPP. Elevation comes from Mapbox Terrain-RGB tiles. Trails, roads, streams and water come from Mapbox Streets v8 vector tiles, fetched at zoom 13 or higher because lower zooms omit footpaths and streams. For very large searches, the street tiles cover a central area around the IPP, with a warning. Lakes and water polygons are barriers. Rivers and streams mapped as lines are passable drainages. Each cell is classified as open, trail, road, stream or water, and the engine computes distance fields so agents can sense nearby trails, roads and drainages. Tiles are cached per session. If tiles fail to load, the run continues on flat or featureless terrain with a warning.
+2. **Agents** (`engine.ts`) each draw three things from the selected LPB profile: a target straight-line distance from the distance quantiles, an intended heading from the dispersion quantiles, and a movement strategy (route, random, direction, view-enhancing, downhill or drainage). Agents then take cell-sized steps. Each step samples a heading weighted by:
+   - persistence and intent,
+   - slope effort (Tobler's hiking function) and up/downhill preference,
+   - trail, road and stream attraction.
+
+   Open water and slopes steeper than the profile's limit are barriers. An agent stops when it reaches its target distance, runs out of time (if hours missing is set), gets boxed in, or wanders too long.
+3. **Hotspots** (`hotspots.ts`) smooth the final-location density and segment it into basins with a watershed. Each basin reports its probability of area (POA) and its area.
+4. **Map display** (`contours.ts`, `SimulationLayer.ts`) traces smooth vector outlines in the worker and draws them beneath the basemap's trails, roads and labels:
+   - 50/75/95% containment lines, with a light fill that deepens toward the most likely area;
+   - numbered hotspot badges that hide each other on collision (rank 1 wins), with POA and area on hover;
+   - an outline for the hotspot selected in the panel or on the map.
+
+   Islands in the sparse outer tail that hold under 0.4% of the probability are dropped. Travel corridors and sample tracks are optional views.
+
+On featureless terrain the simulated distances reproduce the LPB quantiles; this is covered by a unit test. Terrain then moves that probability onto the real ground. The per-profile strategy mixes and weights in `strategies.ts` are heuristic defaults based on Koester's lost-person strategies. They are not fitted to data and should be tuned against local incidents.
+
+The simulation runs in a Web Worker (`simulation.worker.ts`), so the map stays responsive. 5,000 agents take a few seconds.
+
+## Assistant (AI chat sidebar)
+
+The Assistant sidebar is an agent that works the map for the planner. Each turn goes through `POST /api/chat` (`src/server/chatAgent.ts`), which streams one Claude turn back as NDJSON. The agent loop runs in the browser (`src/store/chatStore.ts`) because the tools act on the live map: when Claude calls a tool, the browser validates the input and runs it (`src/chat/executeTool.ts`), then posts the results back for the next turn. Assistant turns are sent back unchanged, thinking blocks included.
+
+- **Tools** (`src/chat/tools.ts`): read map state, search places (server action over the Mapbox/Nominatim geocoder), set or clear the last known point and direction of travel, set the behavior profile, fly or fit the map, change map style, configure, run and clear the simulation, select a hotspot, and open panels.
+- **Context**: every user message carries an `<app_state>` JSON snapshot (`src/chat/appState.ts`) of the markers, profile and ring distances, map view, and simulation settings and results, so the assistant always sees what is on the map.
+- **Model**: `claude-opus-5-5` at medium effort, with server-side refusal fallbacks and progress updates between tool calls, which the sidebar shows in italics. A user message gets at most 20 tool rounds.
+
+`e2e/chat.spec.ts` drives the sidebar against a scripted `/api/chat`, so it runs without an API key.
+
 ## Configuration Files
 
-### `vite.config.ts`
+### `next.config.ts`
 
-Vite is configured with the following plugins:
-
-- `@tanstack/react-start` -- SSR-capable file-based routing
-- `@tanstack/devtools-vite` -- TanStack DevTools
-- `@tanstack/nitro-v2-vite-plugin` -- Nitro server integration
-- `@vitejs/plugin-react` -- React Fast Refresh
-- `@tailwindcss/vite` -- Tailwind CSS compilation
-- `vite-tsconfig-paths` -- Resolve TypeScript path aliases (`@/*` -> `./src/*`)
+Default Next.js configuration. Tailwind CSS 4 is compiled through `@tailwindcss/postcss` (`postcss.config.mjs`), and Sentry is initialised in `src/instrumentation.ts` (server) and `src/instrumentation-client.ts` (browser).
 
 ### `vitest.config.ts`
 
@@ -120,12 +160,12 @@ Vite is configured with the following plugins:
 
 - Test directory: `./e2e`
 - Base URL: `http://localhost:3000`
-- Runs `yarn preview` as the web server before tests
+- Runs `pnpm preview` as the web server before tests
 - CI-specific settings for retries, workers, tracing, and video capture
 
 ### `tsconfig.json`
 
-- Target: ES2022, JSX: `react-jsx`
+- Target: ES2022, JSX: `react-jsx`, Next.js TypeScript plugin
 - Module resolution: `bundler`
 - Strict mode enabled
 - Path alias: `@/*` maps to `./src/*`

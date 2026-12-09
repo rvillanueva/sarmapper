@@ -1,0 +1,309 @@
+import { names } from "../data/behaviors";
+import { lookupPlaces } from "../server/lookupPlaces";
+import LngLat from "../services/LngLat";
+import BehaviorProfiles from "../services/statistics/StatisticalBehaviorProfiles";
+import { useAppStore } from "../store/appStore";
+import searchMap from "../store/searchMap";
+import { useSimulationStore } from "../store/simulationStore";
+import { useUiStore } from "../store/uiStore";
+import {
+  bearingBetween,
+  getDirectionPoint,
+  mergeBehaviorKeys,
+  normalizeBearing,
+  type LatLng,
+} from "../utils/initialSetup";
+import { describeBehavior, describeSimulation, getAppSnapshot, relativeTo } from "./appState";
+import { isToolName, toolInputSchemas, type ToolName } from "./tools";
+
+export interface ToolOutcome {
+  /** Sent back to Claude as the tool result. */
+  content: string;
+  isError: boolean;
+  /** One line for the chat's tool chip. */
+  summary: string;
+}
+
+const profiles = new BehaviorProfiles();
+const DEFAULT_HIERARCHY = ["hiker", "temperate", "mtn"];
+const LEVEL_NAMES = [names.profiles, names.environments, names.terrain] as Record<string, string>[];
+
+class ToolError extends Error {}
+
+const ok = (summary: string, data: unknown): ToolOutcome => ({
+  content: JSON.stringify(data),
+  isError: false,
+  summary,
+});
+
+const fmt = (p: LatLng) => `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`;
+const cardinal = (deg: number) =>
+  ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(normalizeBearing(deg) / 45) % 8];
+
+function currentIpp(): LatLng | null {
+  const p = useAppStore.getState().markers.byId.ipp?.lngLat;
+  return p ? { lat: p.lat, lng: p.lng } : null;
+}
+
+function requireIpp(): LatLng {
+  const ipp = currentIpp();
+  if (!ipp) throw new ToolError("No last known point is set. Set one with set_last_known_point first.");
+  return ipp;
+}
+
+/** The outermost nonzero ring distance in km. */
+function outerRingKm(): number {
+  const d: number[] = useAppStore.getState().behavior?.distances ?? [];
+  return Math.max(0.5, ...d.filter((x) => x > 0));
+}
+
+function fitTo(points: LatLng[], marginKm: number) {
+  const map = searchMap.map;
+  if (!map || points.length === 0) return;
+  let [s, w, n, e] = [90, 180, -90, -180];
+  for (const p of points) {
+    const around = [0, 90, 180, 270].map((b) => new LngLat(p).moveTo(b, marginKm * 1000));
+    for (const q of [p, ...around]) {
+      s = Math.min(s, q.lat);
+      n = Math.max(n, q.lat);
+      w = Math.min(w, q.lng);
+      e = Math.max(e, q.lng);
+    }
+  }
+  map.fitBounds(
+    [
+      [w, s],
+      [e, n],
+    ],
+    { padding: 48, maxZoom: 15, duration: 1200 },
+  );
+}
+
+type Handlers = {
+  [K in ToolName]: (input: ReturnType<(typeof toolInputSchemas)[K]["parse"]>) => Promise<ToolOutcome>;
+};
+
+const handlers: Handlers = {
+  async get_app_state() {
+    return ok("Read the map state", getAppSnapshot());
+  },
+
+  async search_places({ query }) {
+    const result = await lookupPlaces(query);
+    if (!result.ok) throw new ToolError(result.error);
+    const n = result.candidates.length;
+    return {
+      content: n ? JSON.stringify(result.candidates) : "No results.",
+      isError: false,
+      summary: `“${query}”: ${n} result${n === 1 ? "" : "s"}`,
+    };
+  },
+
+  async set_last_known_point({ lat, lng, fly_to }) {
+    searchMap.setIPPMarker({ lat, lng });
+    if (fly_to !== false) searchMap.flyTo({ lat, lng });
+    return ok(fmt({ lat, lng }), {
+      last_known_point: { lat, lng },
+      direction_of_travel: getAppSnapshot().direction_of_travel,
+    });
+  },
+
+  async set_direction_of_travel({ bearing_degrees, toward_lat, toward_lng }) {
+    const ipp = requireIpp();
+    const bearing =
+      bearing_degrees !== undefined
+        ? normalizeBearing(bearing_degrees)
+        : bearingBetween(ipp, { lat: toward_lat!, lng: toward_lng! });
+    const distances = useAppStore.getState().behavior?.distances;
+    const marker = getDirectionPoint(ipp, bearing, distances);
+    searchMap.setDestinationMarker(marker);
+    const rounded = Math.round(bearing);
+    return ok(`${rounded}° ${cardinal(rounded)}`, {
+      bearing_degrees: rounded,
+      marker,
+      ...(toward_lat !== undefined && toward_lng !== undefined
+        ? { target: relativeTo(ipp, { lat: toward_lat, lng: toward_lng }) }
+        : {}),
+    });
+  },
+
+  async clear_markers({ which }) {
+    if (which === "direction_of_travel" || which === "both") searchMap.clearDestinationMarker();
+    if (which === "last_known_point" || which === "both") searchMap.clearIPPMarker();
+    if (which === "last_known_point") {
+      // The direction is relative to the IPP, so it goes too.
+      searchMap.clearDestinationMarker();
+    }
+    const label = which === "both" ? "All markers" : which.replace(/_/g, " ");
+    return ok(`${label[0].toUpperCase()}${label.slice(1)} cleared`, { cleared: which });
+  },
+
+  async set_subject_profile({ profile, environment, terrain }) {
+    const current: string[] = useAppStore.getState().behavior?.hierarchy ?? [];
+    const base = DEFAULT_HIERARCHY.map((d, i) => current[i] ?? d);
+    // Levels the assistant leaves out keep their current value.
+    const requested = mergeBehaviorKeys(base, [profile, environment, terrain]);
+    const behavior = profiles.getClosestBehaviorByHierarchy(requested);
+    searchMap.setBehavior(behavior);
+    // Keep the direction arrow on the new 50% ring.
+    const ipp = currentIpp();
+    const dir = useAppStore.getState().markers.byId.direction?.lngLat;
+    if (ipp && dir) {
+      searchMap.setDestinationMarker(
+        getDirectionPoint(ipp, bearingBetween(ipp, dir), behavior.distances),
+      );
+    }
+    const applied = describeBehavior();
+    const labels = behavior.hierarchy.map((k, i) => LEVEL_NAMES[i]?.[k] ?? k);
+    const requestedLevels = [profile, environment, terrain];
+    const substituted = requestedLevels.some(
+      (k, i) => k !== undefined && behavior.hierarchy[i] !== k,
+    );
+    return ok(labels.join(" · "), {
+      applied,
+      ...(substituted
+        ? { note: "The exact combination isn't in the dataset; the closest available profile was used." }
+        : {}),
+    });
+  },
+
+  async set_map_view({ lat, lng, zoom, fit }) {
+    const map = searchMap.map;
+    if (!map) throw new ToolError("The map hasn't loaded yet.");
+    if (fit === "search_area") {
+      const ipp = requireIpp();
+      fitTo([ipp], outerRingKm());
+      return ok("Fit to search area", { fit, outer_ring_km: outerRingKm() });
+    }
+    if (fit === "hotspots") {
+      const result = useSimulationStore.getState().result;
+      if (!result?.hotspots.length) throw new ToolError("There are no simulation hotspots to show.");
+      const pts: LatLng[] = result.hotspots.map((h) => ({ lat: h.lat, lng: h.lng }));
+      const ipp = currentIpp();
+      if (ipp) pts.push(ipp);
+      fitTo(pts, 0.5);
+      return ok("Fit to hotspots", { fit, hotspots: pts.length });
+    }
+    if (lat === undefined || lng === undefined) {
+      if (zoom === undefined) throw new ToolError("Give lat and lng, a zoom, or fit.");
+      map.easeTo({ zoom });
+      return ok(`Zoom ${zoom}`, { zoom });
+    }
+    map.flyTo({ center: { lat, lng }, ...(zoom !== undefined ? { zoom } : {}) });
+    useAppStore.getState().setMapCenter({ lat, lng });
+    return ok(fmt({ lat, lng }), { center: { lat, lng }, zoom: zoom ?? map.getZoom() });
+  },
+
+  async set_map_style({ style }) {
+    useUiStore.getState().setMapStyle(style as never);
+    return ok(style[0].toUpperCase() + style.slice(1), { style });
+  },
+
+  async configure_simulation({ subjects, hours_missing, display_mode, show_tracks }) {
+    const sim = useSimulationStore.getState();
+    if (sim.status === "running" && (subjects !== undefined || hours_missing !== undefined)) {
+      throw new ToolError("A simulation is running; wait for it to finish before changing its inputs.");
+    }
+    const changes: string[] = [];
+    if (subjects !== undefined) {
+      sim.setAgents(subjects);
+      changes.push(`${subjects.toLocaleString()} subjects`);
+    }
+    if (hours_missing !== undefined) {
+      sim.setHoursElapsed(hours_missing);
+      changes.push(hours_missing === null ? "no time limit" : `${hours_missing} h missing`);
+    }
+    if (display_mode !== undefined) {
+      sim.setMode(display_mode);
+      changes.push(display_mode === "final" ? "found locations" : "travel corridors");
+    }
+    if (show_tracks !== undefined) {
+      sim.setShowTracks(show_tracks);
+      changes.push(show_tracks ? "tracks on" : "tracks off");
+    }
+    useUiStore.getState().setSimulationPanelOpen(true);
+    return ok(changes.join(", ") || "No changes", { settings: describeSimulation().settings });
+  },
+
+  async run_simulation() {
+    requireIpp();
+    const store = useSimulationStore;
+    if (store.getState().status === "running") {
+      throw new ToolError("A simulation is already running.");
+    }
+    useUiStore.getState().setSimulationPanelOpen(true);
+    const before = store.getState().result;
+    await store.getState().run();
+    const after = store.getState();
+    if (after.status === "error") throw new ToolError(after.error ?? "The simulation failed.");
+    if (after.result === before) throw new ToolError("The simulation was cancelled.");
+    const n = after.result?.hotspots.length ?? 0;
+    return ok(`${n} hotspot${n === 1 ? "" : "s"}`, describeSimulation());
+  },
+
+  async clear_simulation() {
+    useSimulationStore.getState().clear();
+    return ok("Cleared", { cleared: true });
+  },
+
+  async select_hotspot({ rank }) {
+    const sim = useSimulationStore.getState();
+    if (rank === null) {
+      if (sim.selectedRank !== null) sim.selectHotspot(sim.selectedRank);
+      return ok("Selection cleared", { selected_hotspot: null });
+    }
+    const h = sim.result?.hotspots.find((x) => x.rank === rank);
+    if (!h) throw new ToolError(`There is no hotspot ranked ${rank}.`);
+    // selectHotspot toggles, so only call it when the selection changes.
+    if (sim.selectedRank !== rank) sim.selectHotspot(rank, true);
+    else searchMap.flyTo({ lat: h.lat, lng: h.lng });
+    useUiStore.getState().setSimulationPanelOpen(true);
+    return ok(`Hotspot ${rank}`, { selected_hotspot: rank });
+  },
+
+  async show_panel({ panel }) {
+    const ui = useUiStore.getState();
+    if (panel === "simulation") ui.setSimulationPanelOpen(true);
+    else ui.setActiveModal(panel === "behavior_details" ? "behavior" : panel);
+    return ok(panel.replace(/_/g, " "), { opened: panel });
+  },
+};
+
+const MAP_INDEPENDENT_TOOLS = new Set<ToolName>(["get_app_state", "search_places", "show_panel"]);
+const MAP_LOAD_TIMEOUT_MS = 20_000;
+
+function mapLoaded(): Promise<void> {
+  if (searchMap.isLoaded) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new ToolError("The map is still loading. Try again in a moment.")),
+      MAP_LOAD_TIMEOUT_MS,
+    );
+    searchMap.whenLoaded(() => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+}
+
+/** Validates a tool call from Claude and runs it against the map. */
+export async function executeTool(name: string, input: unknown): Promise<ToolOutcome> {
+  if (!isToolName(name)) {
+    return { content: `Unknown tool ${name}.`, isError: true, summary: "Unknown tool" };
+  }
+  const parsed = toolInputSchemas[name].safeParse(input ?? {});
+  if (!parsed.success) {
+    const message = parsed.error.issues.map((i) => i.message).join("; ");
+    return { content: `Invalid input: ${message}`, isError: true, summary: "Invalid input" };
+  }
+  try {
+    // Drawing markers and rings before the style loads throws, so wait for
+    // the map the way the setup dialog does.
+    if (!MAP_INDEPENDENT_TOOLS.has(name)) await mapLoaded();
+    return await (handlers[name] as (i: unknown) => Promise<ToolOutcome>)(parsed.data);
+  } catch (error) {
+    const message =
+      error instanceof ToolError ? error.message : `Failed: ${(error as Error).message ?? error}`;
+    return { content: message, isError: true, summary: message };
+  }
+}

@@ -7,6 +7,7 @@ import {
   getSubjectNameTokens,
   getIncidentBearing,
   getIncidentDistance,
+  getMapperHref,
   validateIncident,
   type Incident,
 } from './Incident';
@@ -148,6 +149,12 @@ describe('incident geometry', () => {
   it('maps categories to behavior hierarchies', () => {
     expect(getBehaviorHierarchy(sample)).toEqual(['hiker', 'temperate', 'mtn']);
     expect(getBehaviorHierarchy({ ...sample, category: 'other' })[0]).toBe('hiker');
+  });
+
+  it('links to the planning map at the last known point', () => {
+    expect(getMapperHref(sample)).toBe(
+      '/?ipp=-119.000000,37.000000&b=hiker,temperate,mtn',
+    );
   });
 
   it('builds a track, LKP and find feature per incident', () => {

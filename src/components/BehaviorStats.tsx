@@ -2,53 +2,41 @@ interface BehaviorStatsProps {
   behavior: {
     n: number;
     distances: number[];
-    dispersion: {
-      n?: number;
-      angles: number[];
-    };
   };
 }
 
+const PERCENTILES = ["25%", "50%", "75%", "95%"];
+
 export default function BehaviorStats({ behavior }: BehaviorStatsProps) {
-  const headerClass = "px-3 py-2.5 text-left font-mono text-[10px] tracking-[0.14em] uppercase text-warm-gray font-normal";
-  const rowLabelClass = "px-3 py-2.5 font-mono text-[11px] uppercase tracking-[0.08em] text-charcoal";
-  const cellClass = "px-3 py-2.5 text-[13px] text-slate-warm font-light tabular-nums";
+  const headerClass =
+    "px-3 py-2 text-right text-[12px] font-medium text-slate-warm first:text-left";
+  const rowLabelClass = "px-3 py-2 text-[13px] font-medium text-charcoal";
+  const cellClass = "px-3 py-2 text-right text-[13px] text-ink tabular-nums";
 
   return (
-    <div className="mt-5 rounded-sm border border-rule overflow-hidden bg-snow">
-      <table className="w-full">
+    <div className="mt-5 rounded-lg border border-rule-med overflow-hidden">
+      <table className="w-full border-collapse">
         <thead>
-          <tr className="bg-silver-light border-b border-rule">
-            <th className={headerClass}></th>
-            <th className={headerClass}>Distances</th>
-            <th className={headerClass}>Dispersion</th>
+          <tr className="bg-snow border-b border-rule-med">
+            <th className={headerClass}>Percentile</th>
+            <th className={headerClass}>Distance from IPP</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-rule">
-          <tr>
-            <td className={rowLabelClass}>n</td>
-            <td className={cellClass}>{behavior.n}</td>
-            <td className={cellClass}>{behavior.dispersion.n}</td>
-          </tr>
-          <tr>
-            <td className={rowLabelClass}>25%</td>
-            <td className={cellClass}>{behavior.distances[0]} km</td>
-            <td className={cellClass}>{behavior.dispersion.angles[0]}&deg;</td>
-          </tr>
-          <tr>
-            <td className={rowLabelClass}>50%</td>
-            <td className={cellClass}>{behavior.distances[1]} km</td>
-            <td className={cellClass}>{behavior.dispersion.angles[1]}&deg;</td>
-          </tr>
-          <tr>
-            <td className={rowLabelClass}>75%</td>
-            <td className={cellClass}>{behavior.distances[2]} km</td>
-            <td className={cellClass}>{behavior.dispersion.angles[2]}&deg;</td>
-          </tr>
-          <tr>
-            <td className={rowLabelClass}>95%</td>
-            <td className={cellClass}>{behavior.distances[3]} km</td>
-            <td className={cellClass}>{behavior.dispersion.angles[3]}&deg;</td>
+          {PERCENTILES.map((label, i) => (
+            <tr key={label}>
+              <td className={rowLabelClass}>{label}</td>
+              <td className={cellClass}>
+                {behavior.distances[i]}
+                <span className="text-warm-gray"> km</span>
+              </td>
+            </tr>
+          ))}
+          <tr className="bg-snow">
+            <td className="px-3 py-2 text-[12px] text-slate-warm">Sample size</td>
+            <td className="px-3 py-2 text-right text-[12px] text-slate-warm tabular-nums">
+              n = {behavior.n}
+            </td>
           </tr>
         </tbody>
       </table>

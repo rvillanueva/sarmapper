@@ -1,5 +1,6 @@
 import type * as MapboxGL from 'mapbox-gl';
 import {
+  createRingsLayer,
   createRingLabelsLayer,
   createDirectionLineLayer,
   createHeatmapLayer,
@@ -10,6 +11,7 @@ import type { BehaviorData } from './StatisticalBehavior';
 
 interface Layers {
   heatmap: MapStyleLayer | null;
+  rings: MapStyleLayer | null;
   labels: MapStyleLayer | null;
   directionLine: MapStyleLayer | null;
 }
@@ -20,13 +22,13 @@ export default class StatisticsVirtualLayer {
   ipp: MapMarker | null;
   destination: MapMarker | null;
   behavior: BehaviorData | null;
-  /** Called after layers are (re)drawn, so other layers can restack above them. */
-  onRender: (() => void) | null = null;
+  heatmapVisible = true;
 
   constructor() {
     this.map = null;
     this.layers = {
       heatmap: null,
+      rings: null,
       labels: null,
       directionLine: null,
     };
@@ -47,6 +49,7 @@ export default class StatisticsVirtualLayer {
   _render() {
     if (!this.map) return;
     this._removeLayer('heatmap');
+    this._removeLayer('rings');
     this._removeLayer('directionLine');
     this._removeLayer('labels');
 
@@ -55,8 +58,15 @@ export default class StatisticsVirtualLayer {
     const ippLngLat = this.ipp.getLngLat();
     const destLngLat = this.destination ? this.destination.getLngLat() : null;
 
-    this.layers.heatmap = createHeatmapLayer(ippLngLat, destLngLat, this.behavior);
-    this.layers.heatmap.addTo(this.map);
+    if (this.heatmapVisible) {
+      this.layers.heatmap = createHeatmapLayer(ippLngLat, this.behavior);
+      this.layers.heatmap.addTo(this.map);
+    } else {
+      // Without the heatmap fill the band edges disappear, so draw the
+      // distance rings as lines on top of whatever replaced it (a simulation).
+      this.layers.rings = createRingsLayer(ippLngLat, this.behavior);
+      this.layers.rings.addTo(this.map);
+    }
 
     if (destLngLat) {
       this.layers.directionLine = createDirectionLineLayer(ippLngLat, destLngLat);
@@ -65,7 +75,15 @@ export default class StatisticsVirtualLayer {
 
     this.layers.labels = createRingLabelsLayer(ippLngLat, this.behavior);
     this.layers.labels.addTo(this.map);
-    this.onRender?.();
+  }
+  /**
+   * Swap the ring heatmap fill for plain ring lines, e.g. while a simulation
+   * result is shown. The distance rings and their labels stay visible.
+   */
+  setHeatmapVisible(visible: boolean) {
+    if (this.heatmapVisible === visible) return;
+    this.heatmapVisible = visible;
+    this._render();
   }
   clearRings = () => {
     this.ipp = null;
@@ -73,7 +91,7 @@ export default class StatisticsVirtualLayer {
     this.behavior = null;
     this._render();
   };
-  clearDispersion = () => {
+  clearDirection = () => {
     this.destination = null;
     this._render();
   };
@@ -83,7 +101,7 @@ export default class StatisticsVirtualLayer {
     this.behavior = behavior;
     this._render();
   };
-  drawDispersion(ipp: MapMarker, destination: MapMarker, behavior: BehaviorData) {
+  drawDirection(ipp: MapMarker, destination: MapMarker, behavior: BehaviorData) {
     this.ipp = ipp;
     this.destination = destination;
     this.behavior = behavior;

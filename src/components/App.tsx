@@ -1,17 +1,19 @@
+"use client";
+
 import { useEffect, useCallback, useState } from "react";
 import "./App.css";
-import Navbar, { type ModalType } from "./Navbar";
+import Navbar from "./Navbar";
 import MapSwitcher from "./MapSwitcher";
 import Legend from "./Legend";
 import BehaviorBadge from "./BehaviorBadge";
 import MapContextMenu from "./MapContextMenu";
-import IncidentCard from "./IncidentCard";
-import {
-  getBehaviorHierarchy,
-  type Incident,
-} from "../services/incidents/Incident";
+import SimulationPanel from "./SimulationPanel";
+import ChatSidebar from "./ChatSidebar";
+import InitialSetupModal from "./InitialSetupModal";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { useAppStore } from "../store/appStore";
+import { useUiStore } from "../store/uiStore";
+import { useChatStore } from "../store/chatStore";
 import searchMap from "../store/searchMap";
 import BehaviorProfiles from "../services/statistics/StatisticalBehaviorProfiles";
 import {
@@ -25,6 +27,15 @@ const profiles = new BehaviorProfiles();
 const DEFAULT_BEHAVIOR_KEYS = ["hiker", "temperate", "mtn"];
 const DEFAULT_START_POINT = { lat: 37.775754, lng: -119.348739 };
 
+// Read once per page load: the store subscription below rewrites the URL
+// (dropping `ipp` until the marker exists), so a second effect run in
+// StrictMode would otherwise see the planning point as missing.
+let initialUrlState: ReturnType<typeof readUrlState> | null = null;
+function getInitialUrlState() {
+  if (!initialUrlState) initialUrlState = readUrlState();
+  return initialUrlState;
+}
+
 interface ContextMenuState {
   x: number;
   y: number;
@@ -37,13 +48,18 @@ export default function App() {
   const direction = useAppStore((s) => s.markers.byId.direction);
   const behavior = useAppStore((s) => s.behavior);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
-  const [activeModal, setActiveModal] = useState<ModalType>(null);
+  const activeModal = useUiStore((s) => s.activeModal);
+  const setActiveModal = useUiStore((s) => s.setActiveModal);
+  // Ask for the subject, last known point and direction of travel when the
+  // page opens without any search data (no planning point in the URL).
+  const [setupOpen, setSetupOpen] = useState(false);
 
   useEffect(() => {
-    const urlState = readUrlState();
+    const urlState = getInitialUrlState();
     const behaviorKeys = urlState.behaviorHierarchy ?? DEFAULT_BEHAVIOR_KEYS;
     const behavior = profiles.getClosestBehaviorByHierarchy(behaviorKeys);
     const startPoint = urlState.ipp ?? DEFAULT_START_POINT;
+    if (!urlState.ipp) setSetupOpen(true);
 
     let isDragging = false;
 
@@ -100,12 +116,14 @@ export default function App() {
 
     setMapCenter(startPoint);
     searchMap.setBehavior(behavior);
-    searchMap.on("load", () => {
-      searchMap.setIPPMarker(startPoint);
-      if (urlState.direction) {
-        searchMap.setDestinationMarker(urlState.direction);
-      }
-    });
+    if (urlState.ipp) {
+      searchMap.on("load", () => {
+        searchMap.setIPPMarker(startPoint);
+        if (urlState.direction) {
+          searchMap.setDestinationMarker(urlState.direction);
+        }
+      });
+    }
     searchMap.on("move", () => setMapCenter(searchMap.getLngLat()));
     searchMap.load("map", startPoint);
 
@@ -115,6 +133,16 @@ export default function App() {
       unsubscribe();
     };
   }, [setMapCenter]);
+
+  // Keep the map filling its container when the assistant sidebar opens or
+  // closes.
+  useEffect(() => {
+    const el = document.getElementById("map");
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => searchMap.resize());
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const handler = (evt: any) => {
@@ -135,12 +163,23 @@ export default function App() {
     searchMap.setBehavior(behavior);
   }, []);
 
-  const analyzeIncident = useCallback((incident: Incident) => {
-    searchMap.setBehavior(
-      profiles.getClosestBehaviorByHierarchy(getBehaviorHierarchy(incident)),
-    );
-    searchMap.clearDestinationMarker();
-    searchMap.setIPPMarker(incident.lkp);
+  // The assistant reads the description and sets up the map with its tools.
+  const handleSetupSubmit = useCallback((description: string) => {
+    setSetupOpen(false);
+    useUiStore.getState().setChatOpen(true);
+    useChatStore.getState().send(description);
+  }, []);
+
+  const handleSetupSkip = useCallback(() => {
+    setSetupOpen(false);
+    // Fall back to a planning point at the current map center so the map
+    // still shows range rings; it can be moved from the map or Markers panel.
+    searchMap.whenLoaded(() => {
+      const center = searchMap.getLngLat() ?? DEFAULT_START_POINT;
+      if (!useAppStore.getState().markers.byId.ipp) {
+        searchMap.setIPPMarker(center);
+      }
+    });
   }, []);
 
   return (
@@ -150,21 +189,28 @@ export default function App() {
         activeModal={activeModal}
         setActiveModal={setActiveModal}
       />
-      <div className="app-content">
+      <div className="app-content relative">
         <div
           className="map-container"
           onContextMenu={(e) => e.preventDefault()}
         >
           <div id="map" />
           <MapSwitcher />
-          <div className="absolute bottom-7 right-2 z-10 flex flex-col items-end gap-2">
+          <div className="absolute top-[158px] left-[10px] bottom-8 z-10 pointer-events-none flex flex-col items-start [&>*]:pointer-events-auto">
+            <SimulationPanel />
+          </div>
+          <div className="absolute bottom-8 right-2.5 z-10 flex items-end gap-2">
             <BehaviorBadge
               behavior={behavior}
               onOpenDetails={() => setActiveModal("behavior")}
             />
             <Legend />
           </div>
-          <IncidentCard onAnalyze={analyzeIncident} />
+          <InitialSetupModal
+            open={setupOpen}
+            onSubmit={handleSetupSubmit}
+            onSkip={handleSetupSkip}
+          />
           {contextMenu && (
             <MapContextMenu
               x={contextMenu.x}
@@ -179,6 +225,7 @@ export default function App() {
             />
           )}
         </div>
+        <ChatSidebar />
       </div>
     </div>
   );
