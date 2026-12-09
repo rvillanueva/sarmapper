@@ -15,6 +15,7 @@ import {
   primaryButtonClass,
   sectionLabelClass,
 } from "./ui";
+import { MAX_PROMPT_CHARS } from "../chat/limits";
 
 interface Props {
   open: boolean;
@@ -75,6 +76,7 @@ export default function InitialSetupModal({ open, onSubmit, onSkip }: Props) {
             </label>
             <textarea
               id="situation-input"
+              maxLength={MAX_PROMPT_CHARS}
               ref={textareaRef}
               rows={5}
               className={`${inputClass} resize-y leading-relaxed ${
