@@ -63,6 +63,10 @@ test("assistant sets up the map with tools", async ({ page }) => {
   await input.press("Enter");
 
   await expect(page.getByText("Set up a dementia search heading east.")).toBeVisible();
+  // The four calls collapse to one line showing the last; the count expands them.
+  await expect(page.getByText("Move map")).toBeVisible();
+  await expect(page.getByText("Set subject profile")).toBeHidden();
+  await page.getByRole("button", { name: "4 steps" }).click();
   await expect(page.getByText("Set subject profile")).toBeVisible();
   await expect(page.getByText("90° E")).toBeVisible();
 

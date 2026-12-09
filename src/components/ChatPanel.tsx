@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Check, CircleAlert, LoaderCircle } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Check, ChevronRight, CircleAlert } from "lucide-react";
 import { useChatStore, type ChatItem } from "../store/chatStore";
 import Composer from "./Composer";
+import Markdown from "./Markdown";
 
 const SUGGESTIONS = [
   "Fit the map to the search area.",
@@ -11,36 +12,98 @@ const SUGGESTIONS = [
   "Show satellite imagery and zoom in on the top hotspot.",
 ];
 
-function ToolChip({ item }: { item: Extract<ChatItem, { kind: "tool" }> }) {
-  const icon =
-    item.status === "running" ? (
-      <LoaderCircle size={12} className="animate-spin text-slate-warm" />
-    ) : item.status === "done" ? (
-      <Check size={12} strokeWidth={2.25} className="text-ink" />
-    ) : (
-      <CircleAlert size={12} className="text-orange-brand" />
-    );
+type ToolItem = Extract<ChatItem, { kind: "tool" }>;
+type Block = ChatItem | { id: string; kind: "tools"; tools: ToolItem[] };
+
+/** Folds each run of consecutive tool calls into one block. */
+function toBlocks(items: ChatItem[]): Block[] {
+  const blocks: Block[] = [];
+  for (const item of items) {
+    const prev = blocks[blocks.length - 1];
+    if (item.kind !== "tool") blocks.push(item);
+    else if (prev?.kind === "tools") prev.tools.push(item);
+    else blocks.push({ id: item.id, kind: "tools", tools: [item] });
+  }
+  return blocks;
+}
+
+function StatusIcon({ status }: { status: ToolItem["status"] }) {
+  if (status === "running") {
+    return <span className="soft-pulse block h-[7px] w-[7px] rounded-full bg-orange-brand" />;
+  }
+  if (status === "error") {
+    return <CircleAlert size={13} strokeWidth={2} className="pop-in text-orange-brand" />;
+  }
+  return <Check size={13} strokeWidth={2.25} className="pop-in text-slate-warm" />;
+}
+
+function ToolLine({ tool, entering = true }: { tool: ToolItem; entering?: boolean }) {
+  const running = tool.status === "running";
   return (
     <div
-      className="flex items-start gap-2 rounded-lg border border-rule-med bg-snow px-3 py-1.5 text-[13px] leading-snug text-charcoal"
-      title={item.summary}
+      className={`flex min-w-0 items-center gap-2 text-[13px] leading-snug ${entering ? "step-in" : ""}`}
+      title={tool.summary}
     >
-      <span className="mt-[2px] shrink-0">{icon}</span>
-      <span className="min-w-0">
-        <span className="font-medium">{item.label}</span>
-        {item.summary && (
-          <span
-            className={`ml-1.5 ${item.status === "error" ? "text-orange-brand" : "text-slate-warm"}`}
-          >
-            {item.summary}
-          </span>
-        )}
+      <span className="flex h-4 w-4 shrink-0 items-center justify-center">
+        <StatusIcon status={tool.status} />
       </span>
+      <span className={`shrink-0 font-medium ${running ? "text-shimmer" : "text-charcoal"}`}>
+        {tool.label}
+      </span>
+      {tool.summary && (
+        <span
+          className={`min-w-0 truncate ${tool.status === "error" ? "text-orange-brand" : "text-warm-gray"}`}
+        >
+          {tool.summary}
+        </span>
+      )}
     </div>
   );
 }
 
-function Item({ item }: { item: ChatItem }) {
+/**
+ * A run of tool calls on one line: only the latest step shows, and the
+ * step count opens the full list.
+ */
+function ToolRun({ tools }: { tools: ToolItem[] }) {
+  const [open, setOpen] = useState(false);
+  const last = tools[tools.length - 1];
+  const errors = tools.filter((t) => t.status === "error").length;
+  return (
+    <div>
+      <div className="flex items-center gap-2">
+        {/* Keyed by step so each new step slides in. */}
+        {!open && (
+          <div className="min-w-0" key={last.id}>
+            <ToolLine tool={last} />
+          </div>
+        )}
+        {tools.length > 1 && (
+          <button
+            onClick={() => setOpen(!open)}
+            aria-expanded={open}
+            className="flex shrink-0 items-center gap-0.5 rounded px-1 text-[12px] text-warm-gray hover:text-charcoal hover:bg-silver-light cursor-pointer transition-colors"
+          >
+            {tools.length} steps{errors > 0 && `, ${errors} failed`}
+            <ChevronRight
+              size={12}
+              className={`transition-transform duration-200 ${open ? "rotate-90" : ""}`}
+            />
+          </button>
+        )}
+      </div>
+      {open && (
+        <div className="step-in mt-1.5 ml-[7px] space-y-1 border-l border-rule-med pl-3.5">
+          {tools.map((t) => (
+            <ToolLine key={t.id} tool={t} entering={false} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Item({ item }: { item: Block }) {
   switch (item.kind) {
     case "user":
       return (
@@ -52,9 +115,7 @@ function Item({ item }: { item: ChatItem }) {
       );
     case "assistant":
       return (
-        <div className="text-[15px] leading-[1.65] text-ink whitespace-pre-wrap break-words">
-          {item.text}
-        </div>
+        <Markdown text={item.text} />
       );
     case "progress":
       return (
@@ -63,7 +124,9 @@ function Item({ item }: { item: ChatItem }) {
         </div>
       );
     case "tool":
-      return <ToolChip item={item} />;
+      return <ToolLine tool={item} />;
+    case "tools":
+      return <ToolRun tools={item.tools} />;
     case "error":
       return (
         <div className="flex items-start gap-1.5 text-[13px] leading-snug text-orange-brand">
@@ -99,6 +162,7 @@ export default function ChatPanel() {
     send(text);
   };
 
+  const blocks = useMemo(() => toBlocks(items), [items]);
   const last = items[items.length - 1];
   const showWorking =
     busy &&
@@ -123,21 +187,22 @@ export default function ChatPanel() {
             </div>
           ) : (
             <div>
-              {items.map((item, i) => (
-                // Runs of tool calls sit close together.
+              {blocks.map((block, i) => (
                 <div
-                  key={item.id}
-                  className={
-                    i === 0 ? "" : item.kind === "tool" && items[i - 1]?.kind === "tool" ? "mt-1.5" : "mt-5"
-                  }
+                  key={block.id}
+                  className={i === 0 ? "" : block.kind === "tools" || blocks[i - 1]?.kind === "tools" ? "mt-3.5" : "mt-5"}
                 >
-                  <Item item={item} />
+                  <Item item={block} />
                 </div>
               ))}
               {showWorking && (
-                <div className="mt-5 flex items-center gap-2 text-[13px] text-slate-warm">
-                  <LoaderCircle size={14} className="animate-spin" />
-                  {status === "acting" ? "Working…" : "Thinking…"}
+                <div className="step-in mt-3.5 flex items-center gap-2 text-[13px]">
+                  <span className="flex h-4 w-4 items-center justify-center">
+                    <span className="soft-pulse block h-[7px] w-[7px] rounded-full bg-orange-brand" />
+                  </span>
+                  <span className="text-shimmer font-medium">
+                    {status === "acting" ? "Working…" : "Thinking…"}
+                  </span>
                 </div>
               )}
             </div>

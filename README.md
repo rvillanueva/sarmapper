@@ -118,7 +118,7 @@ The assistant is an agent that works the map for the planner. Each search is a *
 
 - **Tools** (`src/chat/tools.ts`): read map state, search places (server action over the Mapbox/Nominatim geocoder), set or clear the last known point and direction of travel, set the behavior profile, fly or fit the map, change map style, configure, run and clear the simulation, select a hotspot, and open panels.
 - **Context**: every user message carries an `<app_state>` JSON snapshot (`src/chat/appState.ts`) of the markers, profile and ring distances, map view, and simulation settings and results, so the assistant always sees what is on the map.
-- **Model**: `claude-opus-5-5` at medium effort, with server-side refusal fallbacks and progress updates between tool calls, which the chat shows in italics. A user message gets at most 20 tool rounds.
+- **Model**: `claude-opus-5-5` at medium effort, with server-side refusal fallbacks and progress updates between tool calls, which the chat shows in italics; replies render as Markdown, and each run of tool calls collapses to one line showing the latest step. A user message gets at most 20 tool rounds.
 
 `e2e/chat.spec.ts` drives the chat against a scripted `/api/chat`, so it runs without an API key.
 
