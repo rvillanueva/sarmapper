@@ -1,7 +1,8 @@
 import { useCallback } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { Tooltip } from "@base-ui/react/tooltip";
-import { MapPin, BarChart3, Download, Info, Sparkles, X } from "lucide-react";
+import Link from "next/link";
+import { MapPin, BarChart3, Database, Download, Info, Sparkles, X } from "lucide-react";
 import { useAppStore } from "../store/appStore";
 import { useUiStore, type ModalType } from "../store/uiStore";
 import BehaviorProfiles from "../services/statistics/StatisticalBehaviorProfiles";
@@ -154,6 +155,22 @@ export default function Navbar({
                 </Tooltip.Root>
               );
             })}
+            <Tooltip.Root>
+              <Tooltip.Trigger
+                render={<Link href="/incidents" />}
+                className="flex items-center justify-center h-8 w-8 rounded-md transition-colors duration-150 cursor-pointer text-slate-warm hover:text-ink hover:bg-snow"
+                aria-label="Incidents"
+              >
+                <Database size={18} strokeWidth={1.75} />
+              </Tooltip.Trigger>
+              <Tooltip.Portal>
+                <Tooltip.Positioner side="bottom" sideOffset={6} className="z-60">
+                  <Tooltip.Popup className="rounded-md bg-ink px-2 py-1 text-[12px] font-medium text-white shadow-md transition-opacity duration-100 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0">
+                    Incidents
+                  </Tooltip.Popup>
+                </Tooltip.Positioner>
+              </Tooltip.Portal>
+            </Tooltip.Root>
             <div className="mx-1 h-5 w-px bg-rule" aria-hidden />
             <button
               onClick={() => setChatOpen(!chatOpen)}
