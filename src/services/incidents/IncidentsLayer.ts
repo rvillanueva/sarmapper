@@ -8,7 +8,6 @@ const UNCERTAINTY_SOURCE_ID = 'incidents-uncertainty';
 const LAYER_IDS = {
   uncertainty: 'incidents-uncertainty',
   trackCasing: 'incidents-track-casing',
-  ringHalo: 'incidents-ring-halo',
   tracks: 'incidents-tracks',
   lkp: 'incidents-lkp',
   found: 'incidents-found',
@@ -86,9 +85,8 @@ const outcomeColor = [
 ];
 
 /**
- * Renders the incident database on the map as hollow rings: a small thin ring
- * at each last known point, a larger heavy ring where the subject was found,
- * and a dashed line between.
+ * Renders the incident database on the map: a hollow ring at each last known
+ * point, a filled dot where the subject was found, and a dashed line between.
  * The selected incident is emphasised and shows its location-uncertainty radii.
  */
 export default class IncidentsLayer {
@@ -193,47 +191,30 @@ export default class IncidentsLayer {
         'line-dasharray': [1, 2],
       },
     });
-    // Ring sizes: LKP is small and thin, the find location larger and heavier.
-    const ringRadius = [
-      'case',
-      ['==', ['get', 'kind'], 'found'],
-      ['case', isSelected, 9, 7],
-      ['case', isSelected, 6, 4],
-    ] as MapboxGL.ExpressionSpecification;
-    const ringStroke = [
-      'case',
-      ['==', ['get', 'kind'], 'found'],
-      ['case', isSelected, 4, 3],
-      ['case', isSelected, 3, 2],
-    ] as MapboxGL.ExpressionSpecification;
-    // White halo straddling each ring keeps it legible on any basemap.
     map.addLayer({
-      id: LAYER_IDS.ringHalo,
+      id: LAYER_IDS.lkp,
       type: 'circle',
       source: SOURCE_ID,
-      filter: ['!=', ['get', 'kind'], 'track'],
+      filter: ['==', ['get', 'kind'], 'lkp'],
       paint: {
-        'circle-radius': ['-', ringRadius, 1] as MapboxGL.ExpressionSpecification,
-        'circle-opacity': 0,
-        'circle-stroke-color': INCIDENT_COLORS.halo,
-        'circle-stroke-width': ['+', ringStroke, 2] as MapboxGL.ExpressionSpecification,
-        'circle-stroke-opacity': 0.85,
+        'circle-radius': ['case', isSelected, 7, 5] as MapboxGL.ExpressionSpecification,
+        'circle-color': INCIDENT_COLORS.halo,
+        'circle-stroke-color': outcomeColor as MapboxGL.ExpressionSpecification,
+        'circle-stroke-width': ['case', isSelected, 3.5, 2.5] as MapboxGL.ExpressionSpecification,
       },
     });
-    for (const kind of ['lkp', 'found'] as const) {
-      map.addLayer({
-        id: LAYER_IDS[kind],
-        type: 'circle',
-        source: SOURCE_ID,
-        filter: ['==', ['get', 'kind'], kind],
-        paint: {
-          'circle-radius': ringRadius,
-          'circle-opacity': 0,
-          'circle-stroke-color': outcomeColor as MapboxGL.ExpressionSpecification,
-          'circle-stroke-width': ringStroke,
-        },
-      });
-    }
+    map.addLayer({
+      id: LAYER_IDS.found,
+      type: 'circle',
+      source: SOURCE_ID,
+      filter: ['==', ['get', 'kind'], 'found'],
+      paint: {
+        'circle-radius': ['case', isSelected, 8, 6] as MapboxGL.ExpressionSpecification,
+        'circle-color': outcomeColor as MapboxGL.ExpressionSpecification,
+        'circle-stroke-color': INCIDENT_COLORS.halo,
+        'circle-stroke-width': 2,
+      },
+    });
     map.addLayer({
       id: LAYER_IDS.labels,
       type: 'symbol',
@@ -255,7 +236,7 @@ export default class IncidentsLayer {
     });
   }
 
-  /** Keeps incident layers above layers added later (e.g. the probability heatmap). */
+  /** Keeps incident layers above layers added later (e.g. the range rings). */
   bringToFront() {
     const map = this.map;
     if (!map) return;

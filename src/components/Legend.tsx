@@ -87,22 +87,7 @@ export default function Legend() {
               </span>
               Range ring (25/50/75/95%)
             </li>
-            {!simulationShown ? (
-              <li className="flex flex-col gap-1.5 pt-1">
-                <span
-                  aria-hidden
-                  className="block h-2 w-full rounded-full"
-                  style={{
-                    background:
-                      "linear-gradient(to right, #2c7bb6 0%, #abd9e9 25%, #ffffbf 50%, #fdae61 75%, #d7191c 100%)",
-                  }}
-                />
-                <span className="flex justify-between text-[11px] text-slate-warm">
-                  <span>Lower probability</span>
-                  <span>Higher</span>
-                </span>
-              </li>
-            ) : simulationMode === "final" ? (
+            {!simulationShown ? null : simulationMode === "final" ? (
               <>
                 <li className={itemClass}>
                   <span aria-hidden className={`${swatchClass} flex-col gap-[3px]`}>
