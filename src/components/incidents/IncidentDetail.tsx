@@ -125,8 +125,8 @@ export default function IncidentDetail({ incident, onBack }: IncidentDetailProps
           point={incident.lkp}
           marker={
             <span
-              className="mx-0.5 inline-block h-2 w-2 rounded-full"
-              style={{ border: `2px solid ${color}` }}
+              className="inline-block h-3 w-3 rounded-full bg-white"
+              style={{ border: `2.5px solid ${color}` }}
             />
           }
         />
@@ -136,7 +136,7 @@ export default function IncidentDetail({ incident, onBack }: IncidentDetailProps
           marker={
             <span
               className="inline-block h-3 w-3 rounded-full"
-              style={{ border: `3px solid ${color}` }}
+              style={{ background: color }}
             />
           }
         />

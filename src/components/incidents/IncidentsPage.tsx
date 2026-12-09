@@ -125,8 +125,8 @@ export default function IncidentsPage() {
               <li className="flex items-center gap-2.5">
                 <span
                   aria-hidden
-                  className="mx-0.5 inline-block h-2 w-2 shrink-0 rounded-full"
-                  style={{ border: `2px solid ${INCIDENT_COLORS.deceased}` }}
+                  className="inline-block h-3 w-3 shrink-0 rounded-full bg-white"
+                  style={{ border: `2.5px solid ${INCIDENT_COLORS.deceased}` }}
                 />
                 Last known point
               </li>
@@ -134,7 +134,7 @@ export default function IncidentsPage() {
                 <span
                   aria-hidden
                   className="inline-block h-3 w-3 shrink-0 rounded-full"
-                  style={{ border: `3px solid ${INCIDENT_COLORS.alive}` }}
+                  style={{ background: INCIDENT_COLORS.alive }}
                 />
                 Found alive
               </li>
@@ -142,7 +142,7 @@ export default function IncidentsPage() {
                 <span
                   aria-hidden
                   className="inline-block h-3 w-3 shrink-0 rounded-full"
-                  style={{ border: `3px solid ${INCIDENT_COLORS.deceased}` }}
+                  style={{ background: INCIDENT_COLORS.deceased }}
                 />
                 Found deceased
               </li>
