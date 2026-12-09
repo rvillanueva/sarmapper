@@ -12,8 +12,10 @@ export interface SimulationDisplayOptions {
   selectedRank: number | null;
 }
 
-export const CONTAINMENT_COLOR = '#e25b2a';
-const CONTAINMENT_COLOR_DARK = '#b8401a';
+// Purple, so simulated contours never read as the orange LPB distance rings
+// drawn alongside them.
+export const CONTAINMENT_COLOR = '#5e3c99';
+export const CONTAINMENT_COLOR_DARK = '#3f2470';
 const CORRIDOR_COLOR: [number, number, number] = [94, 60, 153];
 const INK = '#1a1816';
 
@@ -82,7 +84,6 @@ const IDS = {
   containmentCasing: 'sim-containment-casing',
   containmentLine: 'sim-containment-line',
   containmentLineOuter: 'sim-containment-line-outer',
-  containmentLabel: 'sim-containment-label',
   hotspotPolys: 'sim-hotspot-polys',
   hotspotOutline: 'sim-hotspot-outline',
   hotspotOutlineFaint: 'sim-hotspot-outline-faint',
@@ -92,7 +93,7 @@ const IDS = {
 };
 const BADGE_IMAGE = 'sim-badge';
 const LAYER_IDS = [
-  IDS.badgeLayer, IDS.tracks, IDS.hotspotOutline, IDS.hotspotOutlineFaint, IDS.containmentLabel,
+  IDS.badgeLayer, IDS.tracks, IDS.hotspotOutline, IDS.hotspotOutlineFaint,
   IDS.containmentLineOuter, IDS.containmentLine, IDS.containmentCasing, IDS.containmentFill, IDS.corridors,
 ];
 const SOURCE_IDS = [IDS.badges, IDS.tracks, IDS.hotspotPolys, IDS.containment, IDS.corridors];
@@ -137,8 +138,6 @@ function badgeImage(size = 44) {
   }
   return { width: size, height: size, data };
 }
-
-const pct = (v: number) => `${(v * 100).toFixed(v < 0.1 ? 1 : 0)}%`;
 
 /** Draws a SimulationOutput onto a Mapbox map and redraws after style changes. */
 export default class SimulationLayer {
@@ -284,21 +283,6 @@ export default class SimulationLayer {
       paint: { 'line-color': CONTAINMENT_COLOR, 'line-width': 1.25, 'line-dasharray': [3, 2] },
       filter: ['==', ['get', 'level'], 95],
     });
-    add({
-      id: IDS.containmentLabel,
-      type: 'symbol',
-      source: IDS.containment,
-      minzoom: 10.5,
-      layout: {
-        'symbol-placement': 'line',
-        'symbol-spacing': 500,
-        'text-field': ['get', 'label'],
-        'text-font': ['Open Sans Semibold', 'Arial Unicode MS Bold'],
-        'text-size': 10,
-        'text-keep-upright': true,
-      },
-      paint: { 'text-color': CONTAINMENT_COLOR_DARK, 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 },
-    }, true);
   }
 
   private addHotspotOutlines(out: SimulationOutput, add: (l: Parameters<MapboxGL.Map['addLayer']>[0], top?: boolean) => void) {
@@ -331,7 +315,7 @@ export default class SimulationLayer {
         type: 'FeatureCollection',
         features: out.hotspots.map(h => ({
           type: 'Feature',
-          properties: { rank: h.rank, probability: h.probability, areaKm2: h.areaKm2, nearIpp: h.nearIpp },
+          properties: { rank: h.rank, areaKm2: h.areaKm2, nearIpp: h.nearIpp },
           geometry: { type: 'Point', coordinates: [h.lng, h.lat] },
         })),
       },
@@ -372,13 +356,13 @@ export default class SimulationLayer {
       map.getCanvas().style.cursor = 'pointer';
       const f = e.features?.[0];
       if (!f) return;
-      const { rank, probability, areaKm2 } = f.properties as { rank: number; probability: number; areaKm2: number };
+      const { rank, areaKm2 } = f.properties as { rank: number; areaKm2: number };
       this.popup?.remove();
       this.popup = new mapboxgl.Popup({ closeButton: false, offset: 14, className: 'sim-hotspot-popup' })
         .setLngLat((f.geometry as GeoJSON.Point).coordinates as [number, number])
         .setHTML(
           `<div style="font:12px/1.3 var(--font-sans, sans-serif)"><strong>Hotspot ${rank}</strong><br/>` +
-          `${pct(probability)} of subjects · ${Number(areaKm2).toFixed(1)} km²</div>`,
+          `Simulated cluster · ${Number(areaKm2).toFixed(1)} km²</div>`,
         )
         .addTo(map);
     });

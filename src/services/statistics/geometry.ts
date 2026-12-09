@@ -31,8 +31,8 @@ export function createRingsLayer(ippLngLat: LngLatInput, behavior: BehaviorData 
     'layout': {},
     'paint': {
       'line-color': '#e25b2a',
-      'line-width': 1.5,
-      'line-opacity': 0.6,
+      'line-width': 1.75,
+      'line-opacity': 0.85,
     },
   });
 }

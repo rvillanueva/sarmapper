@@ -50,7 +50,7 @@ export interface SimulationOutput {
   /** Density thresholds enclosing 25/50/75/95% of the probability. */
   containment: { levels: number[]; thresholds: number[] };
   /** Smoothed containment regions, one MultiPolygon per level in CONTOUR_LEVELS (`level` in whole percent). */
-  containmentPolygons: GeoFeatureCollection<{ level: number; label: string }>;
+  containmentPolygons: GeoFeatureCollection<{ level: number }>;
   /** Smoothed outline of each hotspot's basin. */
   hotspotPolygons: GeoFeatureCollection<{ rank: number; probability: number; areaKm2: number }>;
   hotspots: SimulationHotspot[];
@@ -188,7 +188,7 @@ export function simulateOnTerrain(
       type: 'FeatureCollection',
       features: CONTOUR_LEVELS.map((level, i) => ({
         type: 'Feature' as const,
-        properties: { level: Math.round(level * 100), label: `${Math.round(level * 100)}%` },
+        properties: { level: Math.round(level * 100) },
         geometry: { type: 'MultiPolygon' as const, coordinates: toGeo(levelPolys[i]) },
       })).filter(f => f.geometry.coordinates.length > 0),
     },

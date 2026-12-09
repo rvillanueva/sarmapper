@@ -10,10 +10,6 @@ const fieldClass =
   "mt-1 w-full rounded-md border border-rule-strong bg-white px-2 py-1.5 text-[13px] text-ink outline-none focus:border-charcoal disabled:opacity-60";
 const AGENT_OPTIONS = [1000, 2500, 5000, 10000];
 
-function pct(v: number) {
-  return `${(v * 100).toFixed(v < 0.1 ? 1 : 0)}%`;
-}
-
 export default function SimulationPanel() {
   const [open, setOpen] = useState(false);
   const s = useSimulationStore();
@@ -66,7 +62,8 @@ export default function SimulationPanel() {
         </p>
         <p className="text-[12px] text-orange-brand leading-snug m-0">
           Experimental: movement rules are estimates and haven't been validated against real
-          incidents. Use alongside the distance rings, not instead of them.
+          incidents. It shows where simulated subjects clustered, not probabilities. The
+          distance rings stay on the map for reference.
         </p>
 
         <div className="grid grid-cols-2 gap-2">
@@ -192,7 +189,7 @@ export default function SimulationPanel() {
             </label>
 
             <div>
-              <div className={`${fieldLabelClass} mb-1`}>Hotspots (probability of area)</div>
+              <div className={`${fieldLabelClass} mb-1`}>Hotspots (ranked by simulated density)</div>
               {result.hotspots.length === 0 ? (
                 <div className="text-[12px] text-slate-warm">No distinct hotspots.</div>
               ) : (
@@ -210,9 +207,6 @@ export default function SimulationPanel() {
                           {h.rank}
                         </span>
                         <span className="text-[13px] text-ink tabular-nums flex-1">
-                          {pct(h.probability)}
-                        </span>
-                        <span className="text-[12px] text-warm-gray tabular-nums">
                           {h.areaKm2.toFixed(1)} km²
                         </span>
                       </button>
@@ -264,7 +258,7 @@ export default function SimulationPanel() {
                 </div>
 
                 <div>
-                  <div className={`${fieldLabelClass} mb-1`}>Strategies</div>
+                  <div className={`${fieldLabelClass} mb-1`}>Strategies (simulated subjects)</div>
                   <ul className="m-0 p-0 list-none space-y-0.5">
                     {strategies.map(([id, count]) => (
                       <li
@@ -279,7 +273,7 @@ export default function SimulationPanel() {
                         />
                         <span className="flex-1">{STRATEGIES[id].label}</span>
                         <span className="text-[12px] text-warm-gray tabular-nums">
-                          {pct(count / result.stats.agents)}
+                          {count.toLocaleString()}
                         </span>
                       </li>
                     ))}
@@ -287,7 +281,11 @@ export default function SimulationPanel() {
                 </div>
 
                 <div className="pt-2 border-t border-rule text-[11px] text-warm-gray leading-relaxed">
-                  {pct(result.stats.endedNearRouteFraction)} end near a trail or road · avg{" "}
+                  {Math.round(
+                    result.stats.endedNearRouteFraction * result.stats.agents,
+                  ).toLocaleString()}{" "}
+                  of {result.stats.agents.toLocaleString()} simulated subjects ended near a trail
+                  or road · avg{" "}
                   {result.stats.meanPathKm.toFixed(1)} km walked ·{" "}
                   {result.terrain.hasElevation ? "terrain" : "flat"} ·{" "}
                   {(result.terrain.trailCells + result.terrain.roadCells).toLocaleString()} route
