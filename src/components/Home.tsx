@@ -13,18 +13,6 @@ import {
 } from "../store/projects";
 import { readUrlState } from "../utils/urlState";
 
-function timeAgo(ms: number) {
-  const s = Math.round((Date.now() - ms) / 1000);
-  if (s < 60) return "just now";
-  const m = Math.round(s / 60);
-  if (m < 60) return `${m}m ago`;
-  const h = Math.round(m / 60);
-  if (h < 24) return `${h}h ago`;
-  const d = Math.round(h / 24);
-  if (d < 30) return `${d}d ago`;
-  return new Date(ms).toLocaleDateString();
-}
-
 function RecentList({
   projects,
   onDelete,
@@ -42,9 +30,6 @@ function RecentList({
             title={p.title}
           >
             <span className="min-w-0 flex-1 truncate">{p.title}</span>
-            <span className="shrink-0 text-[11px] text-warm-gray group-hover:invisible">
-              {timeAgo(p.updatedAt)}
-            </span>
           </a>
           <button
             onClick={() => onDelete(p.id)}
