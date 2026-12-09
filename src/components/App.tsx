@@ -2,39 +2,30 @@
 
 import { useEffect, useCallback, useState } from "react";
 import "./App.css";
-import Navbar from "./Navbar";
+import Navbar, { type MobileView } from "./Navbar";
 import MapSwitcher from "./MapSwitcher";
 import Legend from "./Legend";
 import BehaviorBadge from "./BehaviorBadge";
 import MapContextMenu from "./MapContextMenu";
 import SimulationPanel from "./SimulationPanel";
-import ChatSidebar from "./ChatSidebar";
-import InitialSetupModal from "./InitialSetupModal";
+import ChatPanel from "./ChatPanel";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { useAppStore } from "../store/appStore";
 import { useUiStore } from "../store/uiStore";
 import { useChatStore } from "../store/chatStore";
 import searchMap from "../store/searchMap";
 import BehaviorProfiles from "../services/statistics/StatisticalBehaviorProfiles";
-import {
-  readUrlState,
-  sameLngLat,
-  sameStringArray,
-  writeUrlState,
-} from "../utils/urlState";
+import { getProject, saveProject, type Project } from "../store/projects";
 
 const profiles = new BehaviorProfiles();
 const DEFAULT_BEHAVIOR_KEYS = ["hiker", "temperate", "mtn"];
 const DEFAULT_START_POINT = { lat: 37.775754, lng: -119.348739 };
+/** How long changes settle before the project is written to storage. */
+const SAVE_DELAY_MS = 400;
 
-// Read once per page load: the store subscription below rewrites the URL
-// (dropping `ipp` until the marker exists), so a second effect run in
-// StrictMode would otherwise see the planning point as missing.
-let initialUrlState: ReturnType<typeof readUrlState> | null = null;
-function getInitialUrlState() {
-  if (!initialUrlState) initialUrlState = readUrlState();
-  return initialUrlState;
-}
+// The map and stores are page-wide singletons, so each page load opens one
+// project; StrictMode's second effect run must not load it twice.
+let openedProjectId: string | null = null;
 
 interface ContextMenuState {
   x: number;
@@ -42,7 +33,28 @@ interface ContextMenuState {
   lngLat: { lng: number; lat: number };
 }
 
-export default function App() {
+const plain = (p?: { lng: number; lat: number } | null) =>
+  p ? { lng: p.lng, lat: p.lat } : undefined;
+
+/** The project's current state, read from the stores and the map. */
+function snapshot(project: Project): Project {
+  const app = useAppStore.getState();
+  const chat = useChatStore.getState();
+  return {
+    ...project,
+    pendingPrompt: undefined,
+    history: chat.history,
+    items: chat.items,
+    map: {
+      ipp: plain(app.markers.byId.ipp?.lngLat),
+      direction: plain(app.markers.byId.direction?.lngLat),
+      behaviorHierarchy: app.behavior?.hierarchy,
+      center: plain(searchMap.getLngLat()) ?? project.map.center,
+    },
+  };
+}
+
+export default function App({ projectId }: { projectId: string }) {
   const setMapCenter = useAppStore((s) => s.setMapCenter);
   const ipp = useAppStore((s) => s.markers.byId.ipp);
   const direction = useAppStore((s) => s.markers.byId.direction);
@@ -50,99 +62,84 @@ export default function App() {
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const activeModal = useUiStore((s) => s.activeModal);
   const setActiveModal = useUiStore((s) => s.setActiveModal);
-  // Ask for the subject, last known point and direction of travel when the
-  // page opens without any search data (no planning point in the URL).
-  const [setupOpen, setSetupOpen] = useState(false);
+  const [project, setProject] = useState<Project | null | undefined>(undefined);
+  const [mobileView, setMobileView] = useState<MobileView>("chat");
 
+  // Projects live in localStorage, so they're read after hydration.
   useEffect(() => {
-    const urlState = getInitialUrlState();
-    const behaviorKeys = urlState.behaviorHierarchy ?? DEFAULT_BEHAVIOR_KEYS;
-    const behavior = profiles.getClosestBehaviorByHierarchy(behaviorKeys);
-    const startPoint = urlState.ipp ?? DEFAULT_START_POINT;
-    if (!urlState.ipp) setSetupOpen(true);
+    setProject(getProject(projectId));
+  }, [projectId]);
 
-    let isDragging = false;
+  // Once the page is rendered, restore the project's conversation and map,
+  // then keep it saved.
+  useEffect(() => {
+    if (!project || openedProjectId === project.id) return;
+    const loaded = project;
+    openedProjectId = loaded.id;
 
-    const persistCurrentState = () => {
-      const state = useAppStore.getState();
-      const ippLngLat = state.markers.byId.ipp?.lngLat;
-      const directionLngLat = state.markers.byId.direction?.lngLat;
-      writeUrlState({
-        ipp: ippLngLat
-          ? { lng: ippLngLat.lng, lat: ippLngLat.lat }
-          : undefined,
-        direction: directionLngLat
-          ? { lng: directionLngLat.lng, lat: directionLngLat.lat }
-          : undefined,
-        behaviorHierarchy: state.behavior?.hierarchy,
-      });
-    };
+    let current: Project = loaded;
+    const { map: saved, pendingPrompt } = loaded;
+    useChatStore.getState().hydrate(loaded.history, loaded.items);
 
-    const handleDragStart = () => {
-      isDragging = true;
-    };
-    const handleDragEnd = () => {
-      isDragging = false;
-      persistCurrentState();
-    };
-    searchMap.on("marker:dragstart", handleDragStart);
-    searchMap.on("marker:dragend", handleDragEnd);
-
-    const unsubscribe = useAppStore.subscribe((state, prevState) => {
-      if (isDragging) return;
-      const ippLngLat = state.markers.byId.ipp?.lngLat;
-      const directionLngLat = state.markers.byId.direction?.lngLat;
-      const hierarchy = state.behavior?.hierarchy;
-      const prevIppLngLat = prevState.markers.byId.ipp?.lngLat;
-      const prevDirectionLngLat = prevState.markers.byId.direction?.lngLat;
-      const prevHierarchy = prevState.behavior?.hierarchy;
-      if (
-        sameLngLat(ippLngLat, prevIppLngLat) &&
-        sameLngLat(directionLngLat, prevDirectionLngLat) &&
-        sameStringArray(hierarchy, prevHierarchy)
-      ) {
-        return;
-      }
-      writeUrlState({
-        ipp: ippLngLat
-          ? { lng: ippLngLat.lng, lat: ippLngLat.lat }
-          : undefined,
-        direction: directionLngLat
-          ? { lng: directionLngLat.lng, lat: directionLngLat.lat }
-          : undefined,
-        behaviorHierarchy: hierarchy,
-      });
-    });
-
+    const behaviorKeys = saved.behaviorHierarchy ?? DEFAULT_BEHAVIOR_KEYS;
+    const startPoint = saved.center ?? saved.ipp ?? DEFAULT_START_POINT;
     setMapCenter(startPoint);
-    searchMap.setBehavior(behavior);
-    if (urlState.ipp) {
-      searchMap.on("load", () => {
-        searchMap.setIPPMarker(startPoint);
-        if (urlState.direction) {
-          searchMap.setDestinationMarker(urlState.direction);
-        }
-      });
-    }
+    searchMap.setBehavior(profiles.getClosestBehaviorByHierarchy(behaviorKeys));
+    searchMap.on("load", () => {
+      if (saved.ipp) searchMap.setIPPMarker(saved.ipp);
+      if (saved.direction) searchMap.setDestinationMarker(saved.direction);
+    });
     searchMap.on("move", () => setMapCenter(searchMap.getLngLat()));
     searchMap.load("map", startPoint);
 
-    return () => {
-      searchMap.off("marker:dragstart", handleDragStart);
-      searchMap.off("marker:dragend", handleDragEnd);
-      unsubscribe();
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let isDragging = false;
+    const flush = () => {
+      if (timer) clearTimeout(timer);
+      timer = null;
+      current = snapshot(current);
+      saveProject(current);
     };
-  }, [setMapCenter]);
+    const schedule = (touched: boolean) => {
+      if (isDragging) return;
+      if (touched) current = { ...current, updatedAt: Date.now() };
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(flush, SAVE_DELAY_MS);
+    };
 
-  // Keep the map filling its container when the assistant sidebar opens or
-  // closes.
+    searchMap.on("marker:dragstart", () => {
+      isDragging = true;
+    });
+    searchMap.on("marker:dragend", () => {
+      isDragging = false;
+      schedule(true);
+    });
+    searchMap.on("load", () => searchMap.map?.on("moveend", () => schedule(false)));
+    useAppStore.subscribe((state, prev) => {
+      if (state.markers !== prev.markers || state.behavior !== prev.behavior) schedule(true);
+    });
+    useChatStore.subscribe((state, prev) => {
+      if (state.items !== prev.items || state.history !== prev.history) schedule(true);
+    });
+    window.addEventListener("pagehide", flush);
+
+    // The project was just created from the home page: hand its first
+    // message to the assistant, which sets up the map with its tools.
+    if (pendingPrompt) {
+      saveProject({ ...loaded, pendingPrompt: undefined });
+      useChatStore.getState().send(pendingPrompt);
+    }
+  }, [project, setMapCenter]);
+
+  // Keep the map filling its container as the panes resize.
   useEffect(() => {
+    if (!project) return;
     const el = document.getElementById("map");
     if (!el || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => searchMap.resize());
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [project]);
 
   useEffect(() => {
     const handler = (evt: any) => {
@@ -163,35 +160,48 @@ export default function App() {
     searchMap.setBehavior(behavior);
   }, []);
 
-  // The assistant reads the description and sets up the map with its tools.
-  const handleSetupSubmit = useCallback((description: string) => {
-    setSetupOpen(false);
-    useUiStore.getState().setChatOpen(true);
-    useChatStore.getState().send(description);
-  }, []);
+  if (project === undefined) {
+    return <div className="app" aria-busy="true" />;
+  }
 
-  const handleSetupSkip = useCallback(() => {
-    setSetupOpen(false);
-    // Fall back to a planning point at the current map center so the map
-    // still shows range rings; it can be moved from the map or Markers panel.
-    searchMap.whenLoaded(() => {
-      const center = searchMap.getLngLat() ?? DEFAULT_START_POINT;
-      if (!useAppStore.getState().markers.byId.ipp) {
-        searchMap.setIPPMarker(center);
-      }
-    });
-  }, []);
+  if (project === null) {
+    return (
+      <div className="app items-center justify-center px-6 text-center">
+        <h1 className="m-0 text-[20px] font-semibold text-ink">Search not found</h1>
+        <p className="mt-2 mb-5 text-[14px] text-slate-warm max-w-sm leading-relaxed">
+          Searches are saved in the browser they were created in. This one isn&apos;t
+          in this browser, or it was deleted.
+        </p>
+        <a
+          href="/"
+          className="inline-flex items-center rounded-md bg-ink text-white px-3.5 py-2 text-[13px] font-medium no-underline hover:bg-charcoal"
+        >
+          Start a new search
+        </a>
+      </div>
+    );
+  }
 
   return (
     <div className="app">
       <Navbar
+        title={project.title}
+        mobileView={mobileView}
+        setMobileView={setMobileView}
         setBehaviorByKeys={setBehaviorByKeys}
         activeModal={activeModal}
         setActiveModal={setActiveModal}
       />
       <div className="app-content relative">
         <div
-          className="map-container"
+          className={`min-w-0 flex-1 ${mobileView === "chat" ? "flex" : "hidden"} md:flex flex-col`}
+        >
+          <ChatPanel />
+        </div>
+        <div
+          className={`map-container md:flex-none md:w-[46%] lg:w-[48%] md:border-l md:border-rule ${
+            mobileView === "map" ? "block" : "hidden"
+          } md:block`}
           onContextMenu={(e) => e.preventDefault()}
         >
           <div id="map" />
@@ -206,11 +216,6 @@ export default function App() {
             />
             <Legend />
           </div>
-          <InitialSetupModal
-            open={setupOpen}
-            onSubmit={handleSetupSubmit}
-            onSkip={handleSetupSkip}
-          />
           {contextMenu && (
             <MapContextMenu
               x={contextMenu.x}
@@ -225,7 +230,6 @@ export default function App() {
             />
           )}
         </div>
-        <ChatSidebar />
       </div>
     </div>
   );

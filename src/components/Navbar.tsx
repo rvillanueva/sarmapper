@@ -1,9 +1,9 @@
 import { useCallback } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { Tooltip } from "@base-ui/react/tooltip";
-import { MapPin, BarChart3, Download, Info, Sparkles, X } from "lucide-react";
+import { MapPin, BarChart3, Download, Info, X, Plus, MessageSquare, Map as MapIcon } from "lucide-react";
 import { useAppStore } from "../store/appStore";
-import { useUiStore, type ModalType } from "../store/uiStore";
+import type { ModalType } from "../store/uiStore";
 import BehaviorProfiles from "../services/statistics/StatisticalBehaviorProfiles";
 import { downloadGPX, downloadKML } from "../actions/downloadActions";
 import searchMap from "../store/searchMap";
@@ -23,7 +23,12 @@ import {
 
 export type { ModalType };
 
+export type MobileView = "chat" | "map";
+
 interface NavbarProps {
+  title: string;
+  mobileView: MobileView;
+  setMobileView: (view: MobileView) => void;
   setBehaviorByKeys: (keys: string[]) => void;
   activeModal: ModalType;
   setActiveModal: (modal: ModalType) => void;
@@ -67,6 +72,9 @@ const linkClass =
   "text-ink underline decoration-rule-strong underline-offset-[3px] hover:decoration-orange-brand transition-colors";
 
 export default function Navbar({
+  title,
+  mobileView,
+  setMobileView,
   setBehaviorByKeys,
   activeModal,
   setActiveModal,
@@ -75,8 +83,6 @@ export default function Navbar({
   const ipp = useAppStore((s) => s.markers.byId.ipp);
   const direction = useAppStore((s) => s.markers.byId.direction);
   const behavior = useAppStore((s) => s.behavior);
-  const chatOpen = useUiStore((s) => s.chatOpen);
-  const setChatOpen = useUiStore((s) => s.setChatOpen);
 
   const setMarkerLngLat = useCallback((markerId: string, lngLat: any) => {
     switch (markerId) {
@@ -111,23 +117,53 @@ export default function Navbar({
 
   return (
     <>
-      <nav className="flex items-center justify-between h-12 bg-white border-b border-rule pl-4 pr-2 sm:pl-5 sm:pr-3 z-50">
-        <h1 className="m-0 min-w-0">
-          <a
-            href="/"
-            className="flex items-center gap-2 min-w-0 cursor-pointer text-[15px] font-semibold text-ink tracking-[-0.01em] no-underline"
-          >
-            <img
-              src="/sarmapper-logo-compact.svg"
-              alt=""
-              aria-hidden="true"
-              className="h-6 w-auto"
-            />
-            <span className="truncate">SAR Mapper</span>
-          </a>
-        </h1>
+      <nav className="flex items-center justify-between gap-3 h-12 bg-white border-b border-rule pl-3 pr-2 sm:pl-4 sm:pr-3 z-50">
+        <div className="flex items-center gap-2 min-w-0">
+          <h1 className="m-0 shrink-0">
+            <a
+              href="/"
+              className="flex items-center gap-2 cursor-pointer text-[15px] font-semibold text-ink tracking-[-0.01em] no-underline"
+            >
+              <img
+                src="/sarmapper-logo-compact.svg"
+                alt=""
+                aria-hidden="true"
+                className="h-6 w-auto"
+              />
+              <span className="hidden sm:inline">SAR Mapper</span>
+            </a>
+          </h1>
+          <span className="hidden sm:inline text-aluminum" aria-hidden>/</span>
+          <span className="hidden sm:inline truncate text-[14px] text-charcoal" title={title}>
+            {title}
+          </span>
+        </div>
         <Tooltip.Provider delay={300}>
-          <div className="flex items-center gap-0.5">
+          <div className="flex items-center gap-0.5 shrink-0">
+            <div
+              role="group"
+              aria-label="View"
+              className="md:hidden flex items-center mr-1 rounded-md bg-silver-light p-0.5"
+            >
+              {(
+                [
+                  { id: "chat", label: "Chat", icon: MessageSquare },
+                  { id: "map", label: "Map", icon: MapIcon },
+                ] as const
+              ).map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  onClick={() => setMobileView(id)}
+                  aria-pressed={mobileView === id}
+                  className={`flex items-center gap-1 h-7 px-2 rounded text-[12px] font-medium cursor-pointer transition-colors ${
+                    mobileView === id ? "bg-white text-ink shadow-sm" : "text-slate-warm"
+                  }`}
+                >
+                  <Icon size={13} strokeWidth={1.75} />
+                  {label}
+                </button>
+              ))}
+            </div>
             {navItems.map(({ id, label, icon: Icon }) => {
               const active = activeModal === id;
               return (
@@ -154,19 +190,14 @@ export default function Navbar({
               );
             })}
             <div className="mx-1 h-5 w-px bg-rule" aria-hidden />
-            <button
-              onClick={() => setChatOpen(!chatOpen)}
-              aria-pressed={chatOpen}
-              aria-label="Assistant"
-              className={`flex items-center gap-1.5 h-8 px-2.5 rounded-md text-[13px] font-medium transition-colors duration-150 cursor-pointer ${
-                chatOpen
-                  ? "bg-ink text-white"
-                  : "text-charcoal hover:text-ink hover:bg-snow"
-              }`}
+            <a
+              href="/"
+              className="flex items-center gap-1.5 h-8 px-2.5 rounded-md text-[13px] font-medium text-charcoal hover:text-ink hover:bg-snow no-underline transition-colors duration-150"
             >
-              <Sparkles size={15} strokeWidth={1.75} />
-              <span className="hidden sm:inline">Assistant</span>
-            </button>
+              <Plus size={15} strokeWidth={1.75} />
+              <span className="hidden sm:inline">New search</span>
+              <span className="sr-only sm:hidden">New search</span>
+            </a>
           </div>
         </Tooltip.Provider>
       </nav>

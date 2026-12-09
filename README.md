@@ -38,7 +38,7 @@ A mapping tool for search and rescue operations, built with statistical behavior
 
    `SENTRY_DSN` enables server-side error reporting and `NEXT_PUBLIC_SENTRY_DSN` enables it in the browser (the server also falls back to it). If neither is set, Sentry is disabled and a warning is logged on startup.
 
-   `ANTHROPIC_API_KEY` is read on the server only. It powers the **Assistant** sidebar (navbar button), a chat agent on Claude Opus that operates the map: it places the last known point, sets the direction of travel and behavior profile, moves and restyles the map, and configures and runs the movement simulation. The new-search dialog that opens on a fresh page sends the planner's free-text incident description (typed, or picked from the example incidents) to the assistant as its first message, and the assistant sets up the map from it. Without the key the sidebar reports that the assistant is not configured, and planners can skip the dialog and place markers by hand.
+   `ANTHROPIC_API_KEY` is read on the server only. It powers the assistant, a chat agent on Claude Opus that operates the map: it places the last known point, sets the direction of travel and behavior profile, moves and restyles the map, and configures and runs the movement simulation. The home page is a prompt: the planner's free-text incident description (typed, or picked from the example incidents) creates a new project and becomes the assistant's first message, and the assistant sets up the map from it. Without the key the chat reports that the assistant is not configured, and planners can still place markers by hand (right-click or long-press the map).
 
    To find named places, the assistant searches from the server in both the Mapbox Search Box API and OpenStreetMap [Nominatim](https://nominatim.org/). Mapbox uses `MAPBOX_ACCESS_TOKEN` if set, otherwise the app's public token. The public Nominatim instance allows one request per second and may reject requests from shared cloud IPs; to use a Nominatim-compatible provider instead (e.g. `https://us1.locationiq.com/v1`), set `NOMINATIM_URL` and `NOMINATIM_API_KEY`. If one source fails, the other is still used.
 
@@ -110,15 +110,17 @@ On featureless terrain the simulated distances reproduce the LPB quantiles; this
 
 The simulation runs in a Web Worker (`simulation.worker.ts`), so the map stays responsive. 5,000 agents take a few seconds.
 
-## Assistant (AI chat sidebar)
+## Assistant and projects
 
-The Assistant sidebar is an agent that works the map for the planner. Each turn goes through `POST /api/chat` (`src/server/chatAgent.ts`), which streams one Claude turn back as NDJSON. The agent loop runs in the browser (`src/store/chatStore.ts`) because the tools act on the live map: when Claude calls a tool, the browser validates the input and runs it (`src/chat/executeTool.ts`), then posts the results back for the next turn. Assistant turns are sent back unchanged, thinking blocks included.
+The assistant is an agent that works the map for the planner. Each search is a **project** at `/p/<id>`: the chat takes the center of the page and the map sits on the right (on phones, a Chat/Map switch in the navbar). Projects, with their conversation and map state, are saved in the browser's localStorage (`src/store/projects.ts`) and listed under Recent on the home page. Old share links with `?ipp=…&dir=…&b=…` open as a new project.
+
+ Each turn goes through `POST /api/chat` (`src/server/chatAgent.ts`), which streams one Claude turn back as NDJSON. The agent loop runs in the browser (`src/store/chatStore.ts`) because the tools act on the live map: when Claude calls a tool, the browser validates the input and runs it (`src/chat/executeTool.ts`), then posts the results back for the next turn. Assistant turns are sent back unchanged, thinking blocks included.
 
 - **Tools** (`src/chat/tools.ts`): read map state, search places (server action over the Mapbox/Nominatim geocoder), set or clear the last known point and direction of travel, set the behavior profile, fly or fit the map, change map style, configure, run and clear the simulation, select a hotspot, and open panels.
 - **Context**: every user message carries an `<app_state>` JSON snapshot (`src/chat/appState.ts`) of the markers, profile and ring distances, map view, and simulation settings and results, so the assistant always sees what is on the map.
-- **Model**: `claude-opus-5-5` at medium effort, with server-side refusal fallbacks and progress updates between tool calls, which the sidebar shows in italics. A user message gets at most 20 tool rounds.
+- **Model**: `claude-opus-5-5` at medium effort, with server-side refusal fallbacks and progress updates between tool calls, which the chat shows in italics. A user message gets at most 20 tool rounds.
 
-`e2e/chat.spec.ts` drives the sidebar against a scripted `/api/chat`, so it runs without an API key.
+`e2e/chat.spec.ts` drives the chat against a scripted `/api/chat`, so it runs without an API key.
 
 ## Configuration Files
 

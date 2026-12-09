@@ -85,6 +85,10 @@ code,
   outline: 2px solid var(--plk-orange);
   outline-offset: 2px;
 }
+/* The message box shows focus on its whole frame instead. */
+.composer-input:focus-visible {
+  outline: none;
+}
 
 /* Shared surface for floating map controls */
 @utility map-surface {

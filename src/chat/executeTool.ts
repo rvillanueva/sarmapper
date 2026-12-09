@@ -298,7 +298,7 @@ export async function executeTool(name: string, input: unknown): Promise<ToolOut
   }
   try {
     // Drawing markers and rings before the style loads throws, so wait for
-    // the map the way the setup dialog does.
+    // the map first.
     if (!MAP_INDEPENDENT_TOOLS.has(name)) await mapLoaded();
     return await (handlers[name] as (i: unknown) => Promise<ToolOutcome>)(parsed.data);
   } catch (error) {
