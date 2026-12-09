@@ -1,6 +1,11 @@
 import { test, expect } from "@playwright/test";
+import { gotoApp, skipInitialSetup } from "./helpers";
 
 test("page loads and has title", async ({ page }) => {
-  await page.goto("/");
-  await expect(page.getByText("Lost Person Behavior Mapper")).toBeVisible();
+  await gotoApp(page);
+  await expect(page).toHaveTitle("SAR Mapper");
+  await skipInitialSetup(page);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "SAR Mapper" }),
+  ).toBeVisible();
 });
