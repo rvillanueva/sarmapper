@@ -11,9 +11,6 @@ test("old share links open as a project", async ({ page }) => {
   await openProject(page, "ipp=-119.3,37.7&b=dementia");
   await expect(page.getByRole("link", { name: "SARMapper" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Assistant" })).toBeVisible();
-  // With no place name from the assistant, the search is named from the map.
-  await expect(page).not.toHaveTitle(/Untitled/, { timeout: 15_000 });
-  await expect(page).toHaveTitle(/ · SARMapper$/);
 });
 
 test("unknown projects show a not-found page", async ({ page }) => {

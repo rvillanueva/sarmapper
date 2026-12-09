@@ -17,18 +17,13 @@ import searchMap from "../store/searchMap";
 import BehaviorProfiles from "../services/statistics/StatisticalBehaviorProfiles";
 import { getProject, saveProject, type Project } from "../store/projects";
 import { useProjectStore } from "../store/projectStore";
-import { describeLocation } from "../server/describeLocation";
-import { getDistance } from "geolib";
+import { nameFromPrompt } from "../server/nameFromPrompt";
 
 const profiles = new BehaviorProfiles();
 const DEFAULT_BEHAVIOR_KEYS = ["hiker", "temperate", "mtn"];
 const DEFAULT_START_POINT = { lat: 37.775754, lng: -119.348739 };
 /** How long changes settle before the project is written to storage. */
 const SAVE_DELAY_MS = 400;
-/** How long the last known point rests before the search is renamed. */
-const NAME_DELAY_MS = 1200;
-/** A search keeps its name until its point moves farther than this. */
-const RENAME_DISTANCE_M = 2000;
 
 // The map and stores are page-wide singletons, so each page load opens one
 // project; StrictMode's second effect run must not load it twice.
@@ -47,11 +42,10 @@ const plain = (p?: { lng: number; lat: number } | null) =>
 function snapshot(project: Project): Project {
   const app = useAppStore.getState();
   const chat = useChatStore.getState();
-  const { title, titlePoint } = useProjectStore.getState();
+  const { title } = useProjectStore.getState();
   return {
     ...project,
     title: title || project.title,
-    titlePoint,
     pendingPrompt: undefined,
     history: chat.history,
     items: chat.items,
@@ -90,7 +84,7 @@ export default function App({ projectId }: { projectId: string }) {
     let current: Project = loaded;
     const { map: saved, pendingPrompt } = loaded;
     useChatStore.getState().hydrate(loaded.history, loaded.items);
-    useProjectStore.getState().setTitle(loaded.title, loaded.titlePoint);
+    useProjectStore.getState().setTitle(loaded.title);
 
     const behaviorKeys = saved.behaviorHierarchy ?? DEFAULT_BEHAVIOR_KEYS;
     const startPoint = saved.center ?? saved.ipp ?? DEFAULT_START_POINT;
@@ -136,27 +130,6 @@ export default function App({ projectId }: { projectId: string }) {
       if (state.title !== prev.title) schedule(true);
     });
 
-    // Name the search after where its last known point is, once the point
-    // settles somewhere new. A name the assistant gives (place_name on
-    // set_last_known_point) counts too, so it isn't replaced by a lookup.
-    let nameTimer: ReturnType<typeof setTimeout> | null = null;
-    const nameFromLocation = () => {
-      if (nameTimer) clearTimeout(nameTimer);
-      nameTimer = setTimeout(async () => {
-        const point = plain(useAppStore.getState().markers.byId.ipp?.lngLat);
-        const named = useProjectStore.getState().titlePoint;
-        if (!point || (named && getDistance(named, point) < RENAME_DISTANCE_M)) return;
-        const name = await describeLocation(point.lat, point.lng).catch(() => null);
-        // Skip if the point moved or the search was named while waiting.
-        const now = plain(useAppStore.getState().markers.byId.ipp?.lngLat);
-        if (!name || !now || getDistance(now, point) > 50) return;
-        if (useProjectStore.getState().titlePoint !== named) return;
-        useProjectStore.getState().setTitle(name, point);
-      }, NAME_DELAY_MS);
-    };
-    useAppStore.subscribe((state, prev) => {
-      if (state.markers.byId.ipp?.lngLat !== prev.markers.byId.ipp?.lngLat) nameFromLocation();
-    });
     window.addEventListener("pagehide", flush);
 
     // The project was just created from the home page: hand its first
@@ -164,6 +137,11 @@ export default function App({ projectId }: { projectId: string }) {
     if (pendingPrompt) {
       saveProject({ ...loaded, pendingPrompt: undefined });
       useChatStore.getState().send(pendingPrompt);
+      // Name it as a team would ("Mirror Lake"); until then, and without an
+      // API key, the title is the prompt's first sentence.
+      nameFromPrompt(pendingPrompt)
+        .then((name) => name && useProjectStore.getState().setTitle(name))
+        .catch(() => undefined);
     }
   }, [project, setMapCenter]);
 
