@@ -92,7 +92,9 @@ Agents find these via `robots.txt`, and via `<link rel="alternate" type="text/ma
 └── tsconfig.json           # TypeScript configuration
 ```
 
-## Movement Simulation
+## Movement Simulation (experimental)
+
+> **Experimental.** The distance and direction inputs come from the LPB statistics, but the movement strategies, their mix for each profile, and the terrain weights are estimates. They haven't been validated against historical incidents. Treat simulation output as a planning aid alongside the statistical rings, not a replacement for them.
 
 `src/services/simulation/` contains a Monte Carlo engine. It simulates lost-subject movement over real terrain and turns the results into ranked search hotspots. To use it in the app, open the dice button under the layer switcher and choose **Run simulation**.
 

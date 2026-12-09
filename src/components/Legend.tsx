@@ -90,7 +90,7 @@ export default function Legend() {
                     <span style={{ borderTop: `1.25px dashed ${CONTAINMENT_COLOR}` }} />
                   </span>
                   <span className="text-[12px] text-charcoal leading-snug">
-                    Simulated 50 / 75 / 95% containment
+                    Simulated 50 / 75 / 95% containment (experimental)
                   </span>
                 </li>
                 <li className="flex items-center gap-2.5">
@@ -113,7 +113,7 @@ export default function Legend() {
                   style={{ background: "linear-gradient(to right, rgba(94,60,153,0.1), rgba(94,60,153,0.7))" }}
                 />
                 <span className="text-[12px] text-charcoal leading-snug">
-                  Simulated travel corridors
+                  Simulated travel corridors (experimental)
                 </span>
               </li>
             )}

@@ -24,7 +24,7 @@ export default function SimulationPanel() {
       <button
         onClick={() => setOpen(true)}
         aria-label="Open movement simulation"
-        title="Movement simulation"
+        title="Movement simulation (experimental)"
         className={`flex items-center justify-center h-[29px] w-[29px] ${cardClass} text-charcoal hover:bg-snow cursor-pointer transition-colors ${
           s.result ? "text-orange-brand" : ""
         }`}
@@ -42,9 +42,14 @@ export default function SimulationPanel() {
     : [];
 
   return (
-    <div className={`${cardClass} w-[264px] max-h-full overflow-y-auto`}>
+    <div className={`${cardClass} w-[284px] max-h-full overflow-y-auto`}>
       <div className="flex items-center justify-between px-3 pt-3 pb-2">
-        <div className={eyebrowClass}>Movement Simulation</div>
+        <div className="flex items-center gap-1.5">
+          <div className={`${eyebrowClass} whitespace-nowrap`}>Movement Simulation</div>
+          <span className="font-mono text-[8px] uppercase tracking-[0.14em] text-orange-brand border border-orange-brand/40 rounded-sm px-1 py-px leading-none">
+            Experimental
+          </span>
+        </div>
         <button
           onClick={() => setOpen(false)}
           aria-label="Close simulation panel"
@@ -58,6 +63,10 @@ export default function SimulationPanel() {
         <p className="text-[11px] text-slate leading-snug m-0">
           Simulates thousands of lost subjects walking over real terrain, trails and water,
           calibrated to the selected behavior's statistics.
+        </p>
+        <p className="text-[11px] text-orange-brand leading-snug m-0">
+          Experimental: movement rules are estimates and haven't been validated against real
+          incidents. Use alongside the distance rings, not instead of them.
         </p>
 
         <div className="grid grid-cols-2 gap-2">
