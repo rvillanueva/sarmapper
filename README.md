@@ -83,6 +83,33 @@ A mapping tool for search and rescue operations, built with statistical behavior
 └── tsconfig.json           # TypeScript configuration
 ```
 
+## Movement Simulation (experimental)
+
+> **Experimental.** The distance and direction inputs come from the LPB statistics, but the movement strategies, their mix for each profile, and the terrain weights are estimates. They haven't been validated against historical incidents. Treat simulation output as a planning aid alongside the statistical rings, not a replacement for them.
+
+`src/services/simulation/` contains a Monte Carlo engine. It simulates lost-subject movement over real terrain and turns the results into ranked search hotspots. To use it in the app, open the dice button under the layer switcher and choose **Run simulation**.
+
+**How it works**
+
+1. **Terrain** (`MapboxTerrainProvider`, `TerrainGrid`) builds a metric grid around the IPP. Elevation comes from Mapbox Terrain-RGB tiles. Trails, roads, streams and water come from Mapbox Streets v8 vector tiles, fetched at zoom 13 or higher because lower zooms omit footpaths and streams. For very large searches, the street tiles cover a central area around the IPP, with a warning. Lakes and water polygons are barriers. Rivers and streams mapped as lines are passable drainages. Each cell is classified as open, trail, road, stream or water, and the engine computes distance fields so agents can sense nearby trails, roads and drainages. Tiles are cached per session. If tiles fail to load, the run continues on flat or featureless terrain with a warning.
+2. **Agents** (`engine.ts`) each draw three things from the selected LPB profile: a target straight-line distance from the distance quantiles, an intended heading from the dispersion quantiles, and a movement strategy (route, random, direction, view-enhancing, downhill or drainage). Agents then take cell-sized steps. Each step samples a heading weighted by:
+   - persistence and intent,
+   - slope effort (Tobler's hiking function) and up/downhill preference,
+   - trail, road and stream attraction.
+
+   Open water and slopes steeper than the profile's limit are barriers. An agent stops when it reaches its target distance, runs out of time (if hours missing is set), gets boxed in, or wanders too long.
+3. **Hotspots** (`hotspots.ts`) smooth the final-location density and segment it into basins with a watershed. Each basin reports its probability of area (POA) and its area.
+4. **Map display** (`contours.ts`, `SimulationLayer.ts`) traces smooth vector outlines in the worker and draws them beneath the basemap's trails, roads and labels:
+   - 50/75/95% containment lines, with a light fill that deepens toward the most likely area;
+   - numbered hotspot badges that hide each other on collision (rank 1 wins), with POA and area on hover;
+   - an outline for the hotspot selected in the panel or on the map.
+
+   Islands in the sparse outer tail that hold under 0.4% of the probability are dropped. Travel corridors and sample tracks are optional views.
+
+On featureless terrain the simulated distances reproduce the LPB quantiles; this is covered by a unit test. Terrain then moves that probability onto the real ground. The per-profile strategy mixes and weights in `strategies.ts` are heuristic defaults based on Koester's lost-person strategies. They are not fitted to data and should be tuned against local incidents.
+
+The simulation runs in a Web Worker (`simulation.worker.ts`), so the map stays responsive. 5,000 agents take a few seconds.
+
 ## Configuration Files
 
 ### `next.config.ts`

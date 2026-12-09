@@ -5,6 +5,7 @@ import DestinationMarker from '../services/DestinationMarker';
 import MapboxGeocoder from '@mapbox/mapbox-gl-geocoder';
 import '@mapbox/mapbox-gl-geocoder/dist/mapbox-gl-geocoder.css';
 import StatisticsVirtualLayer from './statistics/StatisticsVirtualLayer';
+import SimulationLayer from './simulation/SimulationLayer';
 import EventEmitter from 'events';
 import { useAppStore } from '../store/appStore';
 import { DEFAULT_MAP_STYLE } from './map/mapStyles';
@@ -19,6 +20,7 @@ interface Markers {
 export default class SearchMap extends EventEmitter {
   map: mapboxgl.Map | null;
   statsLayer: StatisticsVirtualLayer;
+  simulationLayer: SimulationLayer;
   markers: Markers;
   behavior?: StatisticalBehavior;
   isLoaded = false;
@@ -29,6 +31,7 @@ export default class SearchMap extends EventEmitter {
     super();
     this.map = null;
     this.statsLayer = new StatisticsVirtualLayer();
+    this.simulationLayer = new SimulationLayer();
     this.markers = {
       ipp: null,
       destination: null,
@@ -65,6 +68,7 @@ export default class SearchMap extends EventEmitter {
     });
     this._attachLongPressHandler();
     this.statsLayer.addTo(this.map);
+    this.simulationLayer.addTo(this.map);
   }
   _attachLongPressHandler() {
     if (!this.map) return;
@@ -269,6 +273,7 @@ export default class SearchMap extends EventEmitter {
       if (this.markers.ipp && this.markers.destination && this.behavior) {
         this.statsLayer.drawDirection(this.markers.ipp, this.markers.destination, this.behavior);
       }
+      this.simulationLayer.render();
     });
     this.map.setStyle(styleUrl);
   };

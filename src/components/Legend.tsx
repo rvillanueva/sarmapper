@@ -1,11 +1,15 @@
 import { useEffect, useState } from "react";
 import { Info, X } from "lucide-react";
+import { useSimulationStore } from "../store/simulationStore";
+import { CONTAINMENT_COLOR } from "../services/simulation/SimulationLayer";
 
 const MOBILE_QUERY = "(max-width: 720px)";
 
 export default function Legend() {
   const [open, setOpen] = useState(true);
   const [isMobile, setIsMobile] = useState(false);
+  const simulationShown = useSimulationStore((s) => s.result != null);
+  const simulationMode = useSimulationStore((s) => s.mode);
 
   useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return;
@@ -62,20 +66,57 @@ export default function Legend() {
                 Direction of Travel
               </span>
             </li>
-            <li className="flex items-center gap-2.5">
-              <span
-                aria-hidden
-                className="inline-block h-3 w-8 rounded-sm shrink-0 border border-rule"
-                style={{
-                  background:
-                    "linear-gradient(to right, #2c7bb6 0%, #abd9e9 25%, #ffffbf 50%, #fdae61 75%, #d7191c 100%)",
-                  opacity: 0.85,
-                }}
-              />
-              <span className="text-[12px] text-charcoal leading-snug">
-                Probability density (low &rarr; high)
-              </span>
-            </li>
+            {!simulationShown ? (
+              <li className="flex items-center gap-2.5">
+                <span
+                  aria-hidden
+                  className="inline-block h-3 w-8 rounded-sm shrink-0 border border-rule"
+                  style={{
+                    background:
+                      "linear-gradient(to right, #2c7bb6 0%, #abd9e9 25%, #ffffbf 50%, #fdae61 75%, #d7191c 100%)",
+                    opacity: 0.85,
+                  }}
+                />
+                <span className="text-[12px] text-charcoal leading-snug">
+                  Probability density (low &rarr; high)
+                </span>
+              </li>
+            ) : simulationMode === "final" ? (
+              <>
+                <li className="flex items-center gap-2.5">
+                  <span aria-hidden className="inline-flex w-8 shrink-0 flex-col gap-[3px]">
+                    <span style={{ borderTop: "2px solid #b8401a" }} />
+                    <span style={{ borderTop: `1.5px solid ${CONTAINMENT_COLOR}` }} />
+                    <span style={{ borderTop: `1.25px dashed ${CONTAINMENT_COLOR}` }} />
+                  </span>
+                  <span className="text-[12px] text-charcoal leading-snug">
+                    Simulated 50 / 75 / 95% containment (experimental)
+                  </span>
+                </li>
+                <li className="flex items-center gap-2.5">
+                  <span
+                    aria-hidden
+                    className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-ink text-white font-mono text-[9px] border-2 border-white shadow-[0_0_0_1px_rgba(0,0,0,0.15)]"
+                  >
+                    1
+                  </span>
+                  <span className="text-[12px] text-charcoal leading-snug">
+                    Hotspot by rank (hover for POA)
+                  </span>
+                </li>
+              </>
+            ) : (
+              <li className="flex items-center gap-2.5">
+                <span
+                  aria-hidden
+                  className="inline-block h-3 w-8 rounded-sm shrink-0 border border-rule"
+                  style={{ background: "linear-gradient(to right, rgba(94,60,153,0.1), rgba(94,60,153,0.7))" }}
+                />
+                <span className="text-[12px] text-charcoal leading-snug">
+                  Simulated travel corridors (experimental)
+                </span>
+              </li>
+            )}
             <li className="flex items-center gap-2.5">
               <span
                 aria-hidden
