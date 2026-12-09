@@ -5,7 +5,6 @@ import {
   getIncidentDistance,
   type Incident,
 } from "../../services/incidents/Incident";
-import IncidentTags from "./IncidentTags";
 import { INCIDENT_COLORS } from "../../services/incidents/IncidentsLayer";
 
 interface IncidentListProps {
@@ -54,9 +53,6 @@ export default function IncidentList({ incidents, onSelect }: IncidentListProps)
                 <span className="mt-0.5 block text-[12.5px] leading-snug text-slate-warm">
                   {incident.region} · {incident.dateMissing.slice(0, 4)} ·{" "}
                   {OUTCOME_LABELS[incident.outcome]}
-                </span>
-                <span className="mt-2 block">
-                  <IncidentTags incident={incident} />
                 </span>
               </span>
               <span className="flex shrink-0 items-center gap-1 pt-0.5 text-[12.5px] tabular-nums text-charcoal">
