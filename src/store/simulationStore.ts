@@ -117,7 +117,6 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
     try {
       const output = await getClient().run(request, (progress, message) => set({ progress, message }));
       searchMap.simulationLayer.setOutput(output);
-      searchMap.statsLayer.setHeatmapVisible(false);
       set({
         status: 'done',
         progress: 1,
@@ -147,7 +146,6 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
   clear: () => {
     client?.cancel();
     searchMap.simulationLayer.clear();
-    searchMap.statsLayer.setHeatmapVisible(true);
     set({ status: 'idle', result: null, stale: false, progress: 0, message: '', error: null, selectedRank: null });
   },
 }));
