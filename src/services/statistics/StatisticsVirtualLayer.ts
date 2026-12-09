@@ -1,5 +1,6 @@
 import type * as MapboxGL from 'mapbox-gl';
 import {
+  createRingsLayer,
   createRingLabelsLayer,
   createDirectionLineLayer,
   createHeatmapLayer,
@@ -10,6 +11,7 @@ import type { BehaviorData } from './StatisticalBehavior';
 
 interface Layers {
   heatmap: MapStyleLayer | null;
+  rings: MapStyleLayer | null;
   labels: MapStyleLayer | null;
   directionLine: MapStyleLayer | null;
 }
@@ -26,6 +28,7 @@ export default class StatisticsVirtualLayer {
     this.map = null;
     this.layers = {
       heatmap: null,
+      rings: null,
       labels: null,
       directionLine: null,
     };
@@ -46,6 +49,7 @@ export default class StatisticsVirtualLayer {
   _render() {
     if (!this.map) return;
     this._removeLayer('heatmap');
+    this._removeLayer('rings');
     this._removeLayer('directionLine');
     this._removeLayer('labels');
 
@@ -57,6 +61,11 @@ export default class StatisticsVirtualLayer {
     if (this.heatmapVisible) {
       this.layers.heatmap = createHeatmapLayer(ippLngLat, this.behavior);
       this.layers.heatmap.addTo(this.map);
+    } else {
+      // Without the heatmap fill the band edges disappear, so draw the
+      // distance rings as lines on top of whatever replaced it (a simulation).
+      this.layers.rings = createRingsLayer(ippLngLat, this.behavior);
+      this.layers.rings.addTo(this.map);
     }
 
     if (destLngLat) {
@@ -64,14 +73,13 @@ export default class StatisticsVirtualLayer {
       this.layers.directionLine.addTo(this.map);
     }
 
-    // Ring labels ("50% · 3.1km") would read as a second, different set of
-    // containment levels next to a simulation's, so they hide with the heatmap.
-    if (this.heatmapVisible) {
-      this.layers.labels = createRingLabelsLayer(ippLngLat, this.behavior);
-      this.layers.labels.addTo(this.map);
-    }
+    this.layers.labels = createRingLabelsLayer(ippLngLat, this.behavior);
+    this.layers.labels.addTo(this.map);
   }
-  /** Hide the ring heatmap and ring labels, e.g. while a simulation result is shown. */
+  /**
+   * Swap the ring heatmap fill for plain ring lines, e.g. while a simulation
+   * result is shown. The distance rings and their labels stay visible.
+   */
   setHeatmapVisible(visible: boolean) {
     if (this.heatmapVisible === visible) return;
     this.heatmapVisible = visible;

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Info, X } from "lucide-react";
 import { useSimulationStore } from "../store/simulationStore";
-import { CONTAINMENT_COLOR } from "../services/simulation/SimulationLayer";
+import { CONTAINMENT_COLOR, CONTAINMENT_COLOR_DARK } from "../services/simulation/SimulationLayer";
 
 const MOBILE_QUERY = "(max-width: 720px)";
 
@@ -106,11 +106,11 @@ export default function Legend() {
               <>
                 <li className={itemClass}>
                   <span aria-hidden className={`${swatchClass} flex-col gap-[3px]`}>
-                    <span className="w-full" style={{ borderTop: "2px solid #b8401a" }} />
+                    <span className="w-full" style={{ borderTop: `2px solid ${CONTAINMENT_COLOR_DARK}` }} />
                     <span className="w-full" style={{ borderTop: `1.5px solid ${CONTAINMENT_COLOR}` }} />
                     <span className="w-full" style={{ borderTop: `1.25px dashed ${CONTAINMENT_COLOR}` }} />
                   </span>
-                  Simulated 50/75/95% containment
+                  Simulated clustering (inner = denser)
                 </li>
                 <li className={itemClass}>
                   <span aria-hidden className={swatchClass}>
@@ -118,7 +118,7 @@ export default function Legend() {
                       1
                     </span>
                   </span>
-                  Hotspot by rank (hover for POA)
+                  Simulated hotspot by rank
                 </li>
               </>
             ) : (
