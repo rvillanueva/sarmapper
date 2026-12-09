@@ -90,7 +90,9 @@ missions. Each record carries a **last known point** (`lkp`) and the location
 where the subject was **found**, shown on the map as a hollow ring joined to a
 filled dot. They have their own page at `/incidents` (the database icon in the
 navbar): a list beside a map, where selecting an incident shows its details,
-sources and location-uncertainty radii. Each incident links back to the
+sources and location-uncertainty radii. Each is tagged with its behavior
+category, terrain and estimated time missing (derived from the missing and
+found dates). Each incident links back to the
 planning map with its last known point as the planning point, to compare the
 outcome against the statistical behavior model. `/incidents?id=<id>` links
 straight to one incident.

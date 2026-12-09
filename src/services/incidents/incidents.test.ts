@@ -1,6 +1,9 @@
 import { incidents, getIncidentById } from './incidents';
 import {
   formatDistance,
+  formatTimeMissing,
+  getIncidentTags,
+  getTimeMissing,
   getBehaviorHierarchy,
   getDisplayedText,
   getSourceLabel,
@@ -149,6 +152,27 @@ describe('incident geometry', () => {
   it('maps categories to behavior hierarchies', () => {
     expect(getBehaviorHierarchy(sample)).toEqual(['hiker', 'temperate', 'mtn']);
     expect(getBehaviorHierarchy({ ...sample, category: 'other' })[0]).toBe('hiker');
+  });
+
+  it('estimates time missing from the dates', () => {
+    const missing = (dateMissing: string, dateFound: string) =>
+      formatTimeMissing({ ...sample, dateMissing, dateFound });
+    expect(getTimeMissing(sample)).toEqual({ days: 2, exact: true });
+    expect(missing('2020-06-01', '2020-06-01')).toBe('Under a day');
+    expect(missing('2020-06-01', '2020-06-02')).toBe('1 day');
+    expect(missing('2020-06-01', '2020-06-22')).toBe('3 weeks');
+    expect(missing('2020-06-01', '2021-02-01')).toBe('8 months');
+    expect(missing('2013-07-22', '2015-10-14')).toBe('2.2 years');
+    expect(missing('1996-07-23', '2009-11-12')).toBe('13 years');
+    expect(missing('2010-06-24', '2022-02')).toBe('About 12 years');
+  });
+
+  it('tags incidents with behavior, terrain and time missing', () => {
+    expect(getIncidentTags(sample)).toEqual([
+      { label: 'Behavior', value: 'Hiker' },
+      { label: 'Terrain', value: 'Temperate · Mountain' },
+      { label: 'Time missing', value: '2 days' },
+    ]);
   });
 
   it('links to the planning map at the last known point', () => {

@@ -156,6 +156,56 @@ export function getMapperHref(incident: Incident): string {
   return `/?ipp=${ipp}&b=${getBehaviorHierarchy(incident).join(',')}`;
 }
 
+export function getTerrainLabel(incident: Incident): string {
+  return `${names.environments[incident.environment]} · ${names.terrain[incident.terrain]}`;
+}
+
+function parsePartialDate(value: string): { time: number; exact: boolean } {
+  const [year, month, day] = value.split('-').map(Number);
+  // Truncated dates are taken at the middle of the period they cover.
+  return {
+    time: Date.UTC(year, (month ?? 7) - 1, day ?? (month ? 15 : 1)),
+    exact: day !== undefined,
+  };
+}
+
+/**
+ * Estimated time between going missing and being found, from the two dates.
+ * Day-level at best: `exact` is false when either date is truncated.
+ */
+export function getTimeMissing(incident: Incident): { days: number; exact: boolean } {
+  const missing = parsePartialDate(incident.dateMissing);
+  const found = parsePartialDate(incident.dateFound);
+  return {
+    days: Math.max(0, Math.round((found.time - missing.time) / 86_400_000)),
+    exact: missing.exact && found.exact,
+  };
+}
+
+export function formatTimeMissing(incident: Incident): string {
+  const { days, exact } = getTimeMissing(incident);
+  const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
+  if (days < 1) return 'Under a day';
+  let text: string;
+  if (days < 14) text = plural(days, 'day');
+  else if (days < 60) text = plural(Math.round(days / 7), 'week');
+  else if (days < 365) text = plural(Math.round(days / 30.44), 'month');
+  else {
+    const years = days / 365.25;
+    text = years < 10 ? `${Number(years.toFixed(1))} years` : plural(Math.round(years), 'year');
+  }
+  return exact ? text : `About ${text}`;
+}
+
+/** Short tags shown with each incident: behavior category, terrain, time missing. */
+export function getIncidentTags(incident: Incident): { label: string; value: string }[] {
+  return [
+    { label: 'Behavior', value: getCategoryLabel(incident.category) },
+    { label: 'Terrain', value: getTerrainLabel(incident) },
+    { label: 'Time missing', value: formatTimeMissing(incident) },
+  ];
+}
+
 export function formatDistance(meters: number): string {
   if (meters < 1000) return `${Math.round(meters / 10) * 10} m`;
   const km = meters / 1000;

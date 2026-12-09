@@ -12,6 +12,7 @@ import {
   type Incident,
   type IncidentPoint,
 } from "../../services/incidents/Incident";
+import IncidentTags from "./IncidentTags";
 import { INCIDENT_COLORS } from "../../services/incidents/IncidentsLayer";
 import { ghostButtonClass, primaryButtonClass, sectionLabelClass } from "../ui";
 
@@ -68,7 +69,6 @@ export default function IncidentDetail({ incident, onBack }: IncidentDetailProps
   const subjectDetails = [
     incident.subjectAge != null ? `Age ${incident.subjectAge}` : null,
     incident.groupSize > 1 ? `Group of ${incident.groupSize}` : null,
-    getCategoryLabel(incident.category),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -107,9 +107,14 @@ export default function IncidentDetail({ incident, onBack }: IncidentDetailProps
         </div>
       </div>
 
-      <div className="mt-3 text-[12.5px] font-medium text-slate-warm">
-        {subjectDetails}
+      <div className="mt-3">
+        <IncidentTags incident={incident} />
       </div>
+      {subjectDetails && (
+        <div className="mt-3 text-[12.5px] font-medium text-slate-warm">
+          {subjectDetails}
+        </div>
+      )}
       <p className="m-0 mt-2 text-[13.5px] leading-relaxed text-charcoal">
         {incident.summary}
       </p>
