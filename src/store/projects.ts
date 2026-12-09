@@ -18,6 +18,8 @@ export interface ProjectMapState {
 export interface Project {
   id: string;
   title: string;
+  /** Set once the title is named after the last known point. */
+  titlePoint?: UrlLngLat;
   createdAt: number;
   updatedAt: number;
   /** First message, sent to the assistant when the project first opens. */

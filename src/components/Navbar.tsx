@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useAppStore } from "../store/appStore";
 import type { ModalType } from "../store/uiStore";
+import { useProjectStore } from "../store/projectStore";
 import BehaviorProfiles from "../services/statistics/StatisticalBehaviorProfiles";
 import { downloadGPX, downloadKML } from "../actions/downloadActions";
 import searchMap from "../store/searchMap";
@@ -37,7 +38,6 @@ export type { ModalType };
 export type MobileView = "chat" | "map";
 
 interface NavbarProps {
-  title: string;
   mobileView: MobileView;
   setMobileView: (view: MobileView) => void;
   setBehaviorByKeys: (keys: string[]) => void;
@@ -83,7 +83,6 @@ const linkClass =
   "text-ink underline decoration-rule-strong underline-offset-[3px] hover:decoration-orange-brand transition-colors";
 
 export default function Navbar({
-  title,
   mobileView,
   setMobileView,
   setBehaviorByKeys,
@@ -94,6 +93,7 @@ export default function Navbar({
   const ipp = useAppStore((s) => s.markers.byId.ipp);
   const direction = useAppStore((s) => s.markers.byId.direction);
   const behavior = useAppStore((s) => s.behavior);
+  const title = useProjectStore((s) => s.title);
 
   const setMarkerLngLat = useCallback((markerId: string, lngLat: any) => {
     switch (markerId) {

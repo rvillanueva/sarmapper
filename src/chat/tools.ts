@@ -25,6 +25,7 @@ export const toolInputSchemas = {
   set_last_known_point: z.object({
     lat,
     lng,
+    place_name: z.string().trim().min(1).max(60).optional(),
     fly_to: z.boolean().optional(),
   }),
   set_direction_of_travel: z
@@ -141,6 +142,11 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       {
         lat: latProp,
         lng: lngProp,
+        place_name: {
+          type: "string",
+          description:
+            "Short name of where the point is, shown as the search's title: the specific place, then the wider area if it helps, in 2-5 words (e.g. 'Mirror Lake Trail, Yosemite', 'Whitney Portal'). Give it whenever you know the place; leave it out for bare coordinates and the app names the search from the map.",
+        },
         fly_to: { type: "boolean", description: "Pan the map to the point. Defaults to true." },
       },
       ["lat", "lng"],

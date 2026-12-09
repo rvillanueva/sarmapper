@@ -6,6 +6,7 @@ import { useAppStore } from "../store/appStore";
 import searchMap from "../store/searchMap";
 import { useSimulationStore } from "../store/simulationStore";
 import { useUiStore } from "../store/uiStore";
+import { useProjectStore } from "../store/projectStore";
 import {
   bearingBetween,
   getDirectionPoint,
@@ -99,8 +100,9 @@ const handlers: Handlers = {
     };
   },
 
-  async set_last_known_point({ lat, lng, fly_to }) {
+  async set_last_known_point({ lat, lng, place_name, fly_to }) {
     searchMap.setIPPMarker({ lat, lng });
+    if (place_name) useProjectStore.getState().setTitle(place_name, { lat, lng });
     if (fly_to !== false) searchMap.flyTo({ lat, lng });
     return ok(fmt({ lat, lng }), {
       last_known_point: { lat, lng },

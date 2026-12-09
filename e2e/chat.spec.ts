@@ -36,7 +36,7 @@ test("assistant sets up the map with tools", async ({ page }) => {
             type: "tool_use",
             id: "toolu_2",
             name: "set_last_known_point",
-            input: { lat: 37.8651, lng: -119.5383 },
+            input: { lat: 37.8651, lng: -119.5383, place_name: "Yosemite Valley" },
           },
           {
             type: "tool_use",
@@ -88,6 +88,9 @@ test("assistant sets up the map with tools", async ({ page }) => {
   await expect.poll(async () => (await readSaved())?.map.ipp?.lat).toBe(37.8651);
   const saved = await readSaved();
   expect(saved.map.behaviorHierarchy[0]).toBe("dementia");
+  // The search is named after the place the assistant gave.
+  expect(saved.title).toBe("Yosemite Valley");
+  await expect(page).toHaveTitle("Yosemite Valley · SARMapper");
   await expect
     .poll(async () =>
       (await readSaved()).items.some((i: { text?: string }) =>
