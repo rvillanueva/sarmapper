@@ -40,10 +40,11 @@ export default function IncidentList({ incidents, onSelect }: IncidentListProps)
                 aria-hidden
                 className="mt-[5px] inline-block h-2.5 w-2.5 shrink-0 rounded-full"
                 style={{
-                  background:
+                  border: `2.5px solid ${
                     incident.outcome === "found_alive"
                       ? INCIDENT_COLORS.alive
-                      : INCIDENT_COLORS.deceased,
+                      : INCIDENT_COLORS.deceased
+                  }`,
                 }}
               />
               <span className="min-w-0 flex-1">
