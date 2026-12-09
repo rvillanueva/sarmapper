@@ -110,8 +110,8 @@ export default function Home() {
             aria-hidden="true"
             className="h-6 w-auto"
           />
-          <span className="text-[15px] font-semibold text-ink tracking-[-0.01em]">
-            SAR Mapper
+          <span className="text-[16px] font-semibold text-ink tracking-[-0.03em]">
+            sarmapper
           </span>
         </div>
         <div className="px-2">

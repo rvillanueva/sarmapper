@@ -1,6 +1,6 @@
 {
-  "name": "SAR Mapper",
-  "short_name": "SAR",
+  "name": "SARMapper",
+  "short_name": "SARMapper",
   "icons": [
     {
       "src": "/web-app-manifest-192x192.png",
@@ -15,7 +15,7 @@
       "purpose": "maskable"
     }
   ],
-  "theme_color": "#423636",
-  "background_color": "#151212",
+  "theme_color": "#E25B2A",
+  "background_color": "#1A1816",
   "display": "standalone"
 }

@@ -1,6 +1,6 @@
-# Search and Rescue Mapper
+# SARMapper
 
-A mapping tool for search and rescue operations, built with statistical behavior profiles and interactive Mapbox-powered maps.
+SARMapper (Search and Rescue Mapper) is a mapping tool for search and rescue operations, built with statistical behavior profiles and interactive Mapbox-powered maps.
 
 ## Tech Stack
 
@@ -82,6 +82,33 @@ A mapping tool for search and rescue operations, built with statistical behavior
 ├── playwright.config.ts    # Playwright e2e test config
 └── tsconfig.json           # TypeScript configuration
 ```
+
+## Incident Database
+
+`src/data/incidents.json` is a seed database of publicly documented SAR
+missions. Each record carries a **last known point** (`lkp`) and the location
+where the subject was **found**, shown on the map as a hollow ring joined to a
+filled dot. They have their own page at `/incidents` (the database icon in the
+navbar): a list beside a map, where selecting an incident shows its details,
+sources and location-uncertainty radii. Each is tagged with its behavior
+category, terrain and estimated time missing (derived from the missing and
+found dates). Each incident links back to the
+planning map with its last known point as the planning point, to compare the
+outcome against the statistical behavior model. `/incidents?id=<id>` links
+straight to one incident.
+
+Coordinates are inferred from public reports rather than taken from official
+SAR records, so every point records how it was derived:
+
+| `precision`                  | Meaning                                                           |
+| ---------------------------- | ----------------------------------------------------------------- |
+| `published_coordinates`      | Coordinates stated in a cited source                              |
+| `named_feature`              | A cited source names a place, located with a gazetteer            |
+| `estimated_from_description` | Placed from a narrative description (e.g. "a mile north-east of") |
+
+`uncertaintyM` is the estimated radius of error in metres and `derivation`
+explains where the coordinates came from. The schema and validation rules live
+in `src/services/incidents/Incident.ts`; `pnpm test` validates every record.
 
 ## Movement Simulation (experimental)
 

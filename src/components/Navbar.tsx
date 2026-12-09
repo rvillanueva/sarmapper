@@ -1,7 +1,18 @@
 import { useCallback } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { Tooltip } from "@base-ui/react/tooltip";
-import { MapPin, BarChart3, Download, Info, X, Plus, MessageSquare, Map as MapIcon } from "lucide-react";
+import Link from "next/link";
+import {
+  MapPin,
+  BarChart3,
+  Database,
+  Download,
+  Info,
+  X,
+  Plus,
+  MessageSquare,
+  Map as MapIcon,
+} from "lucide-react";
 import { useAppStore } from "../store/appStore";
 import type { ModalType } from "../store/uiStore";
 import BehaviorProfiles from "../services/statistics/StatisticalBehaviorProfiles";
@@ -122,7 +133,8 @@ export default function Navbar({
           <h1 className="m-0 shrink-0">
             <a
               href="/"
-              className="flex items-center gap-2 cursor-pointer text-[15px] font-semibold text-ink tracking-[-0.01em] no-underline"
+              aria-label="SARMapper"
+              className="flex items-center gap-2 cursor-pointer text-[16px] font-semibold text-ink tracking-[-0.03em] no-underline"
             >
               <img
                 src="/sarmapper-logo-compact.svg"
@@ -130,7 +142,7 @@ export default function Navbar({
                 aria-hidden="true"
                 className="h-6 w-auto"
               />
-              <span className="hidden sm:inline">SAR Mapper</span>
+              <span className="hidden sm:inline" aria-hidden="true">sarmapper</span>
             </a>
           </h1>
           <span className="hidden sm:inline text-aluminum" aria-hidden>/</span>
@@ -189,6 +201,22 @@ export default function Navbar({
                 </Tooltip.Root>
               );
             })}
+            <Tooltip.Root>
+              <Tooltip.Trigger
+                render={<Link href="/incidents" />}
+                className="flex items-center justify-center h-8 w-8 rounded-md transition-colors duration-150 cursor-pointer text-slate-warm hover:text-ink hover:bg-snow"
+                aria-label="Incidents"
+              >
+                <Database size={18} strokeWidth={1.75} />
+              </Tooltip.Trigger>
+              <Tooltip.Portal>
+                <Tooltip.Positioner side="bottom" sideOffset={6} className="z-60">
+                  <Tooltip.Popup className="rounded-md bg-ink px-2 py-1 text-[12px] font-medium text-white shadow-md transition-opacity duration-100 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0">
+                    Incidents
+                  </Tooltip.Popup>
+                </Tooltip.Positioner>
+              </Tooltip.Portal>
+            </Tooltip.Root>
             <div className="mx-1 h-5 w-px bg-rule" aria-hidden />
             <a
               href="/"
@@ -355,7 +383,7 @@ export default function Navbar({
               </div>
 
               <p className="mt-5 pt-5 border-t border-rule text-[12px] text-warm-gray leading-relaxed m-0">
-                The Lost Person Behavior Mapper does not guarantee the
+                SARMapper does not guarantee the
                 information provided is fully accurate. It is a supplemental
                 tool for Search and Rescue efforts and cannot replace other
                 techniques. To report a missing person, contact local law
