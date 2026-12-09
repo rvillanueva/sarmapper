@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useChatStore, type ChatItem } from "../store/chatStore";
 import { useUiStore } from "../store/uiStore";
+import { MAX_PROMPT_CHARS } from "../chat/limits";
 
 const SUGGESTIONS = [
   "A 9-year-old got separated from family near Mirror Lake in Yosemite Valley an hour ago, heading uphill.",
@@ -203,6 +204,7 @@ export default function ChatSidebar() {
           </label>
           <textarea
             id="chat-input"
+            maxLength={MAX_PROMPT_CHARS}
             ref={inputRef}
             rows={2}
             value={draft}
