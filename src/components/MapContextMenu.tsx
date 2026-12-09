@@ -64,7 +64,7 @@ export default function MapContextMenu({
       ref={ref}
       role="menu"
       aria-label="Place marker"
-      className="sar-map-context-menu absolute z-20 min-w-[220px] bg-white rounded-md border border-rule-strong overflow-hidden shadow-[0_8px_32px_rgba(0,0,0,0.10),0_1px_3px_rgba(0,0,0,0.04)]"
+      className="sar-map-context-menu absolute z-20 min-w-[210px] bg-white rounded-lg p-1 shadow-[0_12px_32px_-8px_rgba(26,24,22,0.25),0_0_0_1px_var(--plk-rule-med)]"
       style={{ left: pos.left, top: pos.top }}
       onContextMenu={(e) => e.preventDefault()}
     >
@@ -74,10 +74,10 @@ export default function MapContextMenu({
           onPlaceIpp();
           onClose();
         }}
-        className="flex items-center gap-2 w-full text-left px-3 py-2.5 sm:py-2 font-mono text-[11px] uppercase tracking-[0.12em] text-charcoal hover:bg-snow cursor-pointer"
+        className="flex items-center gap-2.5 w-full text-left px-2.5 py-2.5 sm:py-1.5 rounded-md text-[13px] text-ink hover:bg-silver-light cursor-pointer"
       >
-        <Crosshair size={13} strokeWidth={1.75} className="text-orange-brand" />
-        {hasIpp ? "Move planning point here" : "Place planning point"}
+        <Crosshair size={15} strokeWidth={1.75} className="text-orange-brand" />
+        {hasIpp ? "Move planning point here" : "Place planning point here"}
       </button>
       <button
         role="menuitem"
@@ -85,10 +85,10 @@ export default function MapContextMenu({
           onPlaceDirection();
           onClose();
         }}
-        className="flex items-center gap-2 w-full text-left px-3 py-2.5 sm:py-2 font-mono text-[11px] uppercase tracking-[0.12em] text-charcoal hover:bg-snow border-t border-rule cursor-pointer"
+        className="flex items-center gap-2.5 w-full text-left px-2.5 py-2.5 sm:py-1.5 rounded-md text-[13px] text-ink hover:bg-silver-light cursor-pointer"
       >
-        <Navigation size={13} strokeWidth={1.75} />
-        {hasDirection ? "Move direction here" : "Place direction"}
+        <Navigation size={15} strokeWidth={1.75} className="text-slate-warm" />
+        {hasDirection ? "Move direction of travel here" : "Set direction of travel here"}
       </button>
     </div>
   );

@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { Layers } from "lucide-react";
+import { Check, Layers } from "lucide-react";
 import searchMap from "../store/searchMap";
 import {
   MAP_STYLES,
@@ -31,29 +31,30 @@ export default function MapSwitcher() {
   return (
     <div
       ref={ref}
-      className="absolute top-[110px] left-[10px] z-10 flex flex-col items-start"
+      className="absolute top-[116px] left-[10px] z-10 flex flex-col items-start"
     >
       <button
         onClick={() => setOpen((v) => !v)}
         aria-label="Map style"
         aria-expanded={open}
-        className="flex items-center justify-center h-[29px] w-[29px] bg-white rounded-lg shadow-[0_1px_4px_rgba(0,0,0,0.06),0_0_0_1px_var(--plk-rule-strong)] text-charcoal hover:bg-snow cursor-pointer transition-colors"
+        className="map-surface flex items-center justify-center h-8 w-8 text-charcoal hover:text-ink cursor-pointer transition-colors"
       >
-        <Layers size={14} strokeWidth={1.75} />
+        <Layers size={16} strokeWidth={1.75} />
       </button>
       {open && (
-        <div className="mt-1 bg-white rounded-lg shadow-[0_1px_4px_rgba(0,0,0,0.06),0_0_0_1px_var(--plk-rule-strong)] overflow-hidden">
+        <div className="map-surface mt-1.5 p-1 min-w-[150px]">
           {MAP_STYLES.map((s) => (
             <button
               key={s.id}
               onClick={() => select(s.id, s.url)}
-              className={`block w-full text-left px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] transition-colors cursor-pointer ${
-                activeId === s.id
-                  ? "bg-ink text-white"
-                  : "bg-white text-charcoal hover:bg-snow"
+              className={`flex items-center justify-between gap-3 w-full text-left px-2.5 py-1.5 rounded-md text-[13px] transition-colors cursor-pointer hover:bg-silver-light ${
+                activeId === s.id ? "text-ink font-medium" : "text-charcoal"
               }`}
             >
               {s.label}
+              {activeId === s.id && (
+                <Check size={14} strokeWidth={2} className="text-orange-brand" />
+              )}
             </button>
           ))}
         </div>

@@ -62,13 +62,15 @@ export function createRingLabelsLayer(ippLngLat: LngLatInput, behavior: Behavior
     },
     'layout': {
       'text-field': ['get', 'description'],
-      'text-font': ['Open Sans Regular', 'Arial Unicode MS Regular'],
-      'text-size': 14,
+      'text-font': ['Open Sans Semibold', 'Arial Unicode MS Regular'],
+      'text-size': 12,
+      'text-letter-spacing': 0.02,
     },
     'paint': {
       'text-color': '#3a3632',
-      'text-halo-color': '#ffffff',
-      'text-halo-width': 2,
+      'text-halo-color': 'rgba(255,255,255,0.9)',
+      'text-halo-width': 1.5,
+      'text-halo-blur': 0.5,
     },
   });
 }
@@ -236,7 +238,7 @@ export function createHeatmapLayer(
         0,   0.15,
         1,   0.6,
       ],
-      'fill-outline-color': 'rgba(0,0,0,0.05)',
+      'fill-outline-color': 'rgba(0,0,0,0)',
     },
   });
 }

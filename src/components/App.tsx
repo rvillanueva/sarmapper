@@ -194,10 +194,10 @@ export default function App() {
         >
           <div id="map" />
           <MapSwitcher />
-          <div className="absolute top-[146px] left-[10px] bottom-8 z-10 pointer-events-none flex flex-col items-start [&>*]:pointer-events-auto">
+          <div className="absolute top-[158px] left-[10px] bottom-8 z-10 pointer-events-none flex flex-col items-start [&>*]:pointer-events-auto">
             <SimulationPanel />
           </div>
-          <div className="absolute bottom-7 right-2 z-10 flex flex-col items-end gap-2">
+          <div className="absolute bottom-8 right-2.5 z-10 flex items-end gap-2">
             <BehaviorBadge
               behavior={behavior}
               onOpenDetails={() => setActiveModal("behavior")}

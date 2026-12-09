@@ -26,9 +26,8 @@
   --plk-bg-2: var(--plk-snow);
   --plk-bg-3: var(--plk-silver-light);
 
-  --plk-font-display: "Instrument Serif", "Times New Roman", serif;
-  --plk-font-body: "Hanken Grotesk", system-ui, -apple-system, sans-serif;
-  --plk-font-mono: "DM Mono", "JetBrains Mono", ui-monospace, monospace;
+  --plk-font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --plk-font-mono: "JetBrains Mono", ui-monospace, "SF Mono", monospace;
 
   --plk-radius-sm: 2px;
   --plk-radius: 3px;
@@ -40,9 +39,8 @@
 }
 
 @theme {
-  --font-sans: "Hanken Grotesk", system-ui, -apple-system, sans-serif;
-  --font-serif: "Instrument Serif", "Times New Roman", serif;
-  --font-mono: "DM Mono", "JetBrains Mono", ui-monospace, monospace;
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", monospace;
 
   --color-snow: #fafafa;
   --color-silver-light: #f2f1ef;
@@ -68,12 +66,12 @@
 body {
   margin: 0;
   font-family: var(--plk-font-body);
-  font-weight: 300;
+  font-weight: 400;
   color: var(--plk-fg-1);
   background: var(--plk-bg-1);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  font-feature-settings: "kern", "liga";
+  font-feature-settings: "kern", "liga", "cv11";
 }
 
 code,
@@ -82,14 +80,17 @@ code,
   font-family: var(--plk-font-mono);
 }
 
-.font-display {
-  font-family: var(--plk-font-display);
-  font-weight: 400;
-  letter-spacing: -0.015em;
-}
-
 /* Subtle focus ring matching brand */
 *:focus-visible {
-  outline: 1px solid var(--plk-orange);
+  outline: 2px solid var(--plk-orange);
   outline-offset: 2px;
+}
+
+/* Shared surface for floating map controls */
+@utility map-surface {
+  background: rgb(255 255 255 / 0.94);
+  backdrop-filter: blur(8px);
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(26, 24, 22, 0.08), 0 2px 8px rgba(26, 24, 22, 0.08),
+    0 0 0 1px var(--plk-rule-med);
 }
