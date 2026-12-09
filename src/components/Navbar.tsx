@@ -115,7 +115,8 @@ export default function Navbar({
         <h1 className="m-0 min-w-0">
           <a
             href="/"
-            className="flex items-center gap-2 min-w-0 cursor-pointer text-[15px] font-semibold text-ink tracking-[-0.01em] no-underline"
+            aria-label="SARMapper"
+            className="flex items-center gap-2 min-w-0 cursor-pointer text-[16px] font-semibold text-ink tracking-[-0.03em] no-underline"
           >
             <img
               src="/sarmapper-logo-compact.svg"
@@ -123,7 +124,7 @@ export default function Navbar({
               aria-hidden="true"
               className="h-6 w-auto"
             />
-            <span className="truncate">SAR Mapper</span>
+            <span className="truncate" aria-hidden="true">sarmapper</span>
           </a>
         </h1>
         <Tooltip.Provider delay={300}>
@@ -324,7 +325,7 @@ export default function Navbar({
               </div>
 
               <p className="mt-5 pt-5 border-t border-rule text-[12px] text-warm-gray leading-relaxed m-0">
-                The Lost Person Behavior Mapper does not guarantee the
+                SARMapper does not guarantee the
                 information provided is fully accurate. It is a supplemental
                 tool for Search and Rescue efforts and cannot replace other
                 techniques. To report a missing person, contact local law

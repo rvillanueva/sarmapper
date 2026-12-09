@@ -4,8 +4,8 @@ import { Analytics } from "@vercel/analytics/next";
 import "../styles.css";
 
 export const metadata: Metadata = {
-  title: "SAR Mapper",
-  appleWebApp: { title: "SAR Mapper" },
+  title: "SARMapper",
+  appleWebApp: { title: "SARMapper" },
   icons: {
     icon: [
       { url: "/favicon-96x96.png", type: "image/png", sizes: "96x96" },

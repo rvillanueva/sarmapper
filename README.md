@@ -1,6 +1,6 @@
-# Search and Rescue Mapper
+# SARMapper
 
-A mapping tool for search and rescue operations, built with statistical behavior profiles and interactive Mapbox-powered maps.
+SARMapper (Search and Rescue Mapper) is a mapping tool for search and rescue operations, built with statistical behavior profiles and interactive Mapbox-powered maps.
 
 ## Tech Stack
 

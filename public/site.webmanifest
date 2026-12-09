@@ -1,6 +1,6 @@
 {
-  "name": "SAR Mapper",
-  "short_name": "SAR",
+  "name": "SARMapper",
+  "short_name": "SARMapper",
   "icons": [
     {
       "src": "/web-app-manifest-192x192.png",
