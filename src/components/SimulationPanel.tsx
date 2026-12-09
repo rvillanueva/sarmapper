@@ -1,6 +1,6 @@
-import { useState } from "react";
 import { Dices, X, Play, Square, Trash2, TriangleAlert } from "lucide-react";
 import { useSimulationStore } from "../store/simulationStore";
+import { useUiStore } from "../store/uiStore";
 import { STRATEGIES, type StrategyId } from "../services/simulation/strategies";
 import { STRATEGY_COLORS } from "../services/simulation/SimulationLayer";
 
@@ -11,7 +11,8 @@ const fieldClass =
 const AGENT_OPTIONS = [1000, 2500, 5000, 10000];
 
 export default function SimulationPanel() {
-  const [open, setOpen] = useState(false);
+  const open = useUiStore((u) => u.simulationPanelOpen);
+  const setOpen = useUiStore((u) => u.setSimulationPanelOpen);
   const s = useSimulationStore();
   const running = s.status === "running";
 

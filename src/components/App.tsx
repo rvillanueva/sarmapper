@@ -2,15 +2,18 @@
 
 import { useEffect, useCallback, useState } from "react";
 import "./App.css";
-import Navbar, { type ModalType } from "./Navbar";
+import Navbar from "./Navbar";
 import MapSwitcher from "./MapSwitcher";
 import Legend from "./Legend";
 import BehaviorBadge from "./BehaviorBadge";
 import MapContextMenu from "./MapContextMenu";
 import SimulationPanel from "./SimulationPanel";
-import InitialSetupModal, { type InitialSetupResult } from "./InitialSetupModal";
+import ChatSidebar from "./ChatSidebar";
+import InitialSetupModal from "./InitialSetupModal";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { useAppStore } from "../store/appStore";
+import { useUiStore } from "../store/uiStore";
+import { useChatStore } from "../store/chatStore";
 import searchMap from "../store/searchMap";
 import BehaviorProfiles from "../services/statistics/StatisticalBehaviorProfiles";
 import {
@@ -19,7 +22,6 @@ import {
   sameStringArray,
   writeUrlState,
 } from "../utils/urlState";
-import { getDirectionPoint } from "../utils/initialSetup";
 
 const profiles = new BehaviorProfiles();
 const DEFAULT_BEHAVIOR_KEYS = ["hiker", "temperate", "mtn"];
@@ -46,7 +48,8 @@ export default function App() {
   const direction = useAppStore((s) => s.markers.byId.direction);
   const behavior = useAppStore((s) => s.behavior);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
-  const [activeModal, setActiveModal] = useState<ModalType>(null);
+  const activeModal = useUiStore((s) => s.activeModal);
+  const setActiveModal = useUiStore((s) => s.setActiveModal);
   // Ask for the subject, last known point and direction of travel when the
   // page opens without any search data (no planning point in the URL).
   const [setupOpen, setSetupOpen] = useState(false);
@@ -131,6 +134,16 @@ export default function App() {
     };
   }, [setMapCenter]);
 
+  // Keep the map filling its container when the assistant sidebar opens or
+  // closes.
+  useEffect(() => {
+    const el = document.getElementById("map");
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => searchMap.resize());
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   useEffect(() => {
     const handler = (evt: any) => {
       setContextMenu({
@@ -150,23 +163,12 @@ export default function App() {
     searchMap.setBehavior(behavior);
   }, []);
 
-  const handleSetupSubmit = useCallback(
-    ({ behaviorKeys, lastKnownPoint, bearing }: InitialSetupResult) => {
-      setSetupOpen(false);
-      const behavior = profiles.getClosestBehaviorByHierarchy(behaviorKeys);
-      searchMap.setBehavior(behavior);
-      searchMap.whenLoaded(() => {
-        searchMap.setIPPMarker(lastKnownPoint);
-        if (bearing !== null) {
-          searchMap.setDestinationMarker(
-            getDirectionPoint(lastKnownPoint, bearing, behavior.distances),
-          );
-        }
-        searchMap.flyTo(lastKnownPoint);
-      });
-    },
-    [],
-  );
+  // The assistant reads the description and sets up the map with its tools.
+  const handleSetupSubmit = useCallback((description: string) => {
+    setSetupOpen(false);
+    useUiStore.getState().setChatOpen(true);
+    useChatStore.getState().send(description);
+  }, []);
 
   const handleSetupSkip = useCallback(() => {
     setSetupOpen(false);
@@ -187,7 +189,7 @@ export default function App() {
         activeModal={activeModal}
         setActiveModal={setActiveModal}
       />
-      <div className="app-content">
+      <div className="app-content relative">
         <div
           className="map-container"
           onContextMenu={(e) => e.preventDefault()}
@@ -206,7 +208,6 @@ export default function App() {
           </div>
           <InitialSetupModal
             open={setupOpen}
-            defaultBehaviorKeys={DEFAULT_BEHAVIOR_KEYS}
             onSubmit={handleSetupSubmit}
             onSkip={handleSetupSkip}
           />
@@ -224,6 +225,7 @@ export default function App() {
             />
           )}
         </div>
+        <ChatSidebar />
       </div>
     </div>
   );
