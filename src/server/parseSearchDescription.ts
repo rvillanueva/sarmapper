@@ -1,5 +1,6 @@
-import { createServerFn } from "@tanstack/react-start";
-import * as Sentry from "@sentry/tanstackstart-react";
+"use server";
+
+import * as Sentry from "@sentry/nextjs";
 import { z } from "zod";
 import type Anthropic from "@anthropic-ai/sdk";
 import { names } from "../data/behaviors";
@@ -118,17 +119,13 @@ async function runSearchPlaces(input: unknown): Promise<{ content: string; isErr
   }
 }
 
-export const parseSearchDescription = createServerFn({ method: "POST" })
-  .validator((input: unknown) => {
-    const description =
-      typeof input === "object" && input !== null && "description" in input
-        ? String((input as { description: unknown }).description).trim()
-        : "";
-    if (!description) throw new Error("Description is required.");
-    return { description: description.slice(0, MAX_DESCRIPTION_LENGTH) };
-  })
-  .handler(({ data }): Promise<ParseSearchDescriptionResult> =>
-    Sentry.startSpan(
+export async function parseSearchDescription(
+  input: unknown,
+): Promise<ParseSearchDescriptionResult> {
+  const description = typeof input === "string" ? input.trim() : "";
+  if (!description) return { ok: false, error: "Description is required." };
+  const data = { description: description.slice(0, MAX_DESCRIPTION_LENGTH) };
+  return Sentry.startSpan(
       { name: "Parsing search description with Claude" },
       async (): Promise<ParseSearchDescriptionResult> => {
         if (!process.env.ANTHROPIC_API_KEY) {
@@ -196,5 +193,5 @@ export const parseSearchDescription = createServerFn({ method: "POST" })
           return { ok: false, error: "Couldn't read that description. Try again, or skip." };
         }
       },
-    ),
   );
+}

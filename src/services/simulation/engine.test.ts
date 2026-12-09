@@ -240,3 +240,17 @@ describe('simulateOnTerrain', () => {
     expect(bearingDeg(ORIGIN, { lng: ORIGIN.lng, lat: ORIGIN.lat - 0.01 })).toBeCloseTo(180, 0);
   });
 });
+
+describe('getDispersionAngles', () => {
+  it('uses the most specific matching record', async () => {
+    const { getDispersionAngles } = await import('./dispersion');
+    expect(getDispersionAngles(['hiker', 'temperate', 'mtn'])).toEqual([2, 23, 64, 132]);
+    expect(getDispersionAngles(['angler', 'dry'])).toEqual([28, 50, 59, 111]);
+  });
+
+  it('falls back to all subjects', async () => {
+    const { getDispersionAngles } = await import('./dispersion');
+    expect(getDispersionAngles(['caver'])).toEqual([10, 30, 78, 144]);
+    expect(getDispersionAngles(null)).toEqual([10, 30, 78, 144]);
+  });
+});

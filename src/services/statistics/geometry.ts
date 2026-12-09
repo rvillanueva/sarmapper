@@ -161,7 +161,6 @@ function buildSectorPolygon(
 
 function computeProbabilityCells(
   ippLngLat: LngLatInput,
-  destinationLngLat: LngLatInput | null,
   behavior: StatisticalBehavior,
 ): ProbabilityCell[] {
   const distances = behavior.getDistanceProbabilities().map(d => d.value * 1000);
@@ -173,76 +172,18 @@ function computeProbabilityCells(
     { inner: distances[2], outer: distances[3], prob: cumDistProbs[3] - cumDistProbs[2] },
   ];
 
-  let baseAngle = 0;
-  let angBands: { start: number; end: number; prob: number }[];
-
-  if (destinationLngLat) {
-    const ipp = new LngLat(ippLngLat);
-    const dest = new LngLat(destinationLngLat);
-    baseAngle = ipp.getBearingTo(dest);
-    const { angles } = behavior.getDispersion();
-    const cumAng = [0.25, 0.50, 0.75, 0.95];
-    const rearProb = 1 - cumAng[3];
-    // Cap the outer angle so the forward bands never overlap behind the
-    // marker. If p95 reaches the cap, there is no rear span left, so fold
-    // the rear probability into the outermost forward bands instead.
-    const p95 = Math.min(angles[3], 179.99);
-    const noRearSpan = p95 >= 180 - 0.01;
-    const outerBoost = noRearSpan ? rearProb / 2 : 0;
-    const halfBand = (i: number) => {
-      const base = (i === 0 ? cumAng[0] : cumAng[i] - cumAng[i - 1]) / 2;
-      return i === 3 ? base + outerBoost : base;
-    };
-    angBands = [
-      { start: 0, end: angles[0], prob: halfBand(0) },
-      { start: angles[0], end: angles[1], prob: halfBand(1) },
-      { start: angles[1], end: angles[2], prob: halfBand(2) },
-      { start: angles[2], end: p95, prob: halfBand(3) },
-      { start: -angles[0], end: 0, prob: halfBand(0) },
-      { start: -angles[1], end: -angles[0], prob: halfBand(1) },
-      { start: -angles[2], end: -angles[1], prob: halfBand(2) },
-      { start: -p95, end: -angles[2], prob: halfBand(3) },
-    ];
-    if (!noRearSpan) {
-      angBands.push({ start: p95, end: 360 - p95, prob: rearProb });
-    }
-  } else {
-    angBands = [{ start: 0, end: 360, prob: 1.0 }];
-  }
-
-  const cells: ProbabilityCell[] = [];
-  for (const dist of distBands) {
-    const ringArea = Math.PI * (dist.outer * dist.outer - dist.inner * dist.inner);
-    for (const ang of angBands) {
-      const angularFraction = (ang.end - ang.start) / 360;
-      const cellArea = ringArea * angularFraction;
-      const probability = dist.prob * ang.prob;
-      const density = cellArea > 0 ? probability / cellArea : 0;
-      const polygon = buildSectorPolygon(
-        ippLngLat,
-        dist.inner,
-        dist.outer,
-        baseAngle + ang.start,
-        baseAngle + ang.end,
-      );
-      cells.push({ polygon, density, probability, intensity: 0 });
-    }
-  }
-
-  // Anchor color scale to a density that is independent of whether a
-  // direction marker is set, so the colormap stays comparable across modes.
-  // Reference = mean density inside the innermost ring under a uniform
-  // distribution (no direction). Cells denser than the reference clip to 1.
+  // Distance-only model: each ring band is spread uniformly around the IPP.
+  // Reference density (innermost ring) anchors the color scale; denser cells
+  // clip to 1.
   const refDensity = distances[0] > 0
     ? cumDistProbs[0] / (Math.PI * distances[0] * distances[0])
     : 0;
-  cells.forEach(c => {
-    if (refDensity <= 0) {
-      c.intensity = 0;
-      return;
-    }
-    const ratio = c.density / refDensity;
-    c.intensity = Math.min(1, Math.pow(ratio, 0.25));
+  const cells: ProbabilityCell[] = distBands.map(dist => {
+    const area = Math.PI * (dist.outer * dist.outer - dist.inner * dist.inner);
+    const density = area > 0 ? dist.prob / area : 0;
+    const intensity = refDensity > 0 ? Math.min(1, Math.pow(density / refDensity, 0.25)) : 0;
+    const polygon = buildSectorPolygon(ippLngLat, dist.inner, dist.outer, 0, 360);
+    return { polygon, density, probability: dist.prob, intensity };
   });
 
   return cells;
@@ -250,13 +191,12 @@ function computeProbabilityCells(
 
 export function createHeatmapLayer(
   ippLngLat: LngLatInput,
-  destinationLngLat: LngLatInput | null,
   behavior: BehaviorData | StatisticalBehavior,
 ) {
   const stats = behavior instanceof StatisticalBehavior
     ? behavior
     : new StatisticalBehavior(behavior);
-  const cells = computeProbabilityCells(ippLngLat, destinationLngLat, stats);
+  const cells = computeProbabilityCells(ippLngLat, stats);
   const features = cells.map(cell => ({
     type: 'Feature',
     properties: {
@@ -297,58 +237,6 @@ export function createHeatmapLayer(
         1,   0.6,
       ],
       'fill-outline-color': 'rgba(0,0,0,0.05)',
-    },
-  });
-}
-
-export function createDispersionLinesLayer(
-  ippLngLat: LngLatInput,
-  destinationLngLat: LngLatInput,
-  behavior: BehaviorData | StatisticalBehavior,
-) {
-  const ipp = new LngLat(ippLngLat);
-  const destination = new LngLat(destinationLngLat);
-  const stats = behavior instanceof StatisticalBehavior
-    ? behavior
-    : new StatisticalBehavior(behavior);
-  const { angles } = stats.getDispersion();
-  const dist = stats.getDistanceProbabilities()[3].value;
-  const baseAngle = ipp.getBearingTo(destination);
-  const leftLines = angles.map((angle: number) => ({
-    start: ipp,
-    end: ipp.moveTo(baseAngle + angle, dist * 1000),
-  }));
-  const rightLines = angles.map((angle: number) => ({
-    start: ipp,
-    end: ipp.moveTo(baseAngle - angle, dist * 1000),
-  }));
-  const features = leftLines.concat(rightLines).map(line => ({
-    'type': 'Feature',
-    'properties': {
-      'name': 'Dispersion',
-    },
-    'geometry': {
-      'type': 'LineString',
-      'coordinates': [
-        [line.start.lng, line.start.lat],
-        [line.end.lng, line.end.lat],
-      ],
-    },
-  }));
-  return new MapStyleLayer({
-    'type': 'line',
-    'source': {
-      type: 'geojson',
-      data: {
-        type: 'FeatureCollection',
-        features,
-      },
-    },
-    'layout': {},
-    'paint': {
-      'line-color': '#6e6960',
-      'line-width': 1,
-      'line-opacity': 0.45,
     },
   });
 }

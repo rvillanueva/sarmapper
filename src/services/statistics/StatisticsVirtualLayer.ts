@@ -55,7 +55,7 @@ export default class StatisticsVirtualLayer {
     const destLngLat = this.destination ? this.destination.getLngLat() : null;
 
     if (this.heatmapVisible) {
-      this.layers.heatmap = createHeatmapLayer(ippLngLat, destLngLat, this.behavior);
+      this.layers.heatmap = createHeatmapLayer(ippLngLat, this.behavior);
       this.layers.heatmap.addTo(this.map);
     }
 
@@ -83,7 +83,7 @@ export default class StatisticsVirtualLayer {
     this.behavior = null;
     this._render();
   };
-  clearDispersion = () => {
+  clearDirection = () => {
     this.destination = null;
     this._render();
   };
@@ -93,7 +93,7 @@ export default class StatisticsVirtualLayer {
     this.behavior = behavior;
     this._render();
   };
-  drawDispersion(ipp: MapMarker, destination: MapMarker, behavior: BehaviorData) {
+  drawDirection(ipp: MapMarker, destination: MapMarker, behavior: BehaviorData) {
     this.ipp = ipp;
     this.destination = destination;
     this.behavior = behavior;

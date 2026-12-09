@@ -1,3 +1,5 @@
+"use client";
+
 import { useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { X } from "lucide-react";
@@ -46,7 +48,7 @@ export default function InitialSetupModal({
     setParsing(true);
     setError(null);
     try {
-      const result = await parseSearchDescription({ data: { description } });
+      const result = await parseSearchDescription(description);
       if (!result.ok) {
         setError(result.error);
         return;

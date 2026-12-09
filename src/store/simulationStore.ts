@@ -3,6 +3,7 @@ import config from '../config/env';
 import searchMap from './searchMap';
 import { useAppStore } from './appStore';
 import SimulationClient from '../services/simulation/SimulationClient';
+import { getDispersionAngles } from '../services/simulation/dispersion';
 import type { SimulationOutput, SimulationRequest } from '../services/simulation/simulate';
 import type { SimulationDisplayMode } from '../services/simulation/SimulationLayer';
 
@@ -103,7 +104,8 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
       behavior: {
         hierarchy: behavior.hierarchy,
         distances: behavior.distances,
-        dispersionAngles: behavior.dispersion?.angles ?? null,
+        // Only used to spread intended headings when a direction is set.
+        dispersionAngles: getDispersionAngles(behavior.hierarchy),
       },
       agents,
       hoursElapsed,
