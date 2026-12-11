@@ -14,7 +14,7 @@ const reply = sse([
       id: "msg_1",
       type: "message",
       role: "assistant",
-      model: "anthropic/claude-opus-5.5",
+      model: "anthropic/claude-sonnet-5.5",
       content: [],
       stop_reason: null,
       usage: { input_tokens: 10, output_tokens: 0 },
@@ -69,7 +69,7 @@ describe("handleChatRequest", () => {
     expect(headers.get("authorization")).toBe("Bearer gw-key");
     expect(headers.get("anthropic-beta")).toContain("context-management-2025-06-27");
     expect(headers.get("anthropic-beta")).not.toContain("server-side-fallback");
-    expect(body.model).toBe("anthropic/claude-opus-5.5");
+    expect(body.model).toBe("anthropic/claude-sonnet-5.5");
     expect(body.fallbacks).toBeUndefined();
     expect(body.providerOptions).toEqual({ gateway: { only: ["anthropic"] } });
     expect(lines).toContainEqual({ type: "text", text: "Hi" });
@@ -83,7 +83,7 @@ describe("handleChatRequest", () => {
     );
     expect(url).toMatch(/^https:\/\/api\.anthropic\.com\/v1\/messages\b/);
     expect(headers.get("authorization")).toBe("Bearer sk-direct");
-    expect(body.model).toBe("claude-opus-5-5");
+    expect(body.model).toBe("claude-sonnet-5-5");
     expect(body.fallbacks).toBe("default");
     expect(body.providerOptions).toBeUndefined();
   });

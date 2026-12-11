@@ -10,7 +10,7 @@ describe("resolveAiConfig", () => {
     );
     expect(config).toEqual({
       backend: "gateway",
-      model: "anthropic/claude-opus-5.5",
+      model: "anthropic/claude-sonnet-5.5",
       credential: { kind: "key", apiKey: "gw" },
     });
   });
@@ -26,7 +26,7 @@ describe("resolveAiConfig", () => {
   it("falls back to Anthropic directly with its own model ID", () => {
     expect(resolveAiConfig({ ANTHROPIC_API_KEY: "sk" }, false)).toEqual({
       backend: "anthropic",
-      model: "claude-opus-5-5",
+      model: "claude-sonnet-5-5",
       credential: { kind: "key", apiKey: "sk" },
     });
   });

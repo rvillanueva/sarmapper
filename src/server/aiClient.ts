@@ -14,8 +14,8 @@ export type AiBackend = "gateway" | "anthropic";
 
 /** Model IDs differ: the gateway names them provider/model with a dotted version. */
 const DEFAULT_MODEL: Record<AiBackend, string> = {
-  gateway: "anthropic/claude-opus-5.5",
-  anthropic: "claude-opus-5-5",
+  gateway: "anthropic/claude-sonnet-5.5",
+  anthropic: "claude-sonnet-5-5",
 };
 
 type Env = Record<string, string | undefined>;
