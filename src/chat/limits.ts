@@ -75,8 +75,8 @@ export function checkConversation(messages: MessageParam[]): string | null {
 /**
  * Best-effort sliding-window limit per client IP. State lives in this server
  * instance's memory, so on serverless it bounds bursts rather than daily totals;
- * pair it with a spend limit on the Anthropic workspace and, if needed, a
- * rate-limit rule in the hosting firewall.
+ * pair it with an AI Gateway budget (or an Anthropic workspace spend limit)
+ * and, if needed, a rate-limit rule in the hosting firewall.
  */
 export class RateLimiter {
   private hits = new Map<string, number[]>();
