@@ -21,51 +21,29 @@
  * that they keep the statistics intact.
  *
  * Half the points are moved onto a nearby trail, like a trailhead start.
- * Points are seeded, so runs are reproducible.
+ * Points are seeded, so live runs are reproducible as long as the map data
+ * doesn't change; stored generations are reproducible exactly.
  *
  *   npm run benchmark -- calibration
  *   BENCH_WALK_TRAILS=1 npm run benchmark -- calibration
  *   BENCH_POINTS=2 BENCH_PROFILES=hiker,dementia npm run benchmark -- calibration
+ *   BENCH_TERRAIN=2026-12-11 npm run benchmark -- calibration
+ *   BENCH_TERRAIN=live npm run benchmark -- calibration
  *
- * Needs Mapbox access and takes several minutes. Run one benchmark at a time.
+ * Runs on the newest stored terrain generation (see snapshot.bench.test.ts
+ * and terrainStore.ts), or the one named in BENCH_TERRAIN; with
+ * BENCH_TERRAIN=live, or no generation stored, it samples and fetches from
+ * Mapbox instead, which takes several minutes. Run one benchmark at a time.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { it } from 'vitest';
-import config from '../../src/config/env';
-import MapboxTerrainProvider from '../../src/services/simulation/MapboxTerrainProvider';
-import Random from '../../src/services/simulation/random';
-import { Land } from '../../src/services/simulation/TerrainGrid';
-import { RouteKind } from '../../src/services/simulation/TrailNetwork';
 import { getDispersionAngles } from '../../src/services/simulation/dispersion';
 import { requiredRadius, simulateOnTerrain } from '../../src/services/simulation/simulate';
 import type { StopReason } from '../../src/services/simulation/engine';
-import BehaviorProfiles from '../../src/services/statistics/StatisticalBehaviorProfiles';
-import { decodePng } from './png';
+import { DEFAULT_PROFILES, REGIONS, regionBehaviors, round, samplePoints, type SampledPoint } from './sampling';
+import { loadSnapshot, readManifest, resolveGeneration, listGenerations } from './terrainStore';
 
-interface Region {
-  name: string;
-  environment: 'temperate' | 'dry';
-  terrain: 'mtn' | 'flat';
-  /** [west, south, east, north] */
-  bbox: [number, number, number, number];
-}
-
-/** Backcountry areas sampled for last known points. */
-const REGIONS: Region[] = [
-  { name: 'White Mountains, NH', environment: 'temperate', terrain: 'mtn', bbox: [-71.6, 44.0, -71.15, 44.35] },
-  { name: 'Great Smoky Mountains, TN/NC', environment: 'temperate', terrain: 'mtn', bbox: [-83.75, 35.5, -83.2, 35.75] },
-  { name: 'Olympic Mountains, WA', environment: 'temperate', terrain: 'mtn', bbox: [-123.7, 47.6, -123.2, 47.95] },
-  { name: 'Front Range, CO', environment: 'temperate', terrain: 'mtn', bbox: [-105.8, 40.2, -105.5, 40.5] },
-  { name: 'Pine Barrens, NJ', environment: 'temperate', terrain: 'flat', bbox: [-74.75, 39.7, -74.4, 39.95] },
-  { name: 'Northwoods, WI', environment: 'temperate', terrain: 'flat', bbox: [-89.8, 45.8, -89.3, 46.1] },
-  { name: 'Superstition Mountains, AZ', environment: 'dry', terrain: 'mtn', bbox: [-111.45, 33.4, -111.15, 33.6] },
-  { name: 'San Gabriel Mountains, CA', environment: 'dry', terrain: 'mtn', bbox: [-118.1, 34.25, -117.75, 34.4] },
-  { name: 'Mojave, CA', environment: 'dry', terrain: 'flat', bbox: [-116.2, 33.85, -115.8, 34.05] },
-  { name: 'Tularosa Basin, NM', environment: 'dry', terrain: 'flat', bbox: [-106.4, 32.75, -106.15, 32.95] },
-];
-
-const DEFAULT_PROFILES = ['hiker', 'hunter', 'child4to6', 'dementia', 'despondent', 'angler'];
 /** Within these, a quantile counts as matching the LPB table. */
 const DISTANCE_TOLERANCE = 0.2; // ±20%
 const DISPERSION_TOLERANCE_DEG = 15;
@@ -97,107 +75,95 @@ it('backtests the simulation against the LPB distance and dispersion tables', as
   const profileOverrides = process.env.BENCH_PROFILE ? JSON.parse(process.env.BENCH_PROFILE) : undefined;
   const profiles = process.env.BENCH_PROFILES?.split(',') ?? DEFAULT_PROFILES;
 
-  const provider = new MapboxTerrainProvider({
-    accessToken: process.env.MAPBOX_ACCESS_TOKEN || config.mapboxPublicKey,
-    decodeImage: async blob => decodePng(Buffer.from(await blob.arrayBuffer())),
-  });
-  const behaviors = new BehaviorProfiles();
-  const rng = new Random(seed);
+  // Stored terrain by default; BENCH_TERRAIN=live fetches from Mapbox.
+  const terrain = process.env.BENCH_TERRAIN ?? (listGenerations().length ? 'latest' : 'live');
+  const generation = terrain === 'live' ? null : resolveGeneration(terrain);
+  const points = generation
+    ? storedPoints(generation, pointsPerRegion)
+    : samplePoints({ seed, pointsPerRegion, profiles });
+  console.log(`Terrain: ${generation ? `generation ${generation}` : 'live from Mapbox'}`);
   const runs: Run[] = [];
+  let skipped = 0;
 
-  for (const region of REGIONS) {
-    const regionBehaviors = profiles.map(p => behaviors.getClosestBehaviorByHierarchy([p, region.environment, region.terrain]));
-    const usable = regionBehaviors.filter(b => b.distances?.[3] > 0);
-    const radius = Math.max(...usable.map(b => requiredRadius(b.distances)));
-
-    for (let k = 0; k < pointsPerRegion; k++) {
-      // Sample a point on dry land; half the time move it onto a nearby trail.
-      const [w, s, e, n] = region.bbox;
-      let lkp = { lng: 0, lat: 0 };
-      let loaded: Awaited<ReturnType<MapboxTerrainProvider['load']>> | null = null;
-      let onTrail = false;
-      for (let attempt = 0; attempt < 8 && !loaded; attempt++) {
-        lkp = { lng: w + rng.next() * (e - w), lat: s + rng.next() * (n - s) };
-        const candidate = await provider.load(lkp, radius);
-        if (nearWater(candidate.grid)) continue;
-        loaded = candidate;
-      }
-      if (!loaded) continue;
-      if (rng.next() < 0.5 && loaded.grid.network) {
-        const hit = loaded.grid.network.nearest(0, 0, 3000, RouteKind.TRAIL);
-        if (hit) {
-          lkp = loaded.grid.projection.toLngLat(hit.x, hit.y);
-          loaded = await provider.load(lkp, radius);
-          onTrail = true;
-        }
-      }
-      const travelBearingDeg = rng.next() * 360;
-      // A direction marker 1 km along the bearing.
-      const direction = loaded.grid.projection.toLngLat(
-        Math.sin((travelBearingDeg * Math.PI) / 180) * 1000,
-        Math.cos((travelBearingDeg * Math.PI) / 180) * 1000,
+  for await (const { point, grid } of points) {
+    const region = REGIONS.find(r => r.name === point.region)!;
+    const lkp = point.lkp;
+    const onTrail = point.onTrail;
+    const travelBearingDeg = point.travelBearingDeg;
+    // A direction marker 1 km along the bearing.
+    const direction = grid.projection.toLngLat(
+      Math.sin((travelBearingDeg * Math.PI) / 180) * 1000,
+      Math.cos((travelBearingDeg * Math.PI) / 180) * 1000,
+    );
+    const usable = regionBehaviors(region, profiles).filter(b => {
+      // Stored terrain only reaches as far as the profiles it was taken for.
+      const fits = requiredRadius(b.distances) <= point.radiusM + 1;
+      if (!fits) skipped++;
+      return fits;
+    });
+    for (const behavior of usable) {
+      const lpbDispersionDeg = getDispersionAngles(behavior.hierarchy);
+      const out = simulateOnTerrain(grid, {
+        ipp: lkp,
+        direction,
+        behavior: { hierarchy: behavior.hierarchy, distances: behavior.distances, dispersionAngles: lpbDispersionDeg },
+        agents,
+        seed: seed + runs.length,
+        trackCount: 0,
+        walkTrails,
+        profile: profileOverrides,
+      });
+      const simDispersionDeg = out.stats.dispersionQuantilesDeg ?? [];
+      const run: Run = {
+        region: region.name,
+        stratum: `${region.environment}/${region.terrain}`,
+        lkp: { lng: round(lkp.lng, 5), lat: round(lkp.lat, 5), onTrail },
+        travelBearingDeg: Math.round(travelBearingDeg),
+        hierarchy: behavior.hierarchy,
+        lpbDistancesKm: behavior.distances,
+        simDistancesKm: out.stats.distanceQuantilesKm.map(v => round(v, 2)),
+        distanceRatio: behavior.distances.map((d, i) => (d > 0 ? round(out.stats.distanceQuantilesKm[i] / d, 3) : null)),
+        lpbDispersionDeg,
+        simDispersionDeg: simDispersionDeg.map(v => round(v, 1)),
+        dispersionDiffDeg: simDispersionDeg.map((v, i) => round(v - lpbDispersionDeg[i], 1)),
+        stopReasons: out.stats.stopReasons,
+        startedOnTrail: out.stats.trail.startedOnRoute,
+        warnings: point.warnings,
+      };
+      runs.push(run);
+      console.log(
+        `${region.name.padEnd(30)} ${behavior.hierarchy.join('/').padEnd(26)} ${onTrail ? 'trail' : 'open '}` +
+        ` dist×[${run.distanceRatio.map(v => (v == null ? '  - ' : v.toFixed(2))).join(' ')}]` +
+        ` disp°[${run.dispersionDiffDeg.map(v => v.toFixed(0).padStart(4)).join(' ')}]`,
       );
-
-      for (const behavior of usable) {
-        const lpbDispersionDeg = getDispersionAngles(behavior.hierarchy);
-        const out = simulateOnTerrain(loaded.grid, {
-          ipp: lkp,
-          direction,
-          behavior: { hierarchy: behavior.hierarchy, distances: behavior.distances, dispersionAngles: lpbDispersionDeg },
-          agents,
-          seed: seed + runs.length,
-          trackCount: 0,
-          walkTrails,
-          profile: profileOverrides,
-        });
-        const simDispersionDeg = out.stats.dispersionQuantilesDeg ?? [];
-        const run: Run = {
-          region: region.name,
-          stratum: `${region.environment}/${region.terrain}`,
-          lkp: { lng: round(lkp.lng, 5), lat: round(lkp.lat, 5), onTrail },
-          travelBearingDeg: Math.round(travelBearingDeg),
-          hierarchy: behavior.hierarchy,
-          lpbDistancesKm: behavior.distances,
-          simDistancesKm: out.stats.distanceQuantilesKm.map(v => round(v, 2)),
-          distanceRatio: behavior.distances.map((d, i) => (d > 0 ? round(out.stats.distanceQuantilesKm[i] / d, 3) : null)),
-          lpbDispersionDeg,
-          simDispersionDeg: simDispersionDeg.map(v => round(v, 1)),
-          dispersionDiffDeg: simDispersionDeg.map((v, i) => round(v - lpbDispersionDeg[i], 1)),
-          stopReasons: out.stats.stopReasons,
-          startedOnTrail: out.stats.trail.startedOnRoute,
-          warnings: loaded.warnings,
-        };
-        runs.push(run);
-        console.log(
-          `${region.name.padEnd(30)} ${behavior.hierarchy.join('/').padEnd(26)} ${onTrail ? 'trail' : 'open '}` +
-          ` dist×[${run.distanceRatio.map(v => (v == null ? '  - ' : v.toFixed(2))).join(' ')}]` +
-          ` disp°[${run.dispersionDiffDeg.map(v => v.toFixed(0).padStart(4)).join(' ')}]`,
-        );
-      }
     }
   }
 
-  const summary = summarize(runs, { walkTrails, profileOverrides: profileOverrides ?? null, pointsPerRegion, seed, agents });
+  if (skipped) console.log(`Skipped ${skipped} profile runs whose distance rings reach past the stored terrain.`);
+  const summary = summarize(runs, {
+    terrain: generation ?? 'live',
+    walkTrails,
+    profileOverrides: profileOverrides ?? null,
+    pointsPerRegion,
+    seed: generation ? readManifest(generation).seed : seed,
+    agents,
+  });
   console.log(JSON.stringify(summary, null, 1));
   const outDir = path.resolve(__dirname, 'results');
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(path.join(outDir, `calibration-${Date.now()}.json`), JSON.stringify({ summary, runs }, null, 1));
 }, 2 * 60 * 60 * 1000);
 
-/** Whether open water is within two cells of the IPP. */
-function nearWater(grid: Awaited<ReturnType<MapboxTerrainProvider['load']>>['grid']) {
-  const step = grid.cellSize;
-  for (let dx = -2; dx <= 2; dx++) {
-    for (let dy = -2; dy <= 2; dy++) {
-      if (grid.landAt(dx * step, dy * step) === Land.WATER) return true;
-    }
+/** The points of a stored generation, up to `pointsPerRegion` per region. */
+async function* storedPoints(generation: string, pointsPerRegion: number): AsyncGenerator<SampledPoint> {
+  const manifest = readManifest(generation);
+  const taken = new Map<string, number>();
+  for (const point of manifest.points) {
+    const n = taken.get(point.region) ?? 0;
+    if (n >= pointsPerRegion) continue;
+    taken.set(point.region, n + 1);
+    yield { point, grid: loadSnapshot(generation, point) };
   }
-  return false;
-}
-
-function round(v: number, digits: number) {
-  const f = 10 ** digits;
-  return Math.round(v * f) / f;
 }
 
 function median(values: number[]) {

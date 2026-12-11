@@ -61,7 +61,8 @@ SARMapper (Search and Rescue Mapper) is a mapping tool for search and rescue ope
 | `npm run preview`   | Build, then serve the production build locally                              |
 | `npm start`         | Serve the production build from `.next/`                                    |
 | `npm test`          | Run unit tests with Vitest                                                  |
-| `npm run benchmark` | Calibration backtest and incident benchmark (network, minutes)              |
+| `npm run benchmark` | Calibration backtest and incident benchmark (minutes)                       |
+| `npm run benchmark:snapshot` | Store a terrain generation for the calibration backtest (network)  |
 
 ## Project Structure
 
@@ -153,9 +154,13 @@ Latest results (120 runs):
 
 Distances hold. Simulated subjects end up 10–25° further from the direction of travel than LPB subjects: each agent's intended heading is drawn from the LPB dispersion, which already includes terrain's effect, and terrain then deflects it again. Trail starts, despondent subjects (view enhancing) and anglers (drainages) spread the most.
 
+**Stored terrain.** The calibration backtest runs on frozen terrain, so it runs offline and repeatably and can be compared across code changes. `npm run benchmark:snapshot` samples the same seeded points, fetches their terrain once, and stores it as a *generation* in `tools/benchmark/terrain/<generation>/`: a `manifest.json` (points, travel bearings, seed, commit, date) and one gzipped file per point holding elevation, land classes, and the trail and road lines (`tools/benchmark/terrainStore.ts`). The trail network and distance fields are rebuilt from these with the current code on load, so changes to `TrailNetwork` and the engine are tested; changes to tile loading or rasterization need a new generation. The calibration run reads the newest generation, or the one in `BENCH_TERRAIN`; `BENCH_TERRAIN=live` samples from Mapbox as before. Profiles whose distance rings reach past the stored terrain are skipped. Take a new generation when map data or loading changes, and keep the old ones to compare against (`BENCH_GENERATION` names it; default today's date; `BENCH_POINTS`, `BENCH_SEED` and `BENCH_PROFILES` as above). A generation of 20 points is about 12 MiB, and a full calibration run on it takes about 4½ minutes with no network.
+
+The snapshots are Mapbox-derived data, so `tools/benchmark/terrain/` is git-ignored: check Mapbox's terms before committing or sharing them.
+
 **Incident benchmark.** `npm run benchmark -- incidents` scores how highly the map ranks each find location in `src/data/incidents.json`, in the spirit of Twardy et al.'s MapScore. The records are few and many coordinates are estimated, so treat it as a sanity check, not a target.
 
-Both need Mapbox access, take several minutes, and write JSON to `tools/benchmark/results/`. Run one at a time: parallel runs can be rate-limited by Mapbox, and missing tiles silently change the score.
+Both write JSON to `tools/benchmark/results/`. The incident benchmark, snapshots and live calibration runs need Mapbox access. Run one at a time: parallel runs can be rate-limited by Mapbox, and missing tiles silently change the score.
 
 The simulation runs in a Web Worker (`simulation.worker.ts`), so the map stays responsive. 5,000 agents take a few seconds.
 

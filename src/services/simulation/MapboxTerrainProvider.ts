@@ -267,6 +267,7 @@ export default class MapboxTerrainProvider {
       const south = Math.max(...tiles.map(t => t.y)) + 1;
       const [minX, maxY] = grid.projection.toLocal(tileXToLng(west, z), tileYToLat(north, z));
       const [maxX, minY] = grid.projection.toLocal(tileXToLng(east, z), tileYToLat(south, z));
+      grid.routeLines = routes;
       grid.network = TrailNetwork.fromLines(routes, { minX, minY, maxX, maxY });
     }
     return true;

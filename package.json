@@ -60,6 +60,7 @@
     "preview": "next build && next start --port 3000",
     "test": "vitest run",
     "benchmark": "vitest run --config vitest.benchmark.config.ts",
+    "benchmark:snapshot": "BENCH_SNAPSHOT=1 vitest run --config vitest.benchmark.config.ts snapshot",
     "typecheck": "tsc --noEmit"
   }
 }

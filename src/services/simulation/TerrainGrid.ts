@@ -1,4 +1,5 @@
 import type TrailNetwork from './TrailNetwork';
+import type { RouteLine } from './TrailNetwork';
 import LocalProjection, { type LngLatLike } from './projection';
 
 /** Land classes rasterised into the grid. Order matters only for display. */
@@ -49,6 +50,8 @@ export default class TerrainGrid {
    * classes above are still painted from the same lines.
    */
   network: TrailNetwork | null = null;
+  /** The trail and road lines the network was built from (kept for snapshots). */
+  routeLines: RouteLine[] | null = null;
 
   constructor(spec: GridSpec) {
     this.spec = spec;

@@ -51,3 +51,5 @@ todos.json
 next-env.d.ts
 *.tsbuildinfo
 tools/benchmark/results/
+# Terrain snapshots for the benchmarks hold Mapbox-derived data; see README (Calibration backtest)
+tools/benchmark/terrain/
