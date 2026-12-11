@@ -9,7 +9,7 @@ SARMapper (Search and Rescue Mapper) is a mapping tool for search and rescue ope
 - **Styling** -- [Tailwind CSS 4](https://tailwindcss.com/)
 - **State Management** -- [Zustand](https://zustand-demo.pmnd.rs/)
 - **Maps** -- [Mapbox GL JS](https://docs.mapbox.com/mapbox-gl-js/)
-- **Monitoring** -- [Sentry](https://sentry.io/) (via `@sentry/nextjs`)
+- **Monitoring** -- [Better Stack](https://betterstack.com/errors) error tracking, through the Sentry SDK (`@sentry/nextjs`)
 - **Testing** -- [Vitest](https://vitest.dev/) (unit) + [Playwright](https://playwright.dev/) (e2e)
 - **Linting / Formatting** -- [oxlint](https://oxc.rs/docs/guide/usage/linter) + [oxfmt](https://oxc.rs/)
 
@@ -30,13 +30,13 @@ SARMapper (Search and Rescue Mapper) is a mapping tool for search and rescue ope
    Create a `.env.local` file in the project root with the following (optional) variables:
 
    ```dotenv
-   SENTRY_DSN=<your-sentry-dsn>
-   NEXT_PUBLIC_SENTRY_DSN=<your-sentry-dsn>
+   SENTRY_DSN=<your-better-stack-dsn>
+   NEXT_PUBLIC_SENTRY_DSN=<your-better-stack-dsn>
    AI_GATEWAY_API_KEY=<your-vercel-ai-gateway-key>
    MAPBOX_ACCESS_TOKEN=<optional-server-side-mapbox-token>
    ```
 
-   `SENTRY_DSN` enables server-side error reporting and `NEXT_PUBLIC_SENTRY_DSN` enables it in the browser (the server also falls back to it). If neither is set, Sentry is disabled and a warning is logged on startup.
+   Errors and traces go to [Better Stack](https://betterstack.com/docs/errors/collecting-errors/sentry-sdk/), which accepts the Sentry SDK. Create an application under **Errors → Applications** and copy its DSN (`https://<token>@<ingesting-host>/<application-id>`) from the **Ingest** tab. `SENTRY_DSN` enables server-side error reporting and `NEXT_PUBLIC_SENTRY_DSN` enables it in the browser (the server also falls back to it). If neither is set, error reporting is off and a warning is logged on startup.
 
    The **Assistant** reaches Claude through the [Vercel AI Gateway](https://vercel.com/docs/ai-gateway) (its Anthropic-compatible Messages API). On a Vercel deployment it authenticates with the project's OIDC token, so no key is needed: enable AI Gateway for the team and add credits or a budget. Locally, set `AI_GATEWAY_API_KEY`, or run `vercel link` and `vercel env pull .env.local` to get a `VERCEL_OIDC_TOKEN`. Without gateway credentials, an `ANTHROPIC_API_KEY` calls Anthropic directly instead. Through the gateway, requests are pinned to Anthropic as the provider.
 
@@ -155,7 +155,7 @@ The Assistant sidebar is an agent that works the map for the planner. Each turn 
 
 ### `next.config.ts`
 
-Default Next.js configuration. Tailwind CSS 4 is compiled through `@tailwindcss/postcss` (`postcss.config.mjs`), and Sentry is initialised in `src/instrumentation.ts` (server) and `src/instrumentation-client.ts` (browser).
+Default Next.js configuration. Tailwind CSS 4 is compiled through `@tailwindcss/postcss` (`postcss.config.mjs`), and the Sentry SDK (reporting to Better Stack) is initialised in `src/instrumentation.ts` (server) and `src/instrumentation-client.ts` (browser).
 
 ### `vitest.config.ts`
 

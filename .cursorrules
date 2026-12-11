@@ -1,4 +1,4 @@
-We use Sentry for watching for errors in our deployed application, as well as for instrumentation of our application.
+We use Better Stack (through the Sentry SDK, `@sentry/nextjs`) for watching for errors in our deployed application, as well as for instrumentation of our application.
 
 ## Error collection
 
