@@ -61,7 +61,7 @@ SARMapper (Search and Rescue Mapper) is a mapping tool for search and rescue ope
 | `npm run preview`   | Build, then serve the production build locally                              |
 | `npm start`         | Serve the production build from `.next/`                                    |
 | `npm test`          | Run unit tests with Vitest                                                  |
-| `npm run benchmark` | Score the simulation against the incident database (network, minutes)      |
+| `npm run benchmark` | Calibration backtest and incident benchmark (network, minutes)              |
 
 ## Project Structure
 
@@ -129,7 +129,7 @@ in `src/services/incidents/Incident.ts`; `pnpm test` validates every record.
 
    Open water is a barrier. Ground steeper than the profile's limit is strongly avoided; an agent that steps onto it anyway may fall (`fallChance`), and then slides to the foot of the steep ground. An agent stops when it reaches its target distance, runs out of time (if hours missing is set), gets boxed in, falls, or wanders too long.
 
-   **Trail behavior (experimental, off by default: "Walk the trail network first" in the panel, `walkTrails` in code).** When the IPP is within 150 m of a trail or road, the profile's `trail.start` share of agents (90% of hikers) start on the network and walk the graph instead of the grid. They keep going along the trail, choose branches at junctions mostly by their intended heading, and turn back at short spurs and dead ends. They can leave the network at a steady rate per km walked, at junctions, at high points (descending the wrong side of a summit) and where a mapped trail ends. Agents that never leave end on the trail, as subjects stopped by injury, heat or cold are. Agents that leave switch to the profile's off-trail strategy mix (mostly downhill and drainage following), and `offTrailRouteFactor` (default 1, no change) can scale down their trail attraction, on the reasoning that lost subjects who find a trail again mostly walk out and are not SAR finds. The rates in `strategies.ts` (`TrailBehavior`) are estimates. On the incident benchmark below this phase is less accurate than plain cross-country movement (median share above the find 0.74–0.76 against 0.56), mostly on summit finds: with no known route, subjects spread over every trail near the trailhead. It stays off until it is calibrated.
+   **Trail behavior (experimental, off by default: "Walk the trail network first" in the panel, `walkTrails` in code).** When the IPP is within 150 m of a trail or road, the profile's `trail.start` share of agents (90% of hikers) start on the network and walk the graph instead of the grid. They keep going along the trail, choose branches at junctions mostly by their intended heading, and turn back at short spurs and dead ends. They can leave the network at a steady rate per km walked, at junctions, at high points (descending the wrong side of a summit) and where a mapped trail ends. Agents that never leave end on the trail, as subjects stopped by injury, heat or cold are. Agents that leave switch to the profile's off-trail strategy mix (mostly downhill and drainage following), and `offTrailRouteFactor` (default 1, no change) can scale down their trail attraction, on the reasoning that lost subjects who find a trail again mostly walk out and are not SAR finds. The rates in `strategies.ts` (`TrailBehavior`) are estimates. It stays off by default: it widens dispersion further in the calibration backtest below, and on the incident benchmark it ranked finds lower than plain cross-country movement (median share above the find 0.74–0.76 against 0.56), mostly on summit finds, where with no known route subjects spread over every trail near the trailhead.
 3. **Hotspots** (`hotspots.ts`) smooth the final-location density and segment it into basins with a watershed. Each basin reports its probability of area (POA) and its area.
 4. **Map display** (`contours.ts`, `SimulationLayer.ts`) traces smooth vector outlines in the worker and draws them beneath the basemap's trails, roads and labels:
    - 50/75/95% containment lines, with a light fill that deepens toward the most likely area;
@@ -140,9 +140,22 @@ in `src/services/incidents/Incident.ts`; `pnpm test` validates every record.
 
    Islands in the sparse outer tail that hold under 0.4% of the probability are dropped. Travel corridors and sample tracks are optional views.
 
-On featureless terrain the simulated distances reproduce the LPB quantiles; this is covered by a unit test. Terrain then moves that probability onto the real ground. The per-profile strategy mixes and weights in `strategies.ts` are heuristic defaults based on Koester's lost-person strategies. They are not fitted to data and should be tuned against local incidents.
+On featureless terrain the simulated distances and dispersion angles reproduce the LPB quantiles; unit tests cover both. Agents stop exactly on their target distance, so short distances don't overshoot by a grid cell. Terrain then moves that probability onto the real ground. The per-profile strategy mixes and weights in `strategies.ts` are heuristic defaults based on Koester's lost-person strategies. They are not fitted to incident data; the calibration backtest below checks that they keep the LPB statistics intact.
 
-**Benchmark.** `npm run benchmark` (`tools/benchmark/`) runs the simulation from every incident in `src/data/incidents.json` with its behavior profile and scores how highly the map ranks the find location, in the spirit of Twardy et al.'s MapScore: the share of probability in cells denser than the find (lower is better) and the area of those cells. It needs Mapbox access, takes several minutes, and writes results to `tools/benchmark/results/`. `BENCH_WALK_TRAILS=1` turns on the trail phase and `BENCH_PROFILE` overrides profile settings (JSON). Run one at a time: parallel runs can be rate-limited by Mapbox, and missing tiles silently change the score.
+**Calibration backtest.** `npm run benchmark -- calibration` (`tools/benchmark/calibration.bench.test.ts`) checks that the simulation still reproduces the LPB statistics it is built from once it runs on real ground. It samples last known points (seeded) in ten backcountry regions across temperate/dry and mountain/flat, moves half of them onto a nearby trail like a trailhead start, sets a random direction of travel, and runs six profiles (hiker, hunter, child 4–6, dementia, despondent, angler). For each run it compares the simulated distance quantiles with the LPB distance rings (as a ratio) and the simulated dispersion angles with the LPB dispersion table (as a difference in degrees). This tests the movement heuristics against the statistics rather than fitting them to a handful of imprecise incident records. It can't say whether probability lands in the right places on the ground, only whether terrain and trails distort the statistics. `BENCH_POINTS` (per region, default 2), `BENCH_PROFILES`, `BENCH_SEED`, `BENCH_WALK_TRAILS=1` and `BENCH_PROFILE` (JSON overrides) change the run.
+
+Latest results (120 runs):
+
+| Setting | Distance, simulated ÷ LPB (25/50/75/95%) | Dispersion, simulated − LPB (25/50/75/95%) | Runs within ±20% distance / ±15° dispersion |
+| --- | --- | --- | --- |
+| Default | 0.97 / 0.97 / 0.97 / 0.97 | +10° / +16° / +14° / +12° | 78% / 19% |
+| Walk the trail network | 0.98 / 0.97 / 0.97 / 0.97 | +15° / +24° / +20° / +16° | 78% / 8% |
+
+Distances hold. Simulated subjects end up 10–25° further from the direction of travel than LPB subjects: each agent's intended heading is drawn from the LPB dispersion, which already includes terrain's effect, and terrain then deflects it again. Trail starts, despondent subjects (view enhancing) and anglers (drainages) spread the most.
+
+**Incident benchmark.** `npm run benchmark -- incidents` scores how highly the map ranks each find location in `src/data/incidents.json`, in the spirit of Twardy et al.'s MapScore. The records are few and many coordinates are estimated, so treat it as a sanity check, not a target.
+
+Both need Mapbox access, take several minutes, and write JSON to `tools/benchmark/results/`. Run one at a time: parallel runs can be rate-limited by Mapbox, and missing tiles silently change the score.
 
 The simulation runs in a Web Worker (`simulation.worker.ts`), so the map stays responsive. 5,000 agents take a few seconds.
 

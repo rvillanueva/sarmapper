@@ -7,5 +7,7 @@ export default defineConfig({
     environment: "node",
     include: ["tools/benchmark/**/*.bench.test.ts"],
     testTimeout: 60 * 60 * 1000,
+    // Print per-incident and per-run lines, and the summary.
+    silent: false,
   },
 });

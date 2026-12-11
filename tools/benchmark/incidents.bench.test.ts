@@ -14,9 +14,13 @@
  * uncertainty radius (capped at 500 m). Needs network access to Mapbox and
  * takes several minutes; it is not part of `npm test`.
  *
- *   npm run benchmark
- *   BENCH_WALK_TRAILS=1 npm run benchmark
- *   BENCH_PROFILE='{"trail":{"departPerKm":0.3}}' BENCH_WALK_TRAILS=1 npm run benchmark
+ * The incident records are few, and many coordinates are estimated from news
+ * reports, so treat this as a sanity check, not something to fit to. The
+ * calibration backtest (calibration.bench.test.ts) is the main check.
+ *
+ *   npm run benchmark -- incidents
+ *   BENCH_WALK_TRAILS=1 npm run benchmark -- incidents
+ *   BENCH_PROFILE='{"trail":{"departPerKm":0.3}}' BENCH_WALK_TRAILS=1 npm run benchmark -- incidents
  *
  * Run one benchmark at a time: parallel runs can be rate-limited by Mapbox,
  * and missing tiles silently change the result.

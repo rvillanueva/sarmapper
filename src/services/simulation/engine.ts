@@ -98,6 +98,13 @@ export interface SimulationStats {
   agents: number;
   /** Simulated straight-line distance quantiles (25/50/75/95%) in km. */
   distanceQuantilesKm: number[];
+  /**
+   * Simulated dispersion-angle quantiles (25/50/75/95%) in degrees: the
+   * absolute angle between the direction of travel and the bearing from the
+   * IPP to each end point, as in the LPB dispersion tables. Null without a
+   * direction of travel. End points within one cell of the IPP are left out.
+   */
+  dispersionQuantilesDeg: number[] | null;
   /** Share of agents that ended on or within 1 cell of a trail or road. */
   endedNearRouteFraction: number;
   stopReasons: Record<StopReason, number>;
@@ -231,6 +238,7 @@ export function runSimulation(
     endedOnRoute: 0,
   };
   const finalDistances = new Float32Array(params.agents);
+  const finalAngles: number[] = [];
   let nearRoute = 0;
   let totalPath = 0;
   let totalHours = 0;
@@ -275,6 +283,21 @@ export function runSimulation(
     if (hours >= timeBudget) return 'time';
     if (pathM >= maxPath) return 'wander';
     return null;
+  };
+
+  /**
+   * Fraction of a move by (dx, dy) at which the agent reaches its target
+   * distance, or 1 if it doesn't. Stopping exactly on the target keeps short
+   * LPB distances from overshooting by up to a whole step (one grid cell).
+   */
+  const fractionToTarget = (dx: number, dy: number): number => {
+    const a = dx * dx + dy * dy;
+    const c = x * x + y * y - targetM * targetM;
+    if (a <= 0 || c >= 0) return 1;
+    const end = (x + dx) * (x + dx) + (y + dy) * (y + dy) - targetM * targetM;
+    if (end < 0) return 1;
+    const b = 2 * (x * dx + y * dy);
+    return Math.max(0, Math.min(1, (-b + Math.sqrt(b * b - 4 * a * c)) / (2 * a)));
   };
 
   const recordStep = () => {
@@ -335,7 +358,9 @@ export function runSimulation(
         if (stop) return { stop };
         const here = terrain.indexAt(x, y);
         if (here < 0) return { stop: 'boundary' };
-        const d = Math.min(step, remaining);
+        let d = Math.min(step, remaining);
+        const reach = fractionToTarget(((tx - x) / remaining) * d, ((ty - y) / remaining) * d);
+        d *= reach;
         if (trail.departPerKm > 0 && rng.next() < 1 - Math.exp(-trail.departPerKm * d / 1000)) {
           return depart('enRoute', true);
         }
@@ -347,6 +372,7 @@ export function runSimulation(
         pathM += d;
         hours += d / 1000 / speedKmh;
         recordStep();
+        if (reach < 1) return { stop: 'distance' };
       }
 
       // Arrived at a node: a decision point.
@@ -481,13 +507,18 @@ export function runSimulation(
       }
       const k = rng.weighted(weights, total);
       heading = thetas[k];
-      x += Math.sin(heading) * step;
-      y += Math.cos(heading) * step;
-      pathM += step;
+      const dx = Math.sin(heading) * step;
+      const dy = Math.cos(heading) * step;
+      const f = fractionToTarget(dx, dy);
+      x += dx * f;
+      y += dy * f;
+      pathM += step * f;
       const routeSpeed = lands[k] === Land.TRAIL || lands[k] === Land.ROAD ? profile.trailSpeedFactor : 1;
       const speedKmh = Math.max(0.2, profile.speedKmh * toblerFactor(grades[k]) / toblerFactor(0) * routeSpeed);
-      hours += step / 1000 / speedKmh;
+      hours += (step * f) / 1000 / speedKmh;
       recordStep();
+      // Stopped short of the next cell, so no fall.
+      if (f < 1) return 'distance';
       if (steep[k] && rng.next() < profile.fallChance) {
         slideDown();
         return 'fall';
@@ -579,6 +610,10 @@ export function runSimulation(
     }
     stopReasons[reason]++;
     finalDistances[ai] = Math.hypot(x, y) / 1000;
+    if (travel != null && Math.hypot(x, y) > step) {
+      const diff = Math.abs(((bearingOf(x, y) - travel) % TAU + TAU + Math.PI) % TAU - Math.PI);
+      finalAngles.push(diff / DEG);
+    }
     totalPath += pathM;
     totalHours += hours;
     if (track) {
@@ -604,6 +639,9 @@ export function runSimulation(
     stats: {
       agents: params.agents,
       distanceQuantilesKm: QUANTILES.map(q => quantile(finalDistances, q)),
+      dispersionQuantilesDeg: travel != null && finalAngles.length
+        ? (finalAngles.sort((a, b) => a - b), QUANTILES.map(q => quantile(finalAngles, q)))
+        : null,
       endedNearRouteFraction: params.agents ? nearRoute / params.agents : 0,
       stopReasons,
       strategies: strategyCounts,
