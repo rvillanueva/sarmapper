@@ -19,6 +19,7 @@
     "@sentry/nextjs": "^11.24.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@vercel/analytics": "^2.0.1",
+    "@vercel/oidc": "^6.0.0",
     "d3-contour": "^4.0.3",
     "events": "^3.3.0",
     "geolib": "^4.0.2",
