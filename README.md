@@ -9,7 +9,7 @@ SARMapper (Search and Rescue Mapper) is a mapping tool for search and rescue ope
 - **Styling** -- [Tailwind CSS 4](https://tailwindcss.com/)
 - **State Management** -- [Zustand](https://zustand-demo.pmnd.rs/)
 - **Maps** -- [Mapbox GL JS](https://docs.mapbox.com/mapbox-gl-js/)
-- **Monitoring** -- [Sentry](https://sentry.io/) (via `@sentry/nextjs`)
+- **Monitoring** -- [Better Stack](https://betterstack.com/errors) error tracking, through the Sentry SDK (`@sentry/nextjs`)
 - **Testing** -- [Vitest](https://vitest.dev/) (unit) + [Playwright](https://playwright.dev/) (e2e)
 - **Linting / Formatting** -- [oxlint](https://oxc.rs/docs/guide/usage/linter) + [oxfmt](https://oxc.rs/)
 
@@ -30,15 +30,19 @@ SARMapper (Search and Rescue Mapper) is a mapping tool for search and rescue ope
    Create a `.env.local` file in the project root with the following (optional) variables:
 
    ```dotenv
-   SENTRY_DSN=<your-sentry-dsn>
-   NEXT_PUBLIC_SENTRY_DSN=<your-sentry-dsn>
-   ANTHROPIC_API_KEY=<your-anthropic-api-key>
+   SENTRY_DSN=<your-better-stack-dsn>
+   NEXT_PUBLIC_SENTRY_DSN=<your-better-stack-dsn>
+   AI_GATEWAY_API_KEY=<your-vercel-ai-gateway-key>
    MAPBOX_ACCESS_TOKEN=<optional-server-side-mapbox-token>
    ```
 
-   `SENTRY_DSN` enables server-side error reporting and `NEXT_PUBLIC_SENTRY_DSN` enables it in the browser (the server also falls back to it). If neither is set, Sentry is disabled and a warning is logged on startup.
+   Errors and traces go to [Better Stack](https://betterstack.com/docs/errors/collecting-errors/sentry-sdk/), which accepts the Sentry SDK. Create an application under **Errors → Applications** and copy its DSN (`https://<token>@<ingesting-host>/<application-id>`) from the **Ingest** tab. `SENTRY_DSN` enables server-side error reporting and `NEXT_PUBLIC_SENTRY_DSN` enables it in the browser (the server also falls back to it). If neither is set, error reporting is off and a warning is logged on startup.
 
-   `ANTHROPIC_API_KEY` is read on the server only. It powers the assistant, a chat agent on Claude Opus that operates the map: it places the last known point, sets the direction of travel and behavior profile, moves and restyles the map, and configures and runs the movement simulation. The home page is a prompt: the planner's free-text incident description (typed, or picked from the example incidents) creates a new project and becomes the assistant's first message, and the assistant sets up the map from it. Without the key the chat reports that the assistant is not configured, and planners can still place markers by hand (right-click or long-press the map).
+   The assistant reaches Claude through the [Vercel AI Gateway](https://vercel.com/docs/ai-gateway) (its Anthropic-compatible Messages API). On a Vercel deployment it authenticates with the project's OIDC token, so no key is needed: enable AI Gateway for the team and add credits or a budget. Locally, set `AI_GATEWAY_API_KEY`, or run `vercel link` and `vercel env pull .env.local` to get a `VERCEL_OIDC_TOKEN`. Without gateway credentials, an `ANTHROPIC_API_KEY` calls Anthropic directly instead. Through the gateway, requests are pinned to Anthropic as the provider.
+
+   These credentials are read on the server only. They power the assistant, a chat agent on Claude Sonnet that operates the map: it places the last known point, sets the direction of travel and behavior profile, moves and restyles the map, and configures and runs the movement simulation. The home page is a prompt: the planner's free-text incident description (typed, or picked from the example incidents) creates a new search and becomes the assistant's first message, and the assistant sets up the map from it. The same credentials name each search from its first message. Without credentials the chat reports that the assistant is not configured, and planners can still set up the map by hand (right-click or long-press the map).
+
+   The assistant is public, so the chat API limits what one visitor can spend: 20 typed messages of up to 4,000 characters per conversation, 12 model requests per message, a cap on the size of the conversation, 8,000 output tokens per request, and a per-IP rate limit (40 requests a minute, 150 an hour, 400 a day, counted per server instance). Once a conversation passes about 30k input tokens, the API clears the oldest tool results before the model reads them. Each request logs a `chat_usage` line with its backend and token counts. `CHAT_MODEL` (default `anthropic/claude-sonnet-5.5` through the gateway, `claude-sonnet-5-5` direct) and `CHAT_EFFORT` (`low` to `max`, default `medium`) trade answer quality for cost; for a hard cap on spend, set a budget in AI Gateway (or a spend limit on the Anthropic workspace, for a direct key).
 
    To find named places, the assistant searches from the server in both the Mapbox Search Box API and OpenStreetMap [Nominatim](https://nominatim.org/). Mapbox uses `MAPBOX_ACCESS_TOKEN` if set, otherwise the app's public token. The public Nominatim instance allows one request per second and may reject requests from shared cloud IPs; to use a Nominatim-compatible provider instead (e.g. `https://us1.locationiq.com/v1`), set `NOMINATIM_URL` and `NOMINATIM_API_KEY`. If one source fails, the other is still used.
 
@@ -145,7 +149,7 @@ The assistant is an agent that works the map for the planner. Each search is a *
 
 - **Tools** (`src/chat/tools.ts`): read map state, search places (server action over the Mapbox/Nominatim geocoder), set or clear the last known point and direction of travel, set the behavior profile, fly or fit the map, change map style, configure, run and clear the simulation, select a hotspot, and open panels.
 - **Context**: every user message carries an `<app_state>` JSON snapshot (`src/chat/appState.ts`) of the markers, profile and ring distances, map view, and simulation settings and results, so the assistant always sees what is on the map.
-- **Model**: `claude-opus-5-5` at medium effort, with server-side refusal fallbacks and progress updates between tool calls, which the chat shows in italics; replies render as Markdown, and each run of tool calls collapses to one line showing the latest step. A user message gets at most 20 tool rounds.
+- **Model**: Claude Sonnet 5.5 (`anthropic/claude-sonnet-5.5` through AI Gateway, `claude-sonnet-5-5` direct) at medium effort, with progress updates between tool calls, which the chat shows in italics. Direct calls also use server-side refusal fallbacks. Replies render as Markdown, and each run of tool calls collapses to one line showing the latest step. A user message gets at most 12 tool rounds.
 
 `e2e/chat.spec.ts` drives the chat against a scripted `/api/chat`, so it runs without an API key.
 
@@ -153,7 +157,7 @@ The assistant is an agent that works the map for the planner. Each search is a *
 
 ### `next.config.ts`
 
-Default Next.js configuration. Tailwind CSS 4 is compiled through `@tailwindcss/postcss` (`postcss.config.mjs`), and Sentry is initialised in `src/instrumentation.ts` (server) and `src/instrumentation-client.ts` (browser).
+Default Next.js configuration. Tailwind CSS 4 is compiled through `@tailwindcss/postcss` (`postcss.config.mjs`), and the Sentry SDK (reporting to Better Stack) is initialised in `src/instrumentation.ts` (server) and `src/instrumentation-client.ts` (browser).
 
 ### `vitest.config.ts`
 

@@ -15,6 +15,7 @@ interface Props {
   /** Rows shown before the box starts growing with its content. */
   minRows?: number;
   autoFocus?: boolean;
+  maxLength?: number;
 }
 
 /** The rounded message box used on the home page and in a project's chat. */
@@ -30,6 +31,7 @@ const Composer = forwardRef<HTMLTextAreaElement, Props>(function Composer(
     id,
     minRows = 1,
     autoFocus,
+    maxLength,
   },
   ref,
 ) {
@@ -60,6 +62,7 @@ const Composer = forwardRef<HTMLTextAreaElement, Props>(function Composer(
         ref={inputRef}
         rows={minRows}
         autoFocus={autoFocus}
+        maxLength={maxLength}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {

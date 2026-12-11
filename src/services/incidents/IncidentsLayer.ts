@@ -236,7 +236,7 @@ export default class IncidentsLayer {
     });
   }
 
-  /** Keeps incident layers above layers added later (e.g. the probability heatmap). */
+  /** Keeps incident layers above layers added later (e.g. the range rings). */
   bringToFront() {
     const map = this.map;
     if (!map) return;

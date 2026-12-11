@@ -4,13 +4,14 @@ import { getAppSnapshot } from "../chat/appState";
 import { executeTool } from "../chat/executeTool";
 import { isToolName, TOOL_LABELS } from "../chat/tools";
 import type { ChatStreamEvent } from "../server/chatAgent";
+import { MAX_PROMPT_CHARS, MAX_TOOL_ROUNDS, MAX_USER_PROMPTS } from "../chat/limits";
 import { useSimulationStore } from "./simulationStore";
 
 type MessageParam = Anthropic.Beta.BetaMessageParam;
 type ContentBlock = Anthropic.Beta.BetaContentBlock;
 
-/** Tool rounds per user message before the assistant has to hand back. */
-const MAX_TURNS = 20;
+/** Model requests per user message before the assistant has to hand back (server enforces it too). */
+const MAX_TURNS = MAX_TOOL_ROUNDS;
 
 export type ChatItem =
   | { id: string; kind: "user"; text: string }
@@ -132,6 +133,22 @@ export const useChatStore = create<ChatState>((set, get) => {
     send: async (text) => {
       const trimmed = text.trim();
       if (!trimmed || get().status !== "idle") return;
+      if (get().items.filter((it) => it.kind === "user").length >= MAX_USER_PROMPTS) {
+        push({
+          id: id(),
+          kind: "error",
+          text: "This conversation has reached its message limit. Start a new one.",
+        });
+        return;
+      }
+      if (trimmed.length > MAX_PROMPT_CHARS) {
+        push({
+          id: id(),
+          kind: "error",
+          text: `Messages are limited to ${MAX_PROMPT_CHARS.toLocaleString("en-US")} characters.`,
+        });
+        return;
+      }
       controller = new AbortController();
       const { signal } = controller;
       const startLength = get().history.length;

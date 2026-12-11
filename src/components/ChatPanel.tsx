@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronRight, CircleAlert } from "lucide-react";
 import { useChatStore, type ChatItem } from "../store/chatStore";
 import Composer from "./Composer";
+import { MAX_PROMPT_CHARS } from "../chat/limits";
 import { useAppStore } from "../store/appStore";
 import Markdown from "./Markdown";
 
@@ -258,6 +259,7 @@ export default function ChatPanel() {
           )}
           <Composer
             id="chat-input"
+            maxLength={MAX_PROMPT_CHARS}
             ref={inputRef}
             label="Message the assistant"
             value={draft}

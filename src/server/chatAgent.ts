@@ -3,10 +3,49 @@ import { z } from "zod";
 import type Anthropic from "@anthropic-ai/sdk";
 import { names } from "../data/behaviors";
 import { TOOL_DEFINITIONS } from "../chat/tools";
+import {
+  checkConversation,
+  clientIp,
+  MAX_MESSAGES,
+  MAX_REQUEST_CHARS,
+  RateLimiter,
+} from "../chat/limits";
+import { createAiClient, type AiBackend } from "./aiClient";
 
-const MODEL = "claude-opus-5-5";
-const MAX_MESSAGES = 300;
-const MAX_REQUEST_CHARS = 600_000;
+const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
+type Effort = (typeof EFFORTS)[number];
+
+// CHAT_MODEL (see aiClient.ts) and CHAT_EFFORT are overridable per deployment
+// to trade quality for cost. Changing either mid-conversation costs one cache miss.
+const EFFORT: Effort = EFFORTS.includes(process.env.CHAT_EFFORT as Effort)
+  ? (process.env.CHAT_EFFORT as Effort)
+  : "medium";
+// Replies are a few sentences plus tool calls; this caps a runaway turn's
+// output (thinking included) without truncating normal ones.
+const MAX_OUTPUT_TOKENS = 8_000;
+
+// Server-side context editing: once a conversation's input passes the trigger,
+// the API drops the oldest tool results (search hits, simulation summaries)
+// before the model reads them. The current map state rides along with every
+// typed message, so old results are rarely needed. clear_at_least keeps the
+// clearing coarse so the prompt cache isn't invalidated on every turn.
+const CONTEXT_MANAGEMENT: Anthropic.Beta.BetaContextManagementConfig = {
+  edits: [
+    {
+      type: "clear_tool_uses_20250919",
+      trigger: { type: "input_tokens", value: 30_000 },
+      keep: { type: "tool_uses", value: 6 },
+      clear_at_least: { type: "input_tokens", value: 8_000 },
+    },
+  ],
+};
+
+// Per client IP, per server instance: bursts, then sustained use.
+const rateLimiter = new RateLimiter([
+  { windowMs: 60_000, max: 40 },
+  { windowMs: 60 * 60_000, max: 150 },
+  { windowMs: 24 * 60 * 60_000, max: 400 },
+]);
 
 function describeOptions(map: Record<string, string>) {
   return Object.entries(map)
@@ -63,11 +102,47 @@ export type ChatStreamEvent =
     }
   | { type: "error"; error: string };
 
-function json(status: number, error: string) {
+function json(status: number, error: string, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify({ error }), {
     status,
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...headers },
   });
+}
+
+/**
+ * Settings that depend on the route to Claude. Anthropic's server-side model
+ * fallback is Anthropic-only; through the gateway, requests are pinned to
+ * Anthropic as the provider so the beta features below are always honoured.
+ */
+function backendParams(backend: AiBackend) {
+  const betas: Anthropic.Beta.AnthropicBeta[] = [
+    "thinking-display-updates-2026-08-18",
+    "context-management-2025-06-27",
+  ];
+  if (backend === "anthropic") {
+    return { betas: [...betas, "server-side-fallback-2026-07-01"], fallbacks: "default" as const };
+  }
+  return { betas, providerOptions: { gateway: { only: ["anthropic"] } } };
+}
+
+/** One log line per model request, so spend can be tracked in the host's logs. */
+function logUsage(message: Anthropic.Beta.BetaMessage, backend: AiBackend) {
+  const u = message.usage;
+  console.info(
+    JSON.stringify({
+      event: "chat_usage",
+      backend,
+      model: message.model,
+      stop_reason: message.stop_reason,
+      input_tokens: u.input_tokens,
+      cache_read_input_tokens: u.cache_read_input_tokens ?? 0,
+      cache_creation_input_tokens: u.cache_creation_input_tokens ?? 0,
+      output_tokens: u.output_tokens,
+      cleared_input_tokens:
+        message.context_management?.applied_edits.reduce((n, e) => n + e.cleared_input_tokens, 0) ??
+        0,
+    }),
+  );
 }
 
 /**
@@ -76,8 +151,15 @@ function json(status: number, error: string) {
  * back here for the next turn.
  */
 export async function handleChatRequest(request: Request): Promise<Response> {
-  if (!process.env.ANTHROPIC_API_KEY) {
-    return json(503, "The assistant is not configured on this server.");
+  const retryAfter = rateLimiter.take(clientIp(request));
+  if (retryAfter > 0) {
+    return json(429, "The assistant is busy with too many requests. Try again later.", {
+      "Retry-After": String(retryAfter),
+    });
+  }
+  const declaredLength = Number(request.headers.get("content-length"));
+  if (declaredLength > MAX_REQUEST_CHARS * 4) {
+    return json(413, "This conversation is too long. Start a new one.");
   }
   const raw = await request.text();
   if (raw.length > MAX_REQUEST_CHARS) {
@@ -92,9 +174,14 @@ export async function handleChatRequest(request: Request): Promise<Response> {
   const parsed = RequestSchema.safeParse(parsedBody);
   if (!parsed.success) return json(400, "Invalid request.");
   const messages = parsed.data.messages as Anthropic.Beta.BetaMessageParam[];
+  if (messages[0].role !== "user") return json(400, "Invalid request.");
+  const overLimit = checkConversation(messages);
+  if (overLimit) return json(413, overLimit);
 
+  const ai = await createAiClient();
+  if (!ai) return json(503, "The assistant is not configured on this server.");
+  const { client, config } = ai;
   const { default: AnthropicClient } = await import("@anthropic-ai/sdk");
-  const client = new AnthropicClient();
   const encoder = new TextEncoder();
 
   const body = new ReadableStream<Uint8Array>({
@@ -105,12 +192,12 @@ export async function handleChatRequest(request: Request): Promise<Response> {
         try {
           const stream = client.beta.messages.stream(
             {
-              model: MODEL,
-              max_tokens: 32000,
-              betas: ["server-side-fallback-2026-07-01", "thinking-display-updates-2026-08-18"],
-              fallbacks: "default",
+              model: config.model,
+              max_tokens: MAX_OUTPUT_TOKENS,
+              ...backendParams(config.backend),
               thinking: { type: "adaptive", display: "updates" },
-              output_config: { effort: "medium" },
+              output_config: { effort: EFFORT },
+              context_management: CONTEXT_MANAGEMENT,
               cache_control: { type: "ephemeral" },
               system: SYSTEM_PROMPT,
               tools: TOOL_DEFINITIONS.map((t) => ({ ...t, strict: true })),
@@ -133,6 +220,7 @@ export async function handleChatRequest(request: Request): Promise<Response> {
             }
           }
           const message = await stream.finalMessage();
+          logUsage(message, config.backend);
           send({ type: "message", content: message.content, stop_reason: message.stop_reason });
         } catch (error) {
           if (request.signal.aborted) return;
@@ -142,6 +230,9 @@ export async function handleChatRequest(request: Request): Promise<Response> {
             text = "Too many requests. Try again in a moment.";
           } else if (error instanceof AnthropicClient.BadRequestError) {
             text = "The assistant couldn't continue this conversation. Start a new one.";
+          } else if (error instanceof AnthropicClient.APIError && error.status === 402) {
+            // AI Gateway: out of credits or over the team's budget.
+            text = "The assistant is unavailable right now. Try again later.";
           } else if (error instanceof AnthropicClient.APIConnectionError) {
             text = "Couldn't reach the assistant. Check your connection and try again.";
           }

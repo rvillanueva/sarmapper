@@ -5,6 +5,7 @@ import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { MapPin, MessageSquare, Plus, Trash2 } from "lucide-react";
 import Composer from "./Composer";
 import { INCIDENT_EXAMPLES } from "../chat/examples";
+import { MAX_PROMPT_CHARS } from "../chat/limits";
 import {
   createProject,
   deleteProject,
@@ -175,6 +176,7 @@ export default function Home() {
 
           <Composer
             id="situation-input"
+            maxLength={MAX_PROMPT_CHARS}
             ref={inputRef}
             label="Situation description"
             value={draft}

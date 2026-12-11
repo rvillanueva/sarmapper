@@ -18,6 +18,17 @@ test("unknown projects show a not-found page", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Search not found" })).toBeVisible();
 });
 
+test("picking an example enables Send", async ({ page }) => {
+  await gotoHome(page);
+  const send = page.getByRole("button", { name: "Send" });
+  await expect(send).toBeDisabled();
+  await page.getByRole("button", { name: "Child, Yosemite Valley" }).click();
+  await expect(page.getByLabel("Situation description")).toHaveValue(/Mirror Lake/);
+  await expect(send).toBeEnabled();
+  await send.click();
+  await expect(page).toHaveURL(/\/p\/[0-9a-f-]+$/);
+});
+
 test("picking an example asks before replacing typed text", async ({ page }) => {
   await gotoHome(page);
   const input = page.getByLabel("Situation description");
