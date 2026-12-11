@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { MessageSquare, Plus, Trash2 } from "lucide-react";
+import { AlertDialog } from "@base-ui/react/alert-dialog";
+import { MapPin, MessageSquare, Plus, Trash2 } from "lucide-react";
 import Composer from "./Composer";
 import { INCIDENT_EXAMPLES } from "../chat/examples";
 import {
@@ -12,6 +13,14 @@ import {
   type ProjectSummary,
 } from "../store/projects";
 import { readUrlState } from "../utils/urlState";
+import {
+  backdropClass,
+  ghostButtonClass,
+  modalDescriptionClass,
+  modalPanelBase,
+  modalTitleClass,
+  primaryButtonClass,
+} from "./ui";
 
 function RecentList({
   projects,
@@ -50,6 +59,8 @@ export default function Home() {
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [starting, setStarting] = useState(false);
   const [ready, setReady] = useState(false);
+  /** An example waiting on confirmation before it replaces typed text. */
+  const [pendingExample, setPendingExample] = useState<string | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -78,6 +89,25 @@ export default function Home() {
     const project = createProject({ prompt });
     // A full load gives the project a fresh map and stores.
     window.location.assign(projectPath(project.id));
+  };
+
+  // Without a description: open an empty search and place markers by hand.
+  const startManually = () => {
+    if (starting) return;
+    setStarting(true);
+    const project = createProject();
+    window.location.assign(projectPath(project.id));
+  };
+
+  const useExample = (text: string) => {
+    setDraft(text);
+    inputRef.current?.focus();
+  };
+
+  const pickExample = (text: string) => {
+    const current = draft.trim();
+    if (current && current !== text) setPendingExample(text);
+    else useExample(text);
   };
 
   const remove = (id: string) => {
@@ -154,7 +184,6 @@ export default function Home() {
             minRows={3}
             autoFocus
             placeholder="e.g. 72-year-old man with dementia walked away from Tuolumne Meadows Campground around 4pm, last seen heading east along the river."
-            footer="Enter to start · Shift+Enter for a new line"
           />
 
           <div className="mt-4 flex flex-wrap justify-center gap-1.5">
@@ -162,10 +191,7 @@ export default function Home() {
               <button
                 key={ex.label}
                 type="button"
-                onClick={() => {
-                  setDraft(ex.text);
-                  inputRef.current?.focus();
-                }}
+                onClick={() => pickExample(ex.text)}
                 title={ex.text}
                 className="rounded-full border border-rule-strong bg-white px-3 py-1 text-[12px] text-charcoal hover:bg-snow hover:border-aluminum cursor-pointer transition-colors"
               >
@@ -173,6 +199,47 @@ export default function Home() {
               </button>
             ))}
           </div>
+
+          <div className="mt-6 text-center">
+            <button
+              type="button"
+              onClick={startManually}
+              className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[13px] text-slate-warm hover:text-ink hover:bg-silver-light cursor-pointer transition-colors"
+            >
+              <MapPin size={14} strokeWidth={1.75} />
+              Or set up the map yourself
+            </button>
+          </div>
+
+          <AlertDialog.Root
+            open={pendingExample !== null}
+            onOpenChange={(open) => !open && setPendingExample(null)}
+          >
+            <AlertDialog.Portal>
+              <AlertDialog.Backdrop className={backdropClass} />
+              <AlertDialog.Popup className={`${modalPanelBase} max-w-sm`}>
+                <AlertDialog.Title className={modalTitleClass}>
+                  Replace your description?
+                </AlertDialog.Title>
+                <AlertDialog.Description className={modalDescriptionClass}>
+                  The example will replace the text you&apos;ve typed.
+                </AlertDialog.Description>
+                <div className="mt-5 flex justify-end gap-2">
+                  <AlertDialog.Close className={ghostButtonClass}>Keep my text</AlertDialog.Close>
+                  <button
+                    type="button"
+                    className={primaryButtonClass}
+                    onClick={() => {
+                      if (pendingExample) useExample(pendingExample);
+                      setPendingExample(null);
+                    }}
+                  >
+                    Replace
+                  </button>
+                </div>
+              </AlertDialog.Popup>
+            </AlertDialog.Portal>
+          </AlertDialog.Root>
 
           {projects.length > 0 && (
             <div className="md:hidden mt-10">

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronRight, CircleAlert } from "lucide-react";
 import { useChatStore, type ChatItem } from "../store/chatStore";
 import Composer from "./Composer";
+import { useAppStore } from "../store/appStore";
 import Markdown from "./Markdown";
 
 const SUGGESTIONS = [
@@ -146,6 +147,7 @@ export default function ChatPanel() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const busy = status !== "idle";
+  const hasIpp = useAppStore((s) => Boolean(s.markers.byId.ipp));
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -178,13 +180,42 @@ export default function ChatPanel() {
       <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto">
         <div className="mx-auto w-full max-w-[720px] px-4 sm:px-6 pt-6 pb-4">
           {items.length === 0 ? (
-            <div className="pt-[12vh] text-center">
-              <p className="m-0 text-[15px] text-charcoal leading-relaxed">
-                Describe the incident or ask for a change. The assistant can place the last
-                known point, set the direction of travel and subject profile, move the map,
-                and run the movement simulation.
-              </p>
-            </div>
+            hasIpp ? (
+              <div className="pt-[12vh] text-center">
+                <p className="m-0 text-[15px] text-charcoal leading-relaxed">
+                  Describe the incident or ask for a change. The assistant can place the last
+                  known point, set the direction of travel and subject profile, move the map,
+                  and run the movement simulation.
+                </p>
+              </div>
+            ) : (
+              <div className="pt-[8vh]">
+                <h2 className="m-0 text-[17px] font-semibold text-ink tracking-[-0.01em]">
+                  Set up the map
+                </h2>
+                <ol className="mt-3 mb-0 pl-5 list-decimal space-y-1.5 text-[15px] text-charcoal leading-relaxed marker:text-warm-gray">
+                  <li>Find the area with the Search box on the map.</li>
+                  <li>
+                    Right-click the map (long-press on a phone) and choose{" "}
+                    <strong className="font-medium text-ink">Place planning point here</strong>{" "}
+                    where the subject was last seen.
+                  </li>
+                  <li>
+                    Do the same with{" "}
+                    <strong className="font-medium text-ink">Set direction of travel here</strong>{" "}
+                    if you know which way they went.
+                  </li>
+                  <li>
+                    Choose the subject profile under{" "}
+                    <strong className="font-medium text-ink">Behavior</strong> in the top bar.
+                  </li>
+                </ol>
+                <p className="mt-4 mb-0 text-[13px] text-slate-warm leading-relaxed">
+                  You can also enter coordinates under Markers, or describe the incident below
+                  and the assistant will set it up.
+                </p>
+              </div>
+            )
           ) : (
             <div>
               {blocks.map((block, i) => (
@@ -234,7 +265,9 @@ export default function ChatPanel() {
             onSubmit={() => submit()}
             onStop={stop}
             busy={busy}
-            placeholder={busy ? "Working…" : "Reply to the assistant…"}
+            placeholder={
+              busy ? "Working…" : items.length ? "Reply to the assistant…" : "Describe the incident…"
+            }
           />
           <p className="mt-2 mb-0 text-center text-[11px] text-warm-gray">
             AI can make mistakes. Check marker positions and profiles before relying on them.

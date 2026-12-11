@@ -15,7 +15,6 @@ interface Props {
   /** Rows shown before the box starts growing with its content. */
   minRows?: number;
   autoFocus?: boolean;
-  footer?: React.ReactNode;
 }
 
 /** The rounded message box used on the home page and in a project's chat. */
@@ -31,7 +30,6 @@ const Composer = forwardRef<HTMLTextAreaElement, Props>(function Composer(
     id,
     minRows = 1,
     autoFocus,
-    footer,
   },
   ref,
 ) {
@@ -73,8 +71,7 @@ const Composer = forwardRef<HTMLTextAreaElement, Props>(function Composer(
         placeholder={placeholder}
         className="composer-input block w-full resize-none bg-transparent px-4 pt-3.5 pb-1 text-[15px] leading-relaxed text-ink outline-none focus-visible:outline-none placeholder:text-warm-gray max-h-60 overflow-y-auto"
       />
-      <div className="flex items-center justify-between gap-2 px-3 pb-3 pt-1">
-        <div className="min-w-0 text-[12px] text-warm-gray">{footer}</div>
+      <div className="flex items-center justify-end gap-2 px-3 pb-3 pt-1">
         {busy && onStop ? (
           <button
             type="button"

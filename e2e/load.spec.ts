@@ -17,3 +17,43 @@ test("unknown projects show a not-found page", async ({ page }) => {
   await page.goto("/p/00000000-0000-0000-0000-000000000000");
   await expect(page.getByRole("heading", { name: "Search not found" })).toBeVisible();
 });
+
+test("picking an example asks before replacing typed text", async ({ page }) => {
+  await gotoHome(page);
+  const input = page.getByLabel("Situation description");
+  await input.fill("My own notes");
+  await page.getByRole("button", { name: "Child, Yosemite Valley" }).click();
+  const confirm = page.getByRole("alertdialog", { name: "Replace your description?" });
+  await confirm.getByRole("button", { name: "Keep my text" }).click();
+  await expect(input).toHaveValue("My own notes");
+
+  await page.getByRole("button", { name: "Child, Yosemite Valley" }).click();
+  await confirm.getByRole("button", { name: "Replace" }).click();
+  await expect(input).toHaveValue(/Mirror Lake/);
+
+  // Text that already matches an example is replaced without asking.
+  await page.getByRole("button", { name: "Dementia, Yosemite" }).click();
+  await confirm.getByRole("button", { name: "Replace" }).click();
+  await page.getByRole("button", { name: "Dementia, Yosemite" }).click();
+  await expect(confirm).toBeHidden();
+});
+
+test("a search can be set up by hand", async ({ page }) => {
+  await gotoHome(page);
+  await page.getByRole("button", { name: "Or set up the map yourself" }).click();
+  await expect(page).toHaveURL(/\/p\/[0-9a-f-]+$/);
+  await expect(page.getByRole("heading", { name: "Set up the map" })).toBeVisible();
+  await expect(page.locator(".mapboxgl-canvas")).toBeAttached();
+
+  // Describing the incident later names the search from that message.
+  await page.route("**/api/chat", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/x-ndjson",
+      body: JSON.stringify({ type: "message", content: [], stop_reason: "end_turn" }) + "\n",
+    }),
+  );
+  await page.getByLabel("Message the assistant").fill("Hunter overdue near Spencer Butte. Truck at the trailhead.");
+  await page.getByLabel("Message the assistant").press("Enter");
+  await expect(page).toHaveTitle(/^Hunter overdue near Spencer Butte · SARMapper$/);
+});

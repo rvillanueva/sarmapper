@@ -15,7 +15,7 @@ import { useUiStore } from "../store/uiStore";
 import { useChatStore } from "../store/chatStore";
 import searchMap from "../store/searchMap";
 import BehaviorProfiles from "../services/statistics/StatisticalBehaviorProfiles";
-import { getProject, saveProject, type Project } from "../store/projects";
+import { getProject, saveProject, titleFromPrompt, type Project } from "../store/projects";
 import { useProjectStore } from "../store/projectStore";
 import { nameFromPrompt } from "../server/nameFromPrompt";
 
@@ -83,6 +83,9 @@ export default function App({ projectId }: { projectId: string }) {
 
     let current: Project = loaded;
     const { map: saved, pendingPrompt } = loaded;
+    // A search started without a description is set up by hand: on phones,
+    // open it on the map.
+    if (!pendingPrompt && loaded.items.length === 0 && !saved.ipp) setMobileView("map");
     useChatStore.getState().hydrate(loaded.history, loaded.items);
     useProjectStore.getState().setTitle(loaded.title);
 
@@ -142,6 +145,17 @@ export default function App({ projectId }: { projectId: string }) {
       nameFromPrompt(pendingPrompt)
         .then((name) => name && useProjectStore.getState().setTitle(name))
         .catch(() => undefined);
+    } else if (loaded.items.length === 0) {
+      // Started by hand: name it from the first message, if one comes.
+      const unsubscribe = useChatStore.subscribe((state) => {
+        const first = state.items.find((i) => i.kind === "user");
+        if (first?.kind !== "user") return;
+        unsubscribe();
+        useProjectStore.getState().setTitle(titleFromPrompt(first.text));
+        nameFromPrompt(first.text)
+          .then((name) => name && useProjectStore.getState().setTitle(name))
+          .catch(() => undefined);
+      });
     }
   }, [project, setMapCenter]);
 
