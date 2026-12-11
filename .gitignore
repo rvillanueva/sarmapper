@@ -50,3 +50,4 @@ todos.json
 /out/
 next-env.d.ts
 *.tsbuildinfo
+tools/benchmark/results/

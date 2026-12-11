@@ -1,3 +1,4 @@
+import type TrailNetwork from './TrailNetwork';
 import LocalProjection, { type LngLatLike } from './projection';
 
 /** Land classes rasterised into the grid. Order matters only for display. */
@@ -43,6 +44,11 @@ export default class TerrainGrid {
   streamDistance: Float32Array;
   /** Whether any real elevation data was loaded (false => flat). */
   hasElevation = false;
+  /**
+   * Trail and road lines as a graph, when they were loaded. The raster
+   * classes above are still painted from the same lines.
+   */
+  network: TrailNetwork | null = null;
 
   constructor(spec: GridSpec) {
     this.spec = spec;

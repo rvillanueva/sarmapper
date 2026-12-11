@@ -1,6 +1,13 @@
 import Random from './random';
 import TerrainGrid, { Land } from './TerrainGrid';
-import { STRATEGIES, type MovementProfile, type StrategyId, type StrategyWeights } from './strategies';
+import { RouteKind } from './TrailNetwork';
+import {
+  STRATEGIES,
+  type MovementProfile,
+  type StrategyId,
+  type StrategyMix,
+  type StrategyWeights,
+} from './strategies';
 
 /**
  * Monte Carlo lost-person movement engine.
@@ -11,16 +18,34 @@ import { STRATEGIES, type MovementProfile, type StrategyId, type StrategyWeights
  *  2. draws an intended heading from the LPB dispersion quantiles around the
  *     direction of travel (uniform when no direction is set),
  *  3. draws a movement strategy (route, direction, downhill, and so on) from
- *     the profile's strategy mix,
- *  4. takes fixed-length steps. At each step it picks a heading by sampling
- *     candidate directions weighted by persistence, intent, slope effort
- *     (Tobler's hiking function), up/downhill preference, and attraction to
- *     trails, roads and drainages it senses nearby. Open water and cliffs
- *     are barriers.
+ *     the profile's strategy mix.
+ *
+ * Then it moves in up to two phases:
+ *
+ *  - **On the route network** (when `walkTrails` is set). When the IPP is on or near a trail or road,
+ *    most agents (the profile's `trail.start` share) start on it and walk
+ *    the network graph: they keep going along the trail, choose branches at
+ *    junctions by their intended heading and strategy, and turn back at
+ *    dead ends. Along the way they may leave the network: at a steady rate
+ *    per km walked, and with extra chances at junctions, at high points
+ *    (summits, where hikers often descend the wrong side) and where a
+ *    mapped trail ends. An agent that never leaves ends on the trail, which
+ *    is where subjects stopped by injury, heat or cold are found.
+ *  - **Off the network.** Agents that left the network, and those that
+ *    never started on it, take fixed-length steps. At each step they pick a
+ *    heading by sampling candidate directions weighted by persistence,
+ *    intent, slope effort (Tobler's hiking function), up/downhill
+ *    preference, and attraction to trails, roads and drainages they sense
+ *    nearby. Agents that left a trail switch to the profile's off-trail
+ *    strategy mix (mostly downhill and drainage following). Open water is a
+ *    barrier. Ground steeper than the profile allows is strongly avoided;
+ *    an agent that steps onto it anyway may fall, and then ends at the foot
+ *    of the steep ground.
  *
  * The agent stops when it reaches its target distance, runs out of time
- * (when a time since last seen is given), gets boxed in, or wanders too long.
- * Its stopping point is one sample of where the subject may be found.
+ * (when a time since last seen is given), gets boxed in, falls, or wanders
+ * too long. Its stopping point is one sample of where the subject may be
+ * found.
  *
  * On featureless terrain, simulated distances reproduce the LPB statistics.
  * Terrain and trails then redistribute that probability onto the actual
@@ -44,9 +69,30 @@ export interface SimulationParams {
   trackCount?: number;
   /** Number of candidate headings evaluated per step. */
   headingSamples?: number;
+  /**
+   * Start subjects on the trail network and walk the graph (see the
+   * on-route phase above). Off by default: on the incident benchmark it does
+   * not yet beat plain cross-country movement.
+   */
+  walkTrails?: boolean;
 }
 
-export type StopReason = 'distance' | 'time' | 'stuck' | 'boundary' | 'wander';
+export type StopReason = 'distance' | 'time' | 'stuck' | 'boundary' | 'wander' | 'fall';
+
+/** Where an agent left the route network. */
+export type DepartureCause = 'enRoute' | 'junction' | 'highPoint' | 'deadEnd';
+
+export interface TrailStats {
+  /** Whether a trail/road network was available near the IPP. */
+  networkNearIpp: boolean;
+  /** Agents that started on the network. */
+  startedOnRoute: number;
+  /** Agents that started on the network and left it. */
+  leftRoute: number;
+  departures: Record<DepartureCause, number>;
+  /** Agents (from any start) that ended on or beside the network. */
+  endedOnRoute: number;
+}
 
 export interface SimulationStats {
   agents: number;
@@ -56,6 +102,7 @@ export interface SimulationStats {
   endedNearRouteFraction: number;
   stopReasons: Record<StopReason, number>;
   strategies: Partial<Record<StrategyId, number>>;
+  trail: TrailStats;
   meanPathKm: number;
   meanHours: number;
 }
@@ -68,8 +115,14 @@ export interface SimulationResult {
   finalDensity: Float32Array;
   /** Relative frequency of agents passing through each cell; sums to 1. */
   pathDensity: Float32Array;
+  /**
+   * Share of all agents that ended on or beside each segment of the route
+   * network (indexed like `terrain.network.segments`), or null without a
+   * network. Sums to at most 1: the rest ended away from any route.
+   */
+  segmentDensity: Float32Array | null;
   /** Sampled agent tracks in local metres [x, y]. */
-  tracks: { strategy: StrategyId; points: [number, number][] }[];
+  tracks: { strategy: StrategyId; onRoute: boolean; points: [number, number][] }[];
   stats: SimulationStats;
 }
 
@@ -78,6 +131,14 @@ export type ProgressCallback = (fraction: number) => void;
 const TAU = Math.PI * 2;
 const DEG = Math.PI / 180;
 const QUANTILES = [0.25, 0.5, 0.75, 0.95];
+/** Score penalty for a step onto ground steeper than the profile allows. */
+const STEEP_PENALTY = 4;
+/** Extra weight on the intended heading when choosing a branch at a junction. */
+const JUNCTION_INTENT = 1.5;
+/** Spurs shorter than this (m) end at a viewpoint or campsite: subjects turn back. */
+const MIN_DEAD_END_RUN = 100;
+/** A high point only offers one chance to leave per this much walking (m). */
+const HIGH_POINT_SPACING = 300;
 
 /** Tobler's hiking function, normalised to 1 at its optimum (-5% grade). */
 export function toblerFactor(grade: number): number {
@@ -113,11 +174,16 @@ export function quantile(sorted: ArrayLike<number>, q: number): number {
   return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
 }
 
-function pickStrategy(rng: Random, mix: MovementProfile['strategies']): StrategyId {
+function pickStrategy(rng: Random, mix: StrategyMix): StrategyId {
   const ids = Object.keys(mix) as StrategyId[];
   const weights = ids.map(id => mix[id] ?? 0);
   const i = rng.weighted(weights);
   return i < 0 ? 'random' : ids[i];
+}
+
+/** Bearing (radians clockwise from north) of the vector dx/dy. */
+function bearingOf(dx: number, dy: number) {
+  return Math.atan2(dx, dy);
 }
 
 export function runSimulation(
@@ -127,6 +193,7 @@ export function runSimulation(
 ): SimulationResult {
   const rng = new Random(params.seed ?? 1);
   const { profile } = params;
+  const trail = profile.trail;
   const K = params.headingSamples ?? 16;
   const step = terrain.cellSize;
   const n = terrain.width * terrain.height;
@@ -144,8 +211,25 @@ export function runSimulation(
   const dispersion = params.dispersionDeg;
   const sense = profile.senseRadius;
 
-  const stopReasons: Record<StopReason, number> = { distance: 0, time: 0, stuck: 0, boundary: 0, wander: 0 };
+  // Route network and where an agent would join it from the IPP.
+  const net = terrain.network && terrain.network.edgeCount > 0 ? terrain.network : null;
+  const snapRadius = Math.max(150, step * 2);
+  const preferredKind = trail.trailPreference > 0 ? RouteKind.TRAIL : trail.trailPreference < 0 ? RouteKind.ROAD : undefined;
+  const startPoint = net && params.walkTrails
+    ? (preferredKind != null ? net.nearest(0, 0, snapRadius, preferredKind) : null) ?? net.nearest(0, 0, snapRadius)
+    : null;
+  const segmentCounts = net ? new Float32Array(net.segments.length) : null;
+  const endBuffer = Math.max(50, step);
+
+  const stopReasons: Record<StopReason, number> = { distance: 0, time: 0, stuck: 0, boundary: 0, wander: 0, fall: 0 };
   const strategyCounts: Partial<Record<StrategyId, number>> = {};
+  const trailStats: TrailStats = {
+    networkNearIpp: startPoint != null,
+    startedOnRoute: 0,
+    leftRoute: 0,
+    departures: { enRoute: 0, junction: 0, highPoint: 0, deadEnd: 0 },
+    endedOnRoute: 0,
+  };
   const finalDistances = new Float32Array(params.agents);
   let nearRoute = 0;
   let totalPath = 0;
@@ -156,41 +240,173 @@ export function runSimulation(
   const thetas = new Float64Array(K);
   const grades = new Float64Array(K);
   const lands = new Int8Array(K);
+  const steep = new Uint8Array(K);
+  const branchScores: number[] = [];
+  // Strategies once off the network, with trail and road pull scaled down.
+  const f = trail.offTrailRouteFactor;
+  const lostStrategies = {} as Record<StrategyId, StrategyWeights>;
+  for (const id of Object.keys(STRATEGIES) as StrategyId[]) {
+    const w = STRATEGIES[id];
+    lostStrategies[id] = {
+      ...w,
+      trailFollow: w.trailFollow * f,
+      trailAttract: w.trailAttract * f,
+      roadFollow: w.roadFollow * f,
+      roadAttract: w.roadAttract * f,
+    };
+  }
 
-  const progressEvery = Math.max(1, Math.floor(params.agents / 50));
+  // Per-agent state, shared by the phase functions below.
+  let x = 0;
+  let y = 0;
+  let heading = 0;
+  let intent = 0;
+  let pathM = 0;
+  let hours = 0;
+  let targetM = 0;
+  let maxPath = 0;
+  let stepIndex = 0;
+  let track: [number, number][] | null = null;
+  let s: StrategyWeights = STRATEGIES.random;
 
-  for (let a = 0; a < params.agents; a++) {
-    const targetM = Math.min(maxRadius, sampleQuantiles(rng.next(), params.distancesKm, tailKm) * 1000);
+  /** Reason to stop before the next step, or null to keep going. */
+  const stopBeforeStep = (): StopReason | null => {
+    if (x * x + y * y >= targetM * targetM) return 'distance';
+    if (hours >= timeBudget) return 'time';
+    if (pathM >= maxPath) return 'wander';
+    return null;
+  };
 
-    let intent: number;
-    if (travel != null && dispersion && dispersion.length === 4) {
-      const dev = sampleQuantiles(rng.next(), dispersion, 180) * DEG;
-      intent = travel + (rng.next() < 0.5 ? -dev : dev);
-    } else {
-      intent = rng.next() * TAU;
-    }
+  const recordStep = () => {
+    stepIndex++;
+    if (track && stepIndex % 2 === 0) track.push([x, y]);
+  };
 
-    const strategyId = pickStrategy(rng, profile.strategies);
-    strategyCounts[strategyId] = (strategyCounts[strategyId] ?? 0) + 1;
-    const s: StrategyWeights = STRATEGIES[strategyId];
+  /**
+   * Walk the route network from the start point. Returns a stop reason, or
+   * the cause of leaving the network (the agent's heading is then set to
+   * the direction it leaves in).
+   */
+  const walkNetwork = (): { stop: StopReason } | { departed: DepartureCause } | { continued: true } => {
+    const g = net!;
+    const sp = startPoint!;
+    let edge = sp.edge;
+    // Head toward whichever end of the start edge better matches the
+    // intent; from the very end of a trail, the only way is along it.
+    const a = g.edgeA[edge];
+    const b = g.edgeB[edge];
+    const alongAB = bearingOf(g.nodeX[b] - g.nodeX[a], g.nodeY[b] - g.nodeY[a]);
+    const toB = Math.cos(alongAB - intent);
+    const pA = sp.t < 0.01 && g.isDeadEnd(a) ? 0 : sp.t > 0.99 && g.isDeadEnd(b) ? 1 : 1 / (1 + Math.exp(4 * toB));
+    let to = rng.next() < pA ? a : b;
+    let from = to === a ? b : a;
+    x = sp.x;
+    y = sp.y;
+    let lastHighPoint = -Infinity;
 
-    let x = 0;
-    let y = 0;
-    let heading = intent + rng.normal() * 0.3;
-    let pathM = 0;
-    let hours = 0;
-    const maxPath = targetM * 8 + 2000;
-    let reason: StopReason = 'distance';
-    const track: [number, number][] | null = a < trackCount ? [[0, 0]] : null;
-    let stepIndex = 0;
+    const depart = (cause: DepartureCause, sideways: boolean): { departed: DepartureCause } => {
+      if (sideways) {
+        // Step off to one side, more often the downhill side.
+        const left = heading - Math.PI / 2;
+        const right = heading + Math.PI / 2;
+        const zl = terrain.elevationAt(x + Math.sin(left) * step, y + Math.cos(left) * step);
+        const zr = terrain.elevationAt(x + Math.sin(right) * step, y + Math.cos(right) * step);
+        const pLeft = zl < zr ? 0.65 : zl > zr ? 0.35 : 0.5;
+        heading = (rng.next() < pLeft ? left : right) + rng.normal() * 0.4;
+      } else {
+        // Carry on past the summit or the end of the trail.
+        heading += rng.normal() * 0.7;
+      }
+      return { departed: cause };
+    };
 
     for (;;) {
-      if (x * x + y * y >= targetM * targetM) { reason = 'distance'; break; }
-      if (hours >= timeBudget) { reason = 'time'; break; }
-      if (pathM >= maxPath) { reason = 'wander'; break; }
+      const zFrom = g.nodeZ[from];
+      const zTo = g.nodeZ[to];
+      const edgeLen = Math.max(1e-6, g.edgeLength[edge]);
+      const grade = (zTo - zFrom) / edgeLen;
+      const speedKmh = Math.max(0.2, profile.speedKmh * profile.trailSpeedFactor * toblerFactor(grade) / toblerFactor(0));
+      const tx = g.nodeX[to];
+      const ty = g.nodeY[to];
+      heading = bearingOf(tx - g.nodeX[from], ty - g.nodeY[from]);
+      let remaining = Math.hypot(tx - x, ty - y);
+      while (remaining > 1e-6) {
+        const stop = stopBeforeStep();
+        if (stop) return { stop };
+        const here = terrain.indexAt(x, y);
+        if (here < 0) return { stop: 'boundary' };
+        const d = Math.min(step, remaining);
+        if (trail.departPerKm > 0 && rng.next() < 1 - Math.exp(-trail.departPerKm * d / 1000)) {
+          return depart('enRoute', true);
+        }
+        pathCounts[here] += d / step;
+        const t = d / remaining;
+        x += (tx - x) * t;
+        y += (ty - y) * t;
+        remaining -= d;
+        pathM += d;
+        hours += d / 1000 / speedKmh;
+        recordStep();
+      }
+
+      // Arrived at a node: a decision point.
+      const node = to;
+      if (g.highPoint[node] && pathM - lastHighPoint > HIGH_POINT_SPACING) {
+        lastHighPoint = pathM;
+        if (rng.next() < trail.departAtHighPoint) return depart('highPoint', false);
+      }
+      const options = g.adjacency[node];
+      let next: number;
+      if (options.length <= 1) {
+        // Past the edge of the loaded data: carry on as if the trail went on.
+        if (g.atCoverageEdge(node)) return { continued: true };
+        const run = g.segments[g.edgeSegment[edge]]?.lengthM ?? 0;
+        if (run >= MIN_DEAD_END_RUN && rng.next() < trail.departAtDeadEnd) return depart('deadEnd', false);
+        // Turn back, and from now on head back the way they came.
+        next = edge;
+        intent = heading + Math.PI;
+      } else {
+        if (options.length >= 3 && rng.next() < trail.departAtJunction) return depart('junction', true);
+        // Choose a branch: keep going straight, toward the intended heading,
+        // up or downhill by strategy, and on the preferred kind of route.
+        // Doubling back is possible but unlikely.
+        let max = -Infinity;
+        branchScores.length = options.length;
+        for (let i = 0; i < options.length; i++) {
+          const e = options[i];
+          const other = g.other(e, node);
+          const bearing = bearingOf(g.nodeX[other] - g.nodeX[node], g.nodeY[other] - g.nodeY[node]);
+          const branchGrade = (g.nodeZ[other] - g.nodeZ[node]) / Math.max(1e-6, g.edgeLength[e]);
+          // Route-finding at a junction is deliberate, so intent counts for
+          // more here than step to step; the rest is the wrong-turn rate.
+          let score = 1.5 * Math.cos(bearing - heading) + (JUNCTION_INTENT + s.intent) * Math.cos(bearing - intent);
+          score += s.downhill * 0.5 * Math.max(-3, Math.min(3, -branchGrade * 4));
+          score += 0.5 * trail.trailPreference * (g.edgeKind[e] === RouteKind.TRAIL ? 1 : -1);
+          if (e === edge) score -= 3;
+          branchScores[i] = score;
+          if (score > max) max = score;
+        }
+        let total = 0;
+        for (let i = 0; i < options.length; i++) {
+          branchScores[i] = Math.exp(branchScores[i] - max);
+          total += branchScores[i];
+        }
+        next = options[Math.max(0, rng.weighted(branchScores, total))];
+      }
+      edge = next;
+      from = node;
+      to = g.other(next, node);
+    }
+  };
+
+  /** Step cross-country until a stop condition. */
+  const walkOffRoute = (): StopReason => {
+    for (;;) {
+      const stop = stopBeforeStep();
+      if (stop) return stop;
 
       const here = terrain.indexAt(x, y);
-      if (here < 0) { reason = 'boundary'; break; }
+      if (here < 0) return 'boundary';
       pathCounts[here] += 1;
       const z0 = terrain.elevationAt(x, y);
       const landHere = terrain.land[here];
@@ -221,6 +437,7 @@ export function runSimulation(
       for (let k = 0; k < K; k++) {
         const theta = offset + (k * TAU) / K;
         thetas[k] = theta;
+        steep[k] = 0;
         const sx = Math.sin(theta);
         const sy = Math.cos(theta);
         const nx = x + sx * step;
@@ -233,9 +450,6 @@ export function runSimulation(
         if (land === Land.WATER) { scores[k] = -Infinity; continue; }
         const grade = (terrain.elevationAt(nx, ny) - z0) / step;
         grades[k] = grade;
-        // Roads and trails are graded, so steepness there is less of a barrier.
-        const onRoute = land === Land.TRAIL || land === Land.ROAD;
-        if (Math.abs(grade) > profile.maxGrade * (onRoute ? 1.5 : 1)) { scores[k] = -Infinity; continue; }
 
         let score = s.persistence * Math.cos(theta - heading) + s.intent * Math.cos(theta - intent);
         score += s.slopeAversion * -3.5 * (Math.abs(grade + 0.05) - 0.05);
@@ -246,12 +460,18 @@ export function runSimulation(
         if (tPull) score += tPull * (sx * tgx + sy * tgy);
         if (rPull) score += rPull * (sx * rgx + sy * rgy);
         if (wPull) score += wPull * (sx * wgx + sy * wgy);
+        // Roads and trails are graded, so steepness there is less of a hazard.
+        const onRoute = land === Land.TRAIL || land === Land.ROAD;
+        if (Math.abs(grade) > profile.maxGrade * (onRoute ? 1.5 : 1)) {
+          steep[k] = 1;
+          score -= STEEP_PENALTY;
+        }
         scores[k] = score;
         if (score > maxScore) maxScore = score;
         any = true;
       }
 
-      if (!any) { reason = anyInside ? 'stuck' : 'boundary'; break; }
+      if (!any) return anyInside ? 'stuck' : 'boundary';
 
       let total = 0;
       for (let k = 0; k < K; k++) {
@@ -267,9 +487,81 @@ export function runSimulation(
       const routeSpeed = lands[k] === Land.TRAIL || lands[k] === Land.ROAD ? profile.trailSpeedFactor : 1;
       const speedKmh = Math.max(0.2, profile.speedKmh * toblerFactor(grades[k]) / toblerFactor(0) * routeSpeed);
       hours += step / 1000 / speedKmh;
-      stepIndex++;
-      if (track && stepIndex % 2 === 0) track.push([x, y]);
+      recordStep();
+      if (steep[k] && rng.next() < profile.fallChance) {
+        slideDown();
+        return 'fall';
+      }
     }
+  };
+
+  /** After a fall, follow the steepest descent to the foot of the steep ground. */
+  const slideDown = () => {
+    for (let i = 0; i < 30; i++) {
+      const z0 = terrain.elevationAt(x, y);
+      let bestDrop = 0;
+      let bx = x;
+      let by = y;
+      for (let k = 0; k < 8; k++) {
+        const a = (k * TAU) / 8;
+        const nx = x + Math.sin(a) * step;
+        const ny = y + Math.cos(a) * step;
+        const ni = terrain.indexAt(nx, ny);
+        if (ni < 0 || terrain.land[ni] === Land.WATER) continue;
+        const drop = (z0 - terrain.elevationAt(nx, ny)) / step;
+        if (drop > bestDrop) { bestDrop = drop; bx = nx; by = ny; }
+      }
+      if (bestDrop < profile.maxGrade * 0.5) break;
+      x = bx;
+      y = by;
+      if (track) track.push([x, y]);
+    }
+  };
+
+  const progressEvery = Math.max(1, Math.floor(params.agents / 50));
+
+  for (let ai = 0; ai < params.agents; ai++) {
+    targetM = Math.min(maxRadius, sampleQuantiles(rng.next(), params.distancesKm, tailKm) * 1000);
+
+    if (travel != null && dispersion && dispersion.length === 4) {
+      const dev = sampleQuantiles(rng.next(), dispersion, 180) * DEG;
+      intent = travel + (rng.next() < 0.5 ? -dev : dev);
+    } else {
+      intent = rng.next() * TAU;
+    }
+
+    let strategyId = pickStrategy(rng, profile.strategies);
+    s = STRATEGIES[strategyId];
+
+    x = 0;
+    y = 0;
+    heading = intent + rng.normal() * 0.3;
+    pathM = 0;
+    hours = 0;
+    maxPath = targetM * 8 + 2000;
+    stepIndex = 0;
+    track = ai < trackCount ? [[0, 0]] : null;
+
+    let reason: StopReason | null = null;
+    const startsOnRoute = startPoint != null && rng.next() < trail.start;
+    if (startsOnRoute) {
+      trailStats.startedOnRoute++;
+      if (track) track.push([startPoint.x, startPoint.y]);
+      const outcome = walkNetwork();
+      if ('stop' in outcome) {
+        reason = outcome.stop;
+      } else if ('departed' in outcome) {
+        trailStats.leftRoute++;
+        trailStats.departures[outcome.departed]++;
+        // Once off the trail the subject is lost: the intent is now the
+        // direction they left in, and they move by the off-trail mix.
+        strategyId = pickStrategy(rng, trail.offTrail);
+        s = lostStrategies[strategyId];
+        intent = heading;
+      }
+    }
+    if (reason == null) reason = walkOffRoute();
+    strategyCounts[strategyId] = (strategyCounts[strategyId] ?? 0) + 1;
 
     const end = terrain.indexAt(x, y);
     if (end >= 0) {
@@ -277,19 +569,28 @@ export function runSimulation(
       const near = Math.min(terrain.trailDistance[end], terrain.roadDistance[end]);
       if (near <= step * 1.5) nearRoute++;
     }
+    if (net) {
+      const hit = net.nearest(x, y, endBuffer);
+      if (hit) {
+        trailStats.endedOnRoute++;
+        const seg = net.edgeSegment[hit.edge];
+        if (seg >= 0) segmentCounts![seg] += 1;
+      }
+    }
     stopReasons[reason]++;
-    finalDistances[a] = Math.hypot(x, y) / 1000;
+    finalDistances[ai] = Math.hypot(x, y) / 1000;
     totalPath += pathM;
     totalHours += hours;
     if (track) {
       track.push([x, y]);
-      tracks.push({ strategy: strategyId, points: track });
+      tracks.push({ strategy: strategyId, onRoute: startsOnRoute, points: track });
     }
-    if (onProgress && (a + 1) % progressEvery === 0) onProgress((a + 1) / params.agents);
+    if (onProgress && (ai + 1) % progressEvery === 0) onProgress((ai + 1) / params.agents);
   }
 
   normalize(finalCounts);
   normalize(pathCounts);
+  if (segmentCounts && params.agents) for (let i = 0; i < segmentCounts.length; i++) segmentCounts[i] /= params.agents;
   finalDistances.sort();
 
   return {
@@ -298,6 +599,7 @@ export function runSimulation(
     cellSize: terrain.cellSize,
     finalDensity: finalCounts,
     pathDensity: pathCounts,
+    segmentDensity: segmentCounts,
     tracks,
     stats: {
       agents: params.agents,
@@ -305,6 +607,7 @@ export function runSimulation(
       endedNearRouteFraction: params.agents ? nearRoute / params.agents : 0,
       stopReasons,
       strategies: strategyCounts,
+      trail: trailStats,
       meanPathKm: params.agents ? totalPath / params.agents / 1000 : 0,
       meanHours: params.agents ? totalHours / params.agents : 0,
     },

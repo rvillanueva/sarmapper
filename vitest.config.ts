@@ -18,6 +18,7 @@ export default defineConfig({
       "**/.{idea,git,cache,output,temp}/**",
       "**/e2e/**",
       "**/build/**",
+      "tools/benchmark/**",
     ],
   },
 });

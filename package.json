@@ -59,6 +59,7 @@
     "start": "next start --port 3000",
     "preview": "next build && next start --port 3000",
     "test": "vitest run",
+    "benchmark": "vitest run --config vitest.benchmark.config.ts",
     "typecheck": "tsc --noEmit"
   }
 }
