@@ -66,11 +66,17 @@ export const toolInputSchemas = {
     show_tracks: z.boolean().optional(),
     walk_trails: z.boolean().optional(),
   }),
+  set_time_last_seen: z.object({
+    last_seen: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, "last_seen must look like 2026-07-04T14:30.")
+      .nullable(),
+  }),
   run_simulation: z.object({}),
   clear_simulation: z.object({}),
   select_hotspot: z.object({ rank: z.number().int().min(1).nullable() }),
   show_panel: z.object({
-    panel: z.enum(["simulation", "behavior_details", "markers", "export"]),
+    panel: z.enum(["simulation", "search_stats", "behavior_details", "markers", "export"]),
   }),
 } as const;
 
@@ -91,6 +97,7 @@ export const TOOL_LABELS: Record<ToolName, string> = {
   set_map_view: "Move map",
   set_map_style: "Change map style",
   configure_simulation: "Configure simulation",
+  set_time_last_seen: "Set time last seen",
   run_simulation: "Run simulation",
   clear_simulation: "Clear simulation",
   select_hotspot: "Select hotspot",
@@ -223,6 +230,20 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
     }),
   },
   {
+    name: "set_time_last_seen",
+    description:
+      "Record when the subject was last seen (the time they went missing), as wall-clock time at the last known point in 24-hour 'YYYY-MM-DDTHH:mm'. Resolve relative times ('yesterday around 3 pm') against search.local_time_now in the app state. This also sets the simulation's hours_missing to the time elapsed, and loads Open-Meteo's modelled hourly weather at the LKP from then until now (temperatures, feels-like, precipitation, snow, wind, hours of darkness). Returns the time missing and the weather summary. null clears it.",
+    input_schema: obj(
+      {
+        last_seen: {
+          type: ["string", "null"],
+          description: "Local time at the LKP, e.g. 2026-07-04T14:30. null clears it.",
+        },
+      },
+      ["last_seen"],
+    ),
+  },
+  {
     name: "run_simulation",
     description:
       "Run the Monte Carlo movement simulation from the last known point with the current profile, direction and settings, wait for it to finish (a few seconds), and return the ranked hotspots and summary statistics. Experimental: the movement rules are unvalidated estimates.",
@@ -242,9 +263,14 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "show_panel",
     description:
-      "Open part of the interface for the user: the simulation panel, the behavior details dialog (ring statistics), the markers dialog (coordinates), or the export dialog (GPX/KML download).",
+      "Open part of the interface for the user: the simulation panel, the search stats panel (time missing and weather), the behavior details dialog (ring statistics), the markers dialog (coordinates), or the export dialog (GPX/KML download).",
     input_schema: obj(
-      { panel: { type: "string", enum: ["simulation", "behavior_details", "markers", "export"] } },
+      {
+        panel: {
+          type: "string",
+          enum: ["simulation", "search_stats", "behavior_details", "markers", "export"],
+        },
+      },
       ["panel"],
     ),
   },

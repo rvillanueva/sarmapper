@@ -15,6 +15,14 @@ export interface ProjectMapState {
   center?: UrlLngLat;
 }
 
+/** Facts about the search beside the map. */
+export interface ProjectSearchStats {
+  /** Local time at the last known point the subject was last seen, "YYYY-MM-DDTHH:mm". */
+  missingSince?: string;
+  /** The LKP's IANA time zone, once known, so times read right before weather loads. */
+  timeZone?: string;
+}
+
 export interface Project {
   id: string;
   title: string;
@@ -25,6 +33,7 @@ export interface Project {
   history: Anthropic.Beta.BetaMessageParam[];
   items: ChatItem[];
   map: ProjectMapState;
+  stats?: ProjectSearchStats;
 }
 
 export type ProjectSummary = Pick<Project, "id" | "title" | "createdAt" | "updatedAt">;
@@ -117,7 +126,12 @@ export function newProject(options: NewProjectOptions = {}): Project {
 
 /** Whether a project has anything worth keeping: a conversation or a planning point. */
 export function hasContent(project: Project): boolean {
-  return project.items.length > 0 || Boolean(project.pendingPrompt) || Boolean(project.map.ipp);
+  return (
+    project.items.length > 0 ||
+    Boolean(project.pendingPrompt) ||
+    Boolean(project.map.ipp) ||
+    Boolean(project.stats?.missingSince)
+  );
 }
 
 export function createProject(options: NewProjectOptions = {}): Project {

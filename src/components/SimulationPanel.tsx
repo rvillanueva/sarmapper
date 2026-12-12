@@ -30,7 +30,7 @@ export default function SimulationPanel() {
         onClick={() => setOpen(true)}
         aria-label="Open movement simulation"
         title="Movement simulation (experimental)"
-        className={`flex items-center justify-center h-8 w-8 ${cardClass} text-charcoal hover:text-ink cursor-pointer transition-colors ${
+        className={`flex shrink-0 items-center justify-center h-8 w-8 ${cardClass} text-charcoal hover:text-ink cursor-pointer transition-colors ${
           s.result ? "text-orange-brand" : ""
         }`}
       >

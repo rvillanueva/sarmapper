@@ -8,18 +8,22 @@ export type ModalType = "markers" | "behavior" | "export" | "about" | null;
 interface UiState {
   activeModal: ModalType;
   simulationPanelOpen: boolean;
+  statsPanelOpen: boolean;
   mapStyleId: MapStyleId;
   setActiveModal: (modal: ModalType) => void;
   setSimulationPanelOpen: (open: boolean) => void;
+  setStatsPanelOpen: (open: boolean) => void;
   setMapStyle: (id: MapStyleId) => void;
 }
 
 export const useUiStore = create<UiState>((set) => ({
   activeModal: null,
   simulationPanelOpen: false,
+  statsPanelOpen: false,
   mapStyleId: DEFAULT_MAP_STYLE.id,
   setActiveModal: (activeModal) => set({ activeModal }),
   setSimulationPanelOpen: (simulationPanelOpen) => set({ simulationPanelOpen }),
+  setStatsPanelOpen: (statsPanelOpen) => set({ statsPanelOpen }),
   setMapStyle: (id) => {
     const style = MAP_STYLES.find((s) => s.id === id);
     if (!style) return;
