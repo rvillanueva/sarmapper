@@ -129,7 +129,7 @@ export default function Navbar({
               src="/sarmapper-wordmark.svg"
               alt=""
               aria-hidden="true"
-              className="h-[15px] w-auto"
+              className="h-[16px] w-auto"
             />
           </a>
         </h1>

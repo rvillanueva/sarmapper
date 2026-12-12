@@ -100,7 +100,7 @@ export default function IncidentsPage() {
               src="/sarmapper-wordmark-caps.svg"
               alt=""
               aria-hidden="true"
-              className="h-[15px] w-auto"
+              className="h-[16px] w-auto"
             />
           </Link>
         </h1>
