@@ -13,7 +13,7 @@ test("markers can be added and designated as the IPP and direction of travel", a
   await page.getByRole("button", { name: "Open map objects" }).click();
   const panel = page.getByRole("region", { name: "Map objects" });
   await expect(panel.getByRole("listitem")).toHaveCount(1);
-  await expect(panel.getByRole("listitem").getByTitle("IPP / LKP")).toBeVisible();
+  await expect(panel.getByRole("listitem")).toContainText("IPP");
 
   // Add a marker at the map center and name it.
   await panel.getByRole("button", { name: "Marker", exact: true }).click();
@@ -23,8 +23,8 @@ test("markers can be added and designated as the IPP and direction of travel", a
   await expect(page.locator(".object-marker-label", { hasText: "Summit" })).toBeAttached();
 
   // The subject was heading for it.
-  await panel.getByRole("button", { name: "Heading toward" }).click();
-  await expect(panel.getByText(/toward/)).toBeVisible();
+  await panel.getByRole("radio", { name: "Heading to" }).click();
+  await expect(panel.getByRole("radio", { name: "Heading to" })).toBeChecked();
   await expect(page.locator(".object-marker.travel-target")).toHaveCount(1);
   await expect(page.locator(".destination-marker")).toHaveCount(1);
   await expect
@@ -32,7 +32,8 @@ test("markers can be added and designated as the IPP and direction of travel", a
     .toBe("toward");
 
   // Making it the IPP instead keeps the heading as a bearing.
-  await panel.getByRole("button", { name: "Set as IPP" }).click();
+  await panel.getByRole("radio", { name: "IPP / LKP" }).click();
+  await expect(panel.getByLabel("Direction of travel bearing in degrees")).not.toHaveValue("");
   await expect(page.locator(".object-marker-label", { hasText: "Summit" }).locator("..")).toHaveClass(
     /ipp-marker/,
   );
@@ -46,10 +47,12 @@ test("markers can be added and designated as the IPP and direction of travel", a
   expect(saved.map.objects).toHaveLength(2);
 
   // Deleting the IPP clears the setup but keeps the other marker.
-  await panel.getByRole("button", { name: "Delete" }).click();
+  await panel.getByRole("button", { name: "Delete marker" }).click();
   await expect(page.locator(".object-marker")).toHaveCount(1);
   await expect(page.locator(".destination-marker")).toHaveCount(0);
-  await expect(panel.getByText("Not set. Designate a marker below.")).toBeVisible();
+  // Back on the list, with one marker left and no IPP.
+  await expect(panel.getByRole("listitem")).toHaveCount(1);
+  await expect(panel.getByText("No IPP set. Open a marker to make it the IPP.")).toBeVisible();
 });
 
 test("the context menu adds a marker where it was opened", async ({ page }) => {

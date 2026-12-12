@@ -2,8 +2,6 @@ import { Dialog } from "@base-ui/react/dialog";
 import { Tooltip } from "@base-ui/react/tooltip";
 import Link from "next/link";
 import {
-  MapPin,
-  BarChart3,
   Database,
   Download,
   Info,
@@ -13,7 +11,7 @@ import {
   Map as MapIcon,
 } from "lucide-react";
 import { useAppStore } from "../store/appStore";
-import { useUiStore, type ModalType } from "../store/uiStore";
+import type { ModalType } from "../store/uiStore";
 import { useProjectStore } from "../store/projectStore";
 import BehaviorProfiles from "../services/statistics/StatisticalBehaviorProfiles";
 import { downloadGPX, downloadKML } from "../actions/downloadActions";
@@ -43,8 +41,6 @@ interface NavbarProps {
 }
 
 const navItems = [
-  { id: "objects" as const, label: "Map objects", icon: MapPin },
-  { id: "behavior" as const, label: "Behavior", icon: BarChart3 },
   { id: "export" as const, label: "Export", icon: Download },
   { id: "about" as const, label: "About", icon: Info },
 ];
@@ -88,18 +84,9 @@ export default function Navbar({
 }: NavbarProps) {
   const behavior = useAppStore((s) => s.behavior);
   const title = useProjectStore((s) => s.title);
-  const objectsPanelOpen = useUiStore((s) => s.objectsPanelOpen);
-  const setObjectsPanelOpen = useUiStore((s) => s.setObjectsPanelOpen);
 
   const profiles = new BehaviorProfiles().getProfiles();
 
-  const openItem = (id: (typeof navItems)[number]["id"]) => {
-    if (id !== "objects") return setActiveModal(id);
-    // Map objects open in a panel on the map, not a dialog.
-    const open = !objectsPanelOpen || mobileView !== "map";
-    setObjectsPanelOpen(open);
-    if (open) setMobileView("map");
-  };
   const closeModal = () => setActiveModal(null);
 
   function handleOpenChange(open: boolean) {
@@ -163,12 +150,11 @@ export default function Navbar({
               ))}
             </div>
             {navItems.map(({ id, label, icon: Icon }) => {
-              const active = id === "objects" ? objectsPanelOpen : activeModal === id;
+              const active = activeModal === id;
               return (
                 <Tooltip.Root key={id}>
                   <Tooltip.Trigger
-                    onClick={() => openItem(id)}
-                    aria-pressed={id === "objects" ? objectsPanelOpen : undefined}
+                    onClick={() => setActiveModal(id)}
                     className={`flex items-center justify-center h-8 w-8 rounded-md transition-colors duration-150 cursor-pointer ${
                       active
                         ? "bg-silver-light text-ink"

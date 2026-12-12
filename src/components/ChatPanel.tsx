@@ -235,8 +235,8 @@ export default function ChatPanel() {
                       if you know which way they went.
                     </li>
                     <li>
-                      Choose the subject profile under{" "}
-                      <strong className="font-medium text-ink">Behavior</strong> in the top bar.
+                      Choose the subject profile from the profile badge at the bottom right of
+                      the map.
                     </li>
                   </ol>
                 </>
