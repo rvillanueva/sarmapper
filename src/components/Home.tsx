@@ -76,9 +76,11 @@ export default function Home() {
             aria-hidden="true"
             className="h-6 w-auto"
           />
-          <span className="text-[16px] font-semibold text-ink tracking-[-0.03em]">
-            sarmapper
-          </span>
+          <img
+            src="/sarmapper-wordmark.svg"
+            alt="SARMapper"
+            className="h-[16px] w-auto"
+          />
         </div>
         <div className="px-2">
           <a

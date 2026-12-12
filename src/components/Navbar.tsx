@@ -135,7 +135,7 @@ export default function Navbar({
               href="/searches"
               aria-label="SARMapper"
               title="All searches"
-              className="flex items-center gap-2 cursor-pointer text-[16px] font-semibold text-ink tracking-[-0.03em] no-underline"
+              className="flex items-center gap-2 cursor-pointer no-underline"
             >
               <img
                 src="/sarmapper-logo-compact.svg"
@@ -143,7 +143,12 @@ export default function Navbar({
                 aria-hidden="true"
                 className="h-6 w-auto"
               />
-              <span className="hidden sm:inline" aria-hidden="true">sarmapper</span>
+              <img
+                src="/sarmapper-wordmark.svg"
+                alt=""
+                aria-hidden="true"
+                className="hidden sm:block h-[16px] w-auto"
+              />
             </a>
           </h1>
           <span className="hidden sm:inline text-aluminum" aria-hidden>/</span>

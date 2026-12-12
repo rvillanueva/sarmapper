@@ -87,7 +87,8 @@ export default function IncidentsPage() {
         <h1 className="m-0 min-w-0">
           <Link
             href="/"
-            className="flex min-w-0 cursor-pointer items-center gap-2 text-[15px] font-semibold tracking-[-0.01em] text-ink no-underline"
+            aria-label="SARMapper"
+            className="flex min-w-0 cursor-pointer items-center gap-2 no-underline"
           >
             <img
               src="/sarmapper-logo-compact.svg"
@@ -95,7 +96,12 @@ export default function IncidentsPage() {
               aria-hidden="true"
               className="h-6 w-auto"
             />
-            <span className="truncate">SAR Mapper</span>
+            <img
+              src="/sarmapper-wordmark-caps.svg"
+              alt=""
+              aria-hidden="true"
+              className="h-[16px] w-auto"
+            />
           </Link>
         </h1>
         {/* A full page load: the planning map reads its state from the URL on load. */}
