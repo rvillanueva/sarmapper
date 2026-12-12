@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Info, X } from "lucide-react";
 import { useSimulationStore } from "../store/simulationStore";
-import { CONTAINMENT_COLOR, CONTAINMENT_COLOR_DARK, SEGMENT_COLOR } from "../services/simulation/SimulationLayer";
+import { ASSIGNMENT_COLOR, CONTAINMENT_COLOR, CONTAINMENT_COLOR_DARK, SEGMENT_COLOR } from "../services/simulation/SimulationLayer";
 import { shadingGradient } from "./simulation/shared";
 
 const MOBILE_QUERY = "(max-width: 720px)";
@@ -17,6 +17,7 @@ export default function Legend() {
   const simulationShown = useSimulationStore((s) => s.result != null);
   const simulationMode = useSimulationStore((s) => s.mode);
   const showContours = useSimulationStore((s) => s.showContours);
+  const hasAssignments = useSimulationStore((s) => (s.result?.assignments.length ?? 0) > 0);
 
   useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return;
@@ -127,6 +128,14 @@ export default function Legend() {
                   <span className="w-full rounded-full" style={{ borderTop: `3px solid ${SEGMENT_COLOR}` }} />
                 </span>
                 Ranked trail segment
+              </li>
+            )}
+            {simulationShown && simulationMode === "final" && hasAssignments && (
+              <li className={itemClass}>
+                <span aria-hidden className={swatchClass}>
+                  <span className="w-full" style={{ borderTop: `1.5px dashed ${ASSIGNMENT_COLOR}` }} />
+                </span>
+                Suggested search assignment
               </li>
             )}
           </ul>

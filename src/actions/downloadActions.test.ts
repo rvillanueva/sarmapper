@@ -103,6 +103,23 @@ describe("toGeoJSON", () => {
     );
     expect(direction).toHaveLength(0);
   });
+
+  it("adds suggested search assignments as named routes", () => {
+    const route = {
+      rank: 1,
+      names: ["Mirror Lake Trail"],
+      lengthKm: 3.2,
+      hours: 2.4,
+      start: "road" as const,
+      endsAtRoad: false,
+      coordinates: [[-122.42, 37.77], [-122.41, 37.78]] as [number, number][],
+    };
+    const result = toGeoJSON(makeState(false), behavior, [route]);
+    const last = result.features[result.features.length - 1];
+    expect(last.geometry).toEqual({ type: "LineString", coordinates: route.coordinates });
+    expect(last.properties.name).toBe("A1 Mirror Lake Trail");
+    expect(last.properties.desc).toContain("3.2 km from a road");
+  });
 });
 
 function setStore(includeDirection: boolean) {

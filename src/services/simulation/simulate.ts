@@ -4,6 +4,7 @@ import { containmentThresholds, gaussianBlur } from './density';
 import { traceLevels, type Polygon } from './contours';
 import { getMovementProfile, withOverrides, type ProfileOverrides, type StrategyId } from './strategies';
 import { RouteKind } from './TrailNetwork';
+import { assignmentHours, planAssignments } from './assignments';
 import type { LngLatLike } from './projection';
 
 /** Everything needed to run one simulation; plain data, so it can go to a worker. */
@@ -63,6 +64,33 @@ export interface SimulationTrailSegment {
   coordinates: [number, number][];
 }
 
+/**
+ * A suggested hasty-team route along the trail network (A1, A2, ...): from
+ * the IPP or a road, along the trail segments where the most simulated
+ * subjects ended, sized for one team in one operational period.
+ */
+export interface SimulationAssignment {
+  rank: number;
+  /** Share of simulated subjects who ended on or beside the trail it sweeps. */
+  probability: number;
+  /** Walked length, one way (km). */
+  lengthKm: number;
+  /** Ascent along the route, one way (m). */
+  climbM: number;
+  /** Estimated hours at hasty pace: out and back, or one way if it ends on a road. */
+  hours: number;
+  /** Trail names along the route, in order, without repeats. */
+  names: string[];
+  start: 'ipp' | 'road';
+  endsAtRoad: boolean;
+  /** Ranks of the listed trail segments (T1, T2, ...) this route is first to sweep. */
+  segmentRanks: number[];
+  /** Where the team sets off. */
+  lng: number;
+  lat: number;
+  coordinates: [number, number][];
+}
+
 /** Segments holding less than this share of subjects are not reported. */
 const MIN_SEGMENT_PROBABILITY = 0.005;
 const MAX_SEGMENTS = 25;
@@ -87,6 +115,8 @@ export interface SimulationOutput {
   contours: SimulationContour[];
   /** Ranked trail and road segments (empty without a route network). */
   trailSegments: SimulationTrailSegment[];
+  /** Suggested hasty-team routes (empty without a trail network). */
+  assignments: SimulationAssignment[];
   tracks: { strategy: StrategyId; onRoute: boolean; coordinates: [number, number][] }[];
   stats: SimulationStats;
   terrain: { hasElevation: boolean; trailCells: number; roadCells: number; waterCells: number; streamCells: number };
@@ -223,6 +253,7 @@ export function simulateOnTerrain(
   });
 
   const trailSegments: SimulationTrailSegment[] = [];
+  const assignments: SimulationAssignment[] = [];
   const net = terrain.network;
   if (net && result.segmentDensity) {
     const order = Array.from(result.segmentDensity.keys())
@@ -243,6 +274,33 @@ export function simulateOnTerrain(
         lng,
         lat,
         coordinates: pts.map(([x, y]) => toLngLat(x, y)),
+      });
+    });
+
+    const segmentRank = new Map(order.map((i, r) => [i, r + 1]));
+    planAssignments(net, result.segmentDensity).forEach((a, r) => {
+      const names: string[] = [];
+      for (const s of a.segments) {
+        const name = net.segments[s].name;
+        if (name && !names.includes(name)) names.push(name);
+      }
+      const [lng, lat] = toLngLat(a.points[0][0], a.points[0][1]);
+      assignments.push({
+        rank: r + 1,
+        probability: a.probability,
+        lengthKm: a.lengthM / 1000,
+        climbM: a.climbM,
+        hours: assignmentHours(a),
+        names,
+        start: a.start,
+        endsAtRoad: a.endsAtRoad,
+        segmentRanks: a.swept
+          .map(s => segmentRank.get(s))
+          .filter((x): x is number => x != null)
+          .sort((x, y) => x - y),
+        lng,
+        lat,
+        coordinates: a.points.map(([x, y]) => toLngLat(x, y)),
       });
     });
   }
@@ -270,6 +328,7 @@ export function simulateOnTerrain(
     },
     contours,
     trailSegments,
+    assignments,
     tracks: result.tracks.map(t => ({
       strategy: t.strategy,
       onRoute: t.onRoute,
