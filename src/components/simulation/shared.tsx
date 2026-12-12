@@ -1,9 +1,10 @@
 import { Play, Square, Trash2 } from "lucide-react";
 import { useSimulationStore, type TrailSegmentSummary } from "../../store/simulationStore";
+import { CONTAINMENT_COLOR, CONTAINMENT_COLOR_DARK } from "../../services/simulation/SimulationLayer";
 
 export const fieldLabelClass = "text-[12px] font-medium text-slate-warm";
 
-/** Share of simulated subjects, as shown next to hotspots and segments. */
+/** Share of simulated subjects, as shown next to trail segments. */
 export function pct(p: number) {
   if (p < 0.01) return "<1%";
   return `${Math.round(p * 100)}%`;
@@ -13,10 +14,28 @@ export function segmentName(sg: Pick<TrailSegmentSummary, "name" | "kind">) {
   return sg.name ?? (sg.kind === "road" ? "Road" : "Unnamed trail");
 }
 
-export function HotspotBadge({ rank }: { rank: number }) {
+/**
+ * The two simulated contours, in output order. Deliberately named without
+ * percentages: the movement model is unvalidated, so they aren't quoted as
+ * probabilities.
+ */
+export const CONTOURS = [
+  { name: "Core", description: "Where simulated subjects concentrated most" },
+  { name: "Extent", description: "Where nearly all simulated subjects ended" },
+] as const;
+
+/** Line sample matching how each contour is drawn on the map. */
+export function ContourSwatch({ index }: { index: number }) {
   return (
-    <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-ink text-white text-[10px] font-semibold">
-      {rank}
+    <span aria-hidden className="inline-flex w-5 shrink-0 items-center">
+      <span
+        className="w-full"
+        style={
+          index === 0
+            ? { borderTop: `2px solid ${CONTAINMENT_COLOR_DARK}` }
+            : { borderTop: `1.5px dashed ${CONTAINMENT_COLOR}` }
+        }
+      />
     </span>
   );
 }

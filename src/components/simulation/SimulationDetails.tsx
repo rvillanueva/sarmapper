@@ -6,7 +6,8 @@ import { STRATEGIES, type StrategyId } from "../../services/simulation/strategie
 import { SEGMENT_COLOR, STRATEGY_COLORS } from "../../services/simulation/SimulationLayer";
 import type { DepartureCause } from "../../services/simulation/engine";
 import {
-  HotspotBadge,
+  CONTOURS,
+  ContourSwatch,
   ModeToggle,
   RunControls,
   SegmentBadge,
@@ -36,8 +37,8 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /**
- * Side sheet for working with the simulation in depth: its inputs, every
- * ranked hotspot and trail segment, and how the run compares with the
+ * Side sheet for working with the simulation in depth: its inputs, the
+ * simulated areas, every ranked trail segment, and how the run compares with the
  * behavior statistics. Non-modal, so the map stays usable beside it.
  */
 export default function SimulationDetails() {
@@ -178,31 +179,35 @@ export default function SimulationDetails() {
         )}
 
         {result && (
-          <Section title="Hotspots">
-            {result.hotspots.length === 0 ? (
-              <div className="text-[12px] text-slate-warm">No distinct hotspots.</div>
-            ) : (
-              <>
-                <ListHeader left="Ranked by simulated density" right="Subjects · area" />
-                <ol className="m-0 p-0 list-none space-y-0.5">
-                  {result.hotspots.map((h) => (
-                    <li key={h.rank}>
-                      <button
-                        onClick={() => s.selectHotspot(h.rank, true)}
-                        aria-pressed={s.selectedRank === h.rank}
-                        className={`w-full flex items-center gap-2 px-1.5 py-1 rounded-md cursor-pointer text-left ${
-                          s.selectedRank === h.rank ? "bg-silver-light" : "hover:bg-snow"
-                        }`}
-                      >
-                        <HotspotBadge rank={h.rank} />
-                        <span className="flex-1 text-[13px] text-ink tabular-nums">{pct(h.probability)}</span>
-                        <span className="text-[12px] text-warm-gray tabular-nums">{h.areaKm2.toFixed(1)} km²</span>
-                      </button>
-                    </li>
-                  ))}
-                </ol>
-              </>
-            )}
+          <Section title="Simulated areas">
+            <ul className="m-0 p-0 list-none space-y-0.5">
+              {result.contours.map((c, i) => (
+                <li key={c.level}>
+                  <button
+                    onClick={() => s.fitContour(i)}
+                    title="Frame it on the map"
+                    className="w-full flex items-start gap-2 px-1.5 py-1 rounded-md cursor-pointer text-left hover:bg-snow"
+                  >
+                    <span className="mt-2">
+                      <ContourSwatch index={i} />
+                    </span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-[13px] text-ink">{CONTOURS[i]?.name}</span>
+                      <span className="block text-[12px] text-slate-warm leading-snug">
+                        {CONTOURS[i]?.description}
+                        {c.pieces > 1 ? ` · in ${c.pieces} pieces` : ""}
+                      </span>
+                    </span>
+                    <span className="text-[12px] text-warm-gray tabular-nums whitespace-nowrap mt-0.5">
+                      {c.areaKm2.toFixed(1)} km²
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 mb-0 text-[11px] text-warm-gray leading-snug">
+              Shapes show where simulated subjects went, not the odds of finding the subject there.
+            </p>
           </Section>
         )}
 

@@ -51,7 +51,7 @@ export const toolInputSchemas = {
     lat: lat.optional(),
     lng: lng.optional(),
     zoom: z.number().min(0).max(22).optional(),
-    fit: z.enum(["search_area", "hotspots"]).optional(),
+    fit: z.enum(["search_area", "simulation_core", "simulation_extent"]).optional(),
   }),
   set_map_style: z.object({ style: z.enum(styleIds) }),
   configure_simulation: z.object({
@@ -68,7 +68,7 @@ export const toolInputSchemas = {
   }),
   run_simulation: z.object({}),
   clear_simulation: z.object({}),
-  select_hotspot: z.object({ rank: z.number().int().min(1).nullable() }),
+  select_trail_segment: z.object({ rank: z.number().int().min(1).nullable() }),
   show_panel: z.object({
     panel: z.enum(["simulation", "behavior_details", "markers", "export"]),
   }),
@@ -93,7 +93,7 @@ export const TOOL_LABELS: Record<ToolName, string> = {
   configure_simulation: "Configure simulation",
   run_simulation: "Run simulation",
   clear_simulation: "Clear simulation",
-  select_hotspot: "Select hotspot",
+  select_trail_segment: "Select trail segment",
   show_panel: "Open panel",
 };
 
@@ -182,12 +182,12 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "set_map_view",
     description:
-      "Move the map. Either fly to a center (lat, lng, optional zoom), or fit the view: 'search_area' frames the outermost distance ring around the last known point, 'hotspots' frames the simulation hotspots.",
+      "Move the map. Either fly to a center (lat, lng, optional zoom), or fit the view: 'search_area' frames the outermost distance ring around the last known point, 'simulation_core' and 'simulation_extent' frame the simulation's core or extent contour.",
     input_schema: obj({
       lat: latProp,
       lng: lngProp,
       zoom: { type: "number", description: "Zoom level, 0 (world) to 22. About 10 shows a 50 km area, 14 a 3 km area." },
-      fit: { type: "string", enum: ["search_area", "hotspots"] },
+      fit: { type: "string", enum: ["search_area", "simulation_core", "simulation_extent"] },
     }),
   },
   {
@@ -225,7 +225,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "run_simulation",
     description:
-      "Run the Monte Carlo movement simulation from the last known point with the current profile, direction and settings, wait for it to finish (a few seconds), and return the ranked hotspots and summary statistics. Experimental: the movement rules are unvalidated estimates.",
+      "Run the Monte Carlo movement simulation from the last known point with the current profile, direction and settings, wait for it to finish (a few seconds), and return the simulated core and extent areas, ranked trail segments and summary statistics. Experimental: the movement rules are unvalidated estimates.",
     input_schema: obj({}),
   },
   {
@@ -234,9 +234,9 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
     input_schema: obj({}),
   },
   {
-    name: "select_hotspot",
+    name: "select_trail_segment",
     description:
-      "Highlight a simulation hotspot by rank on the map and in the panel, and fly to it. null clears the selection.",
+      "Highlight a ranked simulation trail segment (T1, T2, ...) by its rank number on the map and in the panel, and fly to it. null clears the selection.",
     input_schema: obj({ rank: { type: ["integer", "null"] } }, ["rank"]),
   },
   {

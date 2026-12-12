@@ -8,8 +8,6 @@ export type SimulationDisplayMode = 'final' | 'paths';
 export interface SimulationDisplayOptions {
   mode: SimulationDisplayMode;
   showTracks: boolean;
-  /** Rank of the hotspot whose outline is highlighted. */
-  selectedRank: number | null;
   /** Rank of the trail segment that is highlighted. */
   selectedSegment: number | null;
 }
@@ -88,25 +86,19 @@ const IDS = {
   containmentCasing: 'sim-containment-casing',
   containmentLine: 'sim-containment-line',
   containmentLineOuter: 'sim-containment-line-outer',
-  hotspotPolys: 'sim-hotspot-polys',
-  hotspotOutline: 'sim-hotspot-outline',
-  hotspotOutlineFaint: 'sim-hotspot-outline-faint',
   tracks: 'sim-tracks',
-  badges: 'sim-badges',
-  badgeLayer: 'sim-badge-layer',
   segments: 'sim-trail-segments',
   segmentCasing: 'sim-trail-segment-casing',
   segmentLine: 'sim-trail-segment-line',
   segmentSelected: 'sim-trail-segment-selected',
   segmentLabels: 'sim-trail-segment-labels',
 };
-const BADGE_IMAGE = 'sim-badge';
 const LAYER_IDS = [
   IDS.segmentLabels, IDS.segmentSelected, IDS.segmentLine, IDS.segmentCasing,
-  IDS.badgeLayer, IDS.tracks, IDS.hotspotOutline, IDS.hotspotOutlineFaint,
+  IDS.tracks,
   IDS.containmentLineOuter, IDS.containmentLine, IDS.containmentCasing, IDS.containmentFill, IDS.corridors,
 ];
-const SOURCE_IDS = [IDS.segments, IDS.badges, IDS.tracks, IDS.hotspotPolys, IDS.containment, IDS.corridors];
+const SOURCE_IDS = [IDS.segments, IDS.tracks, IDS.containment, IDS.corridors];
 
 /**
  * The basemap layer to insert data layers beneath: the first road/trail
@@ -121,43 +113,14 @@ function findBeforeId(map: MapboxGL.Map): string | undefined {
   return layers.find(l => !own(l.id) && l.type === 'symbol')?.id;
 }
 
-/** Dark numbered badge (the number is drawn by the symbol layer). */
-function badgeImage(size = 44) {
-  const data = new Uint8ClampedArray(size * size * 4);
-  const c = size / 2;
-  const outer = size / 2 - 1;
-  const inner = outer - 4;
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const d = Math.hypot(x + 0.5 - c, y + 0.5 - c);
-      const i = (y * size + x) * 4;
-      const aOuter = Math.max(0, Math.min(1, outer - d + 0.5));
-      if (aOuter <= 0) continue;
-      const isInk = d <= inner;
-      const aInner = Math.max(0, Math.min(1, inner - d + 0.5));
-      const r = isInk ? 26 : 255;
-      const g = isInk ? 24 : 255;
-      const b = isInk ? 22 : 255;
-      // Blend ink into the white ring at the inner edge.
-      const t = isInk ? aInner : 0;
-      data[i] = Math.round(r * t + 255 * (1 - t));
-      data[i + 1] = Math.round(g * t + 255 * (1 - t));
-      data[i + 2] = Math.round(b * t + 255 * (1 - t));
-      data[i + 3] = Math.round(255 * aOuter);
-    }
-  }
-  return { width: size, height: size, data };
-}
-
 /** Draws a SimulationOutput onto a Mapbox map and redraws after style changes. */
 export default class SimulationLayer {
   private map: MapboxGL.Map | null = null;
   private output: SimulationOutput | null = null;
-  private options: SimulationDisplayOptions = { mode: 'final', showTracks: false, selectedRank: null, selectedSegment: null };
+  private options: SimulationDisplayOptions = { mode: 'final', showTracks: false, selectedSegment: null };
   private corridorUrl: string | null = null;
   private waitingForStyle = false;
   private popup: MapboxGL.Popup | null = null;
-  private onSelect: ((rank: number) => void) | null = null;
   private onSelectSegment: ((rank: number) => void) | null = null;
 
   addTo(map: MapboxGL.Map) {
@@ -169,11 +132,6 @@ export default class SimulationLayer {
     return this.output != null;
   }
 
-  /** Called when a hotspot badge on the map is clicked. */
-  setOnSelect(fn: ((rank: number) => void) | null) {
-    this.onSelect = fn;
-  }
-
   /** Called when a trail segment on the map is clicked. */
   setOnSelectSegment(fn: ((rank: number) => void) | null) {
     this.onSelectSegment = fn;
@@ -182,15 +140,14 @@ export default class SimulationLayer {
   setOutput(output: SimulationOutput | null) {
     this.output = output;
     this.corridorUrl = null;
-    this.options.selectedRank = null;
     this.options.selectedSegment = null;
     this.render();
   }
 
   setOptions(options: Partial<SimulationDisplayOptions>) {
-    const onlySelection = Object.keys(options).every(k => k === 'selectedRank' || k === 'selectedSegment');
+    const onlySelection = Object.keys(options).every(k => k === 'selectedSegment');
     this.options = { ...this.options, ...options };
-    if (onlySelection && this.map?.getLayer(IDS.hotspotOutline)) this.applySelection();
+    if (onlySelection && this.map?.getLayer(IDS.segmentSelected)) this.applySelection();
     else this.render();
   }
 
@@ -229,7 +186,6 @@ export default class SimulationLayer {
       });
     } else {
       this.addContainment(out, add);
-      this.addHotspotOutlines(out, add);
       this.addTrailSegments(out, add);
     }
 
@@ -254,7 +210,6 @@ export default class SimulationLayer {
       });
     }
 
-    this.addBadges(out, add);
     this.applySelection();
   }
 
@@ -264,7 +219,7 @@ export default class SimulationLayer {
     // Nested regions stack, so the fill deepens toward the most likely area.
     // It stays faint when zoomed out, where the lines carry the information.
     const levelOpacity = (scale: number): MapboxGL.ExpressionSpecification =>
-      ['match', ['get', 'level'], 50, 0.14 * scale, 75, 0.09 * scale, 0.06 * scale];
+      ['match', ['get', 'level'], 50, 0.14 * scale, 0.06 * scale];
     add({
       id: IDS.containmentFill,
       type: 'fill',
@@ -292,7 +247,7 @@ export default class SimulationLayer {
       },
       filter: ['!=', ['get', 'level'], 95],
     });
-    // The outermost (95%) line is dashed; dasharray isn't data-driven, hence a separate layer.
+    // The outer extent is dashed; dasharray isn't data-driven, hence a separate layer.
     add({
       id: IDS.containmentLineOuter,
       type: 'line',
@@ -301,26 +256,6 @@ export default class SimulationLayer {
       paint: { 'line-color': CONTAINMENT_COLOR, 'line-width': 1.25, 'line-dasharray': [3, 2] },
       filter: ['==', ['get', 'level'], 95],
     });
-  }
-
-  private addHotspotOutlines(out: SimulationOutput, add: (l: Parameters<MapboxGL.Map['addLayer']>[0], top?: boolean) => void) {
-    this.map!.addSource(IDS.hotspotPolys, { type: 'geojson', data: out.hotspotPolygons as GeoJSON.FeatureCollection });
-    // Unselected hotspots only get a faint outline, and only when zoomed in.
-    add({
-      id: IDS.hotspotOutlineFaint,
-      type: 'line',
-      source: IDS.hotspotPolys,
-      minzoom: 12,
-      paint: { 'line-color': INK, 'line-width': 1, 'line-opacity': 0.35, 'line-dasharray': [2, 2] },
-    });
-    add({
-      id: IDS.hotspotOutline,
-      type: 'line',
-      source: IDS.hotspotPolys,
-      layout: { 'line-join': 'round' },
-      paint: { 'line-color': INK, 'line-width': 2.5, 'line-opacity': 0.9 },
-      filter: ['==', ['get', 'rank'], -1],
-    }, true);
   }
 
   /**
@@ -392,79 +327,15 @@ export default class SimulationLayer {
     }, true);
   }
 
-  private addBadges(out: SimulationOutput, add: (l: Parameters<MapboxGL.Map['addLayer']>[0], top?: boolean) => void) {
-    if (!out.hotspots.length) return;
-    const map = this.map!;
-    if (!map.hasImage(BADGE_IMAGE)) map.addImage(BADGE_IMAGE, badgeImage(), { pixelRatio: 2 });
-    map.addSource(IDS.badges, {
-      type: 'geojson',
-      data: {
-        type: 'FeatureCollection',
-        features: out.hotspots.map(h => ({
-          type: 'Feature',
-          properties: { rank: h.rank, areaKm2: h.areaKm2, nearIpp: h.nearIpp },
-          geometry: { type: 'Point', coordinates: [h.lng, h.lat] },
-        })),
-      },
-    });
-    // Symbols (not circles) so overlapping badges collide; rank 1 wins.
-    add({
-      id: IDS.badgeLayer,
-      type: 'symbol',
-      source: IDS.badges,
-      layout: {
-        'icon-image': BADGE_IMAGE,
-        // A hotspot on the IPP would sit under the IPP marker: nudge it up-right.
-        'icon-offset': ['case', ['get', 'nearIpp'], ['literal', [18, -18]], ['literal', [0, 0]]],
-        'text-offset': ['case', ['get', 'nearIpp'], ['literal', [18 / 11, -18 / 11]], ['literal', [0, 0]]],
-        'text-field': ['to-string', ['get', 'rank']],
-        'text-font': ['Open Sans Bold', 'Arial Unicode MS Bold'],
-        'text-size': 11,
-        'symbol-sort-key': ['get', 'rank'],
-        'icon-allow-overlap': false,
-        'text-allow-overlap': false,
-        'icon-padding': 2,
-      },
-      paint: { 'text-color': '#ffffff' },
-    }, true);
-  }
-
   private applySelection() {
     const map = this.map;
     if (!map) return;
-    const rank = this.options.selectedRank ?? -1;
-    if (map.getLayer(IDS.hotspotOutline)) map.setFilter(IDS.hotspotOutline, ['==', ['get', 'rank'], rank]);
-    if (map.getLayer(IDS.hotspotOutlineFaint)) map.setFilter(IDS.hotspotOutlineFaint, ['!=', ['get', 'rank'], rank]);
     const segment = this.options.selectedSegment ?? -1;
     if (map.getLayer(IDS.segmentSelected)) map.setFilter(IDS.segmentSelected, ['==', ['get', 'rank'], segment]);
   }
 
-  /** Hover popups and click-to-select on badges. Layer-scoped handlers survive style changes. */
+  /** Hover popups and click-to-select on trail segments. Layer-scoped handlers survive style changes. */
   private attachInteractions(map: MapboxGL.Map) {
-    map.on('mouseenter', IDS.badgeLayer, e => {
-      map.getCanvas().style.cursor = 'pointer';
-      const f = e.features?.[0];
-      if (!f) return;
-      const { rank, areaKm2 } = f.properties as { rank: number; areaKm2: number };
-      this.popup?.remove();
-      this.popup = new mapboxgl.Popup({ closeButton: false, offset: 14, className: 'sim-hotspot-popup' })
-        .setLngLat((f.geometry as GeoJSON.Point).coordinates as [number, number])
-        .setHTML(
-          `<div style="font:12px/1.3 var(--font-sans, sans-serif)"><strong>Hotspot ${rank}</strong><br/>` +
-          `Simulated cluster · ${Number(areaKm2).toFixed(1)} km²</div>`,
-        )
-        .addTo(map);
-    });
-    map.on('mouseleave', IDS.badgeLayer, () => {
-      map.getCanvas().style.cursor = '';
-      this.popup?.remove();
-      this.popup = null;
-    });
-    map.on('click', IDS.badgeLayer, e => {
-      const rank = Number(e.features?.[0]?.properties?.rank);
-      if (rank && this.onSelect) this.onSelect(rank);
-    });
-
     map.on('mouseenter', IDS.segmentLine, e => {
       map.getCanvas().style.cursor = 'pointer';
       const f = e.features?.[0];
@@ -472,7 +343,7 @@ export default class SimulationLayer {
       const { rank, lengthKm, name, kind } = f.properties as { rank: number; lengthKm: number; name: string; kind: string };
       this.popup?.remove();
       const title = name ? escapeHtml(name) : kind === 'road' ? 'Road' : 'Trail';
-      this.popup = new mapboxgl.Popup({ closeButton: false, offset: 10, className: 'sim-hotspot-popup' })
+      this.popup = new mapboxgl.Popup({ closeButton: false, offset: 10, className: 'sim-popup' })
         .setLngLat(e.lngLat)
         .setHTML(
           `<div style="font:12px/1.3 var(--font-sans, sans-serif)"><strong>Trail segment T${rank}</strong><br/>` +

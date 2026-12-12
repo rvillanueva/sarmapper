@@ -4,7 +4,8 @@ import { useSimulationStore } from "../store/simulationStore";
 import { useUiStore } from "../store/uiStore";
 import { SEGMENT_COLOR } from "../services/simulation/SimulationLayer";
 import {
-  HotspotBadge,
+  CONTOURS,
+  ContourSwatch,
   ModeToggle,
   RunControls,
   SegmentBadge,
@@ -18,7 +19,8 @@ const iconButtonClass =
 
 /**
  * The simulation's overlay on the map: what's needed to read the result at a
- * glance (status, view, the lead hotspot and trail segment) and to run it.
+ * glance (status, view, the simulated core and extent, the lead trail
+ * segment) and to run it.
  * Settings, the full ranked lists and calibration live in the details sheet.
  */
 export default function SimulationPanel() {
@@ -101,7 +103,8 @@ export default function SimulationPanel() {
         {result && (
           <>
             <ModeToggle />
-            <ResultHighlights />
+            <ContourKey />
+            <TopSegment />
             <button
               onClick={() => setDetailsOpen(true)}
               className="w-full flex items-center justify-between gap-2 text-[12px] text-slate-warm hover:text-ink cursor-pointer"
@@ -147,76 +150,66 @@ function SettingsSummary({ onEdit }: { onEdit: () => void }) {
   );
 }
 
+/** Key for the two contours, with their areas; clicking one frames it. */
+function ContourKey() {
+  const contours = useSimulationStore((s) => s.result?.contours ?? []);
+  const mode = useSimulationStore((s) => s.mode);
+  const fitContour = useSimulationStore((s) => s.fitContour);
+  if (mode !== "final" || contours.length === 0) return null;
+  return (
+    <div className="grid grid-cols-2 gap-1">
+      {contours.map((c, i) => (
+        <button
+          key={c.level}
+          onClick={() => fitContour(i)}
+          title={`${CONTOURS[i]?.description}. Click to frame it on the map.`}
+          className="flex items-center gap-1.5 px-1.5 py-1 rounded-md hover:bg-snow cursor-pointer text-left min-w-0"
+        >
+          <ContourSwatch index={i} />
+          <span className="text-[12px] text-charcoal">{CONTOURS[i]?.name}</span>
+          <span className="ml-auto text-[12px] text-warm-gray tabular-nums whitespace-nowrap">
+            {c.areaKm2 < 10 ? c.areaKm2.toFixed(1) : Math.round(c.areaKm2)} km²
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /**
- * The selected (or top-ranked) hotspot and trail segment, with arrows to step
- * through the rest without opening the full lists.
+ * The selected (or top-ranked) trail segment, with arrows to step through
+ * the rest without opening the full list.
  */
-function ResultHighlights() {
-  const result = useSimulationStore((s) => s.result)!;
-  const selectedRank = useSimulationStore((s) => s.selectedRank);
+function TopSegment() {
+  const trailSegments = useSimulationStore((s) => s.result?.trailSegments ?? []);
   const selectedSegment = useSimulationStore((s) => s.selectedSegment);
-  const selectHotspot = useSimulationStore((s) => s.selectHotspot);
   const selectSegment = useSimulationStore((s) => s.selectSegment);
+  if (trailSegments.length === 0) return null;
 
-  const { hotspots, trailSegments } = result;
-  if (hotspots.length === 0 && trailSegments.length === 0) {
-    return <div className="text-[12px] text-slate-warm">No distinct hotspots.</div>;
-  }
-
-  const hIndex = Math.max(0, hotspots.findIndex((h) => h.rank === selectedRank));
-  const h = hotspots[hIndex];
   const tIndex = Math.max(0, trailSegments.findIndex((t) => t.rank === selectedSegment));
   const t = trailSegments[tIndex];
-
   return (
-    <div className="space-y-1.5">
-      {h && (
-        <Highlight
-          label={selectedRank === h.rank ? `Hotspot ${hIndex + 1} of ${hotspots.length}` : `Top hotspot · ${hotspots.length} total`}
-          selected={selectedRank === h.rank}
-          onSelect={() => selectHotspot(h.rank, true)}
-          onStep={
-            hotspots.length > 1
-              ? (d) => {
-                  const next = hotspots[(hIndex + d + hotspots.length) % hotspots.length];
-                  if (selectedRank !== next.rank) selectHotspot(next.rank, true);
-                }
-              : undefined
-          }
-        >
-          <HotspotBadge rank={h.rank} />
-          <span className="text-[13px] text-ink tabular-nums whitespace-nowrap">
-            {pct(h.probability)} <span className="text-[12px] text-slate-warm">of subjects</span>
-          </span>
-          <span className="ml-auto text-[12px] text-warm-gray tabular-nums whitespace-nowrap">
-            {h.areaKm2.toFixed(1)} km²
-          </span>
-        </Highlight>
-      )}
-      {t && (
-        <Highlight
-          label={
-            selectedSegment === t.rank
-              ? `Trail segment ${tIndex + 1} of ${trailSegments.length}`
-              : `Top trail segment · ${trailSegments.length} total`
-          }
-          selected={selectedSegment === t.rank}
-          onSelect={() => selectSegment(t.rank, true)}
-          onStep={
-            trailSegments.length > 1
-              ? (d) => {
-                  const next = trailSegments[(tIndex + d + trailSegments.length) % trailSegments.length];
-                  if (selectedSegment !== next.rank) selectSegment(next.rank, true);
-                }
-              : undefined
-          }
-        >
-          <SegmentBadge rank={t.rank} color={SEGMENT_COLOR} />
-          <span className="text-[13px] text-ink truncate">{segmentName(t)}</span>
-          <span className="ml-auto text-[12px] text-warm-gray tabular-nums shrink-0">{pct(t.probability)}</span>
-        </Highlight>
-      )}
-    </div>
+    <Highlight
+      label={
+        selectedSegment === t.rank
+          ? `Trail segment ${tIndex + 1} of ${trailSegments.length}`
+          : `Top trail segment · ${trailSegments.length} total`
+      }
+      selected={selectedSegment === t.rank}
+      onSelect={() => selectSegment(t.rank, true)}
+      onStep={
+        trailSegments.length > 1
+          ? (d) => {
+              const next = trailSegments[(tIndex + d + trailSegments.length) % trailSegments.length];
+              if (selectedSegment !== next.rank) selectSegment(next.rank, true);
+            }
+          : undefined
+      }
+    >
+      <SegmentBadge rank={t.rank} color={SEGMENT_COLOR} />
+      <span className="text-[13px] text-ink truncate">{segmentName(t)}</span>
+      <span className="ml-auto text-[12px] text-warm-gray tabular-nums shrink-0">{pct(t.probability)}</span>
+    </Highlight>
   );
 }
 

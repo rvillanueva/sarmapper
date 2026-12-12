@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Info, X } from "lucide-react";
 import { useSimulationStore } from "../store/simulationStore";
-import { CONTAINMENT_COLOR, CONTAINMENT_COLOR_DARK } from "../services/simulation/SimulationLayer";
+import { CONTAINMENT_COLOR, CONTAINMENT_COLOR_DARK, SEGMENT_COLOR } from "../services/simulation/SimulationLayer";
 
 const MOBILE_QUERY = "(max-width: 720px)";
 
@@ -90,20 +90,22 @@ export default function Legend() {
             {!simulationShown ? null : simulationMode === "final" ? (
               <>
                 <li className={itemClass}>
-                  <span aria-hidden className={`${swatchClass} flex-col gap-[3px]`}>
+                  <span aria-hidden className={swatchClass}>
                     <span className="w-full" style={{ borderTop: `2px solid ${CONTAINMENT_COLOR_DARK}` }} />
-                    <span className="w-full" style={{ borderTop: `1.5px solid ${CONTAINMENT_COLOR}` }} />
-                    <span className="w-full" style={{ borderTop: `1.25px dashed ${CONTAINMENT_COLOR}` }} />
                   </span>
-                  Simulated clustering (inner = denser)
+                  Simulated core
                 </li>
                 <li className={itemClass}>
                   <span aria-hidden className={swatchClass}>
-                    <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-ink text-white text-[9px] font-semibold border-2 border-white shadow-[0_0_0_1px_rgba(0,0,0,0.15)]">
-                      1
-                    </span>
+                    <span className="w-full" style={{ borderTop: `1.5px dashed ${CONTAINMENT_COLOR}` }} />
                   </span>
-                  Simulated hotspot by rank
+                  Simulated extent
+                </li>
+                <li className={itemClass}>
+                  <span aria-hidden className={swatchClass}>
+                    <span className="w-full rounded-full" style={{ borderTop: `3px solid ${SEGMENT_COLOR}` }} />
+                  </span>
+                  Ranked trail segment
                 </li>
               </>
             ) : (
