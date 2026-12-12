@@ -185,7 +185,7 @@ export default function ChatPanel() {
 
   return (
     <section aria-label="Assistant" className="flex h-full min-h-0 flex-col bg-white">
-      <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto">
+      <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
         <div className="mx-auto w-full max-w-[720px] px-4 sm:px-6 pt-6 pb-4">
           {items.length === 0 ? (
             <div className="step-in">

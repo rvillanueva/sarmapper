@@ -95,7 +95,7 @@ const Composer = forwardRef<HTMLTextAreaElement, Props>(function Composer(
           }
         }}
         placeholder={placeholder}
-        className="composer-input block w-full resize-none bg-transparent px-4 pt-3.5 pb-1 text-[15px] leading-relaxed text-ink outline-none focus-visible:outline-none placeholder:text-warm-gray max-h-60 overflow-y-hidden"
+        className="composer-input block w-full resize-none bg-transparent px-4 pt-3.5 pb-1 text-[16px] sm:text-[15px] leading-relaxed text-ink outline-none focus-visible:outline-none placeholder:text-warm-gray max-h-60 overflow-y-hidden"
       />
       <div className="flex items-center justify-end gap-2 px-3 pb-3 pt-1">
         {busy && onStop ? (

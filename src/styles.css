@@ -170,6 +170,9 @@ code,
   padding: 0.35em 0.9em 0.35em 0;
   text-align: left;
   vertical-align: top;
+  /* Keep words whole so a wide table scrolls in its wrapper instead of
+     breaking words mid-letter to fit a phone's width. */
+  overflow-wrap: normal;
 }
 .chat-md th { font-weight: 600; border-bottom-color: var(--plk-rule-strong); }
 
