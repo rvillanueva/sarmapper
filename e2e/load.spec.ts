@@ -91,3 +91,27 @@ test("a search can be set up by hand", async ({ page }) => {
   await page.getByLabel("Message the assistant").press("Enter");
   await expect(page).toHaveTitle(/^Hunter overdue near Spencer Butte · SARMapper$/);
 });
+
+test("the search can be renamed from the navbar, and keeps its name", async ({ page }) => {
+  await page.goto("/?manual");
+  await page.locator(".ipp-marker").waitFor({ state: "attached" });
+  // The planning point makes the search worth saving: it gets its own URL.
+  await page.waitForURL(/\/p\//);
+
+  await page.getByRole("button", { name: /^Rename search/ }).click();
+  const input = page.getByRole("textbox", { name: "Search name" });
+  await input.fill("Smith party, Rae Lakes");
+  await input.press("Enter");
+  await expect(page.getByRole("button", { name: "Rename search: Smith party, Rae Lakes" })).toBeVisible();
+  await expect(page).toHaveTitle("Smith party, Rae Lakes · SARMapper");
+
+  // Escape leaves the name as it was.
+  await page.getByRole("button", { name: /^Rename search/ }).click();
+  await input.fill("Something else");
+  await input.press("Escape");
+  await expect(page.getByRole("button", { name: "Rename search: Smith party, Rae Lakes" })).toBeVisible();
+
+  await page.waitForTimeout(1500);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Rename search: Smith party, Rae Lakes" })).toBeVisible();
+});

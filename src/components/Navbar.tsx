@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { useAppStore } from "../store/appStore";
 import type { ModalType } from "../store/uiStore";
-import { useProjectStore } from "../store/projectStore";
+import EditableTitle from "./EditableTitle";
 import BehaviorProfiles from "../services/statistics/StatisticalBehaviorProfiles";
 import { downloadGPX, downloadKML } from "../actions/downloadActions";
 import Subscribe from "./Subscribe";
@@ -83,7 +83,6 @@ export default function Navbar({
   setActiveModal,
 }: NavbarProps) {
   const behavior = useAppStore((s) => s.behavior);
-  const title = useProjectStore((s) => s.title);
 
   const profiles = new BehaviorProfiles().getProfiles();
 
@@ -119,9 +118,7 @@ export default function Navbar({
             </a>
           </h1>
           <span className="hidden sm:inline text-aluminum" aria-hidden>/</span>
-          <span className="hidden sm:inline truncate text-[14px] text-charcoal" title={title}>
-            {title}
-          </span>
+          <EditableTitle className="hidden sm:block" />
         </div>
         <Tooltip.Provider delay={300}>
           <div className="flex items-center gap-0.5 shrink-0">

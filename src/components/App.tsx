@@ -28,6 +28,7 @@ import {
   newProject,
   projectPath,
   saveProject,
+  UNTITLED,
   titleFromPrompt,
   type Project,
 } from "../store/projects";
@@ -158,7 +159,14 @@ export default function App({ projectId, intro = false }: { projectId: string | 
     const mapObjects = loadMapObjects(saved);
     if (!pendingPrompt && loaded.items.length === 0 && !mapObjects.ippId) setMobileView("map");
     useChatStore.getState().hydrate(loaded.history, loaded.items);
-    useProjectStore.getState().setTitle(loaded.title);
+    // A search with no conversation yet keeps a name the planner gave it
+    // when its first message comes.
+    useProjectStore
+      .getState()
+      .hydrateTitle(
+        loaded.title,
+        !pendingPrompt && loaded.items.length === 0 && loaded.title !== UNTITLED,
+      );
     useSearchStatsStore
       .getState()
       .hydrate(loaded.stats?.missingSince ?? null, loaded.stats?.timeZone ?? null);
@@ -265,9 +273,10 @@ export default function App({ projectId, intro = false }: { projectId: string | 
   }, []);
 
   const title = useProjectStore((s) => s.title);
+  const titleEdited = useProjectStore((s) => s.titleEdited);
   useEffect(() => {
-    if (title && (projectId || chatUsed)) document.title = `${title} · SARMapper`;
-  }, [title, projectId, chatUsed]);
+    if (title && (projectId || chatUsed || titleEdited)) document.title = `${title} · SARMapper`;
+  }, [title, projectId, chatUsed, titleEdited]);
 
   // Keep the map filling its container as the panes resize.
   useEffect(() => {
