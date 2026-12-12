@@ -64,6 +64,7 @@ export const toolInputSchemas = {
     hours_missing: z.number().min(0).max(24 * 60).nullable().optional(),
     display_mode: z.enum(["final", "paths"]).optional(),
     show_tracks: z.boolean().optional(),
+    walk_trails: z.boolean().optional(),
   }),
   run_simulation: z.object({}),
   clear_simulation: z.object({}),
@@ -214,6 +215,11 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
         description: "'final' shows where simulated subjects ended up; 'paths' shows travel corridors.",
       },
       show_tracks: { type: "boolean", description: "Draw a sample of individual simulated tracks." },
+      walk_trails: {
+        type: "boolean",
+        description:
+          "Experimental, off by default: subjects who start on a trail walk the trail network first and may leave it at junctions, summits and trail ends. On the incident benchmark it was less accurate than plain movement; use it only when the planner asks. Needs a new run.",
+      },
     }),
   },
   {

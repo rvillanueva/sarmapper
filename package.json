@@ -47,10 +47,12 @@
     "@types/react-dom": "^19.3.0",
     "dotenv": "^18.0.10",
     "dotenv-cli": "^11.1.0",
+    "geotiff": "^3.0.5",
     "jsdom": "^31.0.1",
     "mime-types": "^3.0.2",
     "oxfmt": "^0.81.0",
     "oxlint": "^1.96.0",
+    "pmtiles": "^4.5.0",
     "prettier": "^3.10.2",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
@@ -62,6 +64,8 @@
     "start": "next start --port 3000",
     "preview": "next build && next start --port 3000",
     "test": "vitest run",
+    "benchmark": "vitest run --config vitest.benchmark.config.ts",
+    "benchmark:snapshot": "BENCH_SNAPSHOT=1 vitest run --config vitest.benchmark.config.ts snapshot",
     "typecheck": "tsc --noEmit"
   }
 }

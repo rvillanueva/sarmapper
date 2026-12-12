@@ -1,6 +1,7 @@
 import { VectorTile } from '@mapbox/vector-tile';
 import { PbfReader } from 'pbf';
 import TerrainGrid, { Land, type LandClass } from './TerrainGrid';
+import TrailNetwork, { RouteKind, clipPolyline, type RouteLine } from './TrailNetwork';
 import type { LngLatLike } from './projection';
 import {
   decodeTerrainRGB,
@@ -39,8 +40,8 @@ export interface MapboxTerrainOptions {
   /** Cap on elevation tiles, to keep requests bounded. */
   maxTiles?: number;
   /**
-   * Cap on street (trail/water) tiles. These must be z13+ to include
-   * footpaths and streams, so large searches cover only a central area.
+   * Cap on street (trail/water) tiles. These must be z14 to include
+   * footpaths, so large searches cover only a central area.
    */
   maxVectorTiles?: number;
   onProgress?: (fraction: number, message: string) => void;
@@ -79,7 +80,7 @@ export default class MapboxTerrainProvider {
       fetch: options.fetch ?? ((...args: Parameters<typeof fetch>) => fetch(...args)),
       decodeImage: options.decodeImage ?? defaultDecodeImage,
       maxTiles: options.maxTiles ?? 100,
-      maxVectorTiles: options.maxVectorTiles ?? 225,
+      maxVectorTiles: options.maxVectorTiles ?? 324,
     };
   }
 
@@ -111,6 +112,7 @@ export default class MapboxTerrainProvider {
     }
 
     progress(0.95, 'Analysing terrain');
+    if (grid.network) grid.network.setElevation((x, y) => grid.elevationAt(x, y));
     // Never start an agent in water: clear the IPP's own cell.
     const ippIndex = grid.indexAt(0, 0);
     if (ippIndex >= 0 && grid.land[ippIndex] === Land.WATER) grid.land[ippIndex] = Land.OPEN;
@@ -199,10 +201,10 @@ export default class MapboxTerrainProvider {
     progress: (f: number) => void,
     warnings: string[],
   ) {
-    // Streets v8 only carries footpaths, tracks and streams from z13 up, so
-    // never go below it. If the whole area needs too many tiles, cover a
-    // central square around the IPP instead and say so.
-    const z = tilesCovering(bounds, 14).length <= this.opts.maxVectorTiles ? 14 : 13;
+    // Streets v8 drops footpaths below z14 (z13 tiles keep only roads and
+    // tracks), so always use z14. If the whole area needs too many tiles,
+    // cover a central square around the IPP instead and say so.
+    const z = 14;
     let tiles = tilesCovering(bounds, z);
     if (tiles.length > this.opts.maxVectorTiles) {
       const side = Math.floor(Math.sqrt(this.opts.maxVectorTiles));
@@ -239,6 +241,7 @@ export default class MapboxTerrainProvider {
         for (const line of lines) grid.paintLine(line, Land.STREAM, 0);
       });
     }
+    const routes: RouteLine[] = [];
     for (const [t, vt] of valid) {
       forEachGeometry(vt, 'road', t, grid, (lines, type, props) => {
         if (type !== 2) return;
@@ -247,8 +250,25 @@ export default class MapboxTerrainProvider {
           ? Land.TRAIL
           : ROAD_DRIVABLE_CLASSES.has(cls) ? Land.ROAD : null;
         if (landClass == null) return;
-        for (const line of lines) grid.paintLine(line, landClass, dilate);
-      });
+        const kind = landClass === Land.TRAIL ? RouteKind.TRAIL : RouteKind.ROAD;
+        const name = typeof props.name === 'string' ? props.name : undefined;
+        for (const line of lines) {
+          grid.paintLine(line, landClass, dilate);
+          routes.push({ points: line, kind, name });
+        }
+      }, true);
+    }
+    // The same lines as a graph, for agents that walk the trail network.
+    if (routes.length) {
+      // Trails end at the edge of the tiles we loaded, not because they stop there.
+      const west = Math.min(...tiles.map(t => t.x));
+      const east = Math.max(...tiles.map(t => t.x)) + 1;
+      const north = Math.min(...tiles.map(t => t.y));
+      const south = Math.max(...tiles.map(t => t.y)) + 1;
+      const [minX, maxY] = grid.projection.toLocal(tileXToLng(west, z), tileYToLat(north, z));
+      const [maxX, minY] = grid.projection.toLocal(tileXToLng(east, z), tileYToLat(south, z));
+      grid.routeLines = routes;
+      grid.network = TrailNetwork.fromLines(routes, { minX, minY, maxX, maxY });
     }
     return true;
   }
@@ -293,25 +313,27 @@ function sampleDem(tiles: Map<string, Float32Array>, tx: number, ty: number, siz
 }
 
 /** Iterate a vector-tile layer's features as rings/lines in local metres. */
-function forEachGeometry(
+export function forEachGeometry(
   vt: VectorTile,
   layerName: string,
   t: TileCoord,
   grid: TerrainGrid,
   fn: (parts: [number, number][][], type: number, props: Record<string, unknown>) => void,
+  /** Clip lines to the tile's own extent, so neighbouring tiles' pieces meet end to end. */
+  clipLines = false,
 ) {
   const layer = vt.layers[layerName];
   if (!layer) return;
   const extent = layer.extent;
+  const toLocal = ([px, py]: [number, number]) => {
+    const lng = tileXToLng(t.x + px / extent, t.z);
+    const lat = tileYToLat(t.y + py / extent, t.z);
+    return grid.projection.toLocal(lng, lat);
+  };
   for (let i = 0; i < layer.length; i++) {
     const f = layer.feature(i);
-    const parts = f.loadGeometry().map(ring =>
-      ring.map(p => {
-        const lng = tileXToLng(t.x + p.x / extent, t.z);
-        const lat = tileYToLat(t.y + p.y / extent, t.z);
-        return grid.projection.toLocal(lng, lat);
-      }),
-    );
-    fn(parts, f.type, f.properties);
+    let rings = f.loadGeometry().map(ring => ring.map(p => [p.x, p.y] as [number, number]));
+    if (clipLines && f.type === 2) rings = rings.flatMap(line => clipPolyline(line, 0, 0, extent, extent));
+    fn(rings.map(ring => ring.map(toLocal)), f.type, f.properties);
   }
 }
