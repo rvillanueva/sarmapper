@@ -1,9 +1,15 @@
 import { test, expect } from "@playwright/test";
-import { gotoHome, openProject } from "./helpers";
+import { gotoHome, gotoStart, openProject } from "./helpers";
 
-test("home page loads with the prompt", async ({ page }) => {
-  await gotoHome(page);
+test("a new search opens with the start dialog over the map", async ({ page }) => {
+  await gotoStart(page);
   await expect(page).toHaveTitle("SARMapper");
+  await expect(page.locator(".mapboxgl-canvas")).toBeAttached();
+  await expect(page.getByLabel("Situation description")).toBeFocused();
+});
+
+test("the searches page loads with the prompt", async ({ page }) => {
+  await gotoHome(page);
   await expect(page.getByRole("heading", { level: 1, name: "Who's missing?" })).toBeVisible();
 });
 
@@ -19,18 +25,27 @@ test("unknown projects show a not-found page", async ({ page }) => {
 });
 
 test("picking an example enables Send", async ({ page }) => {
-  await gotoHome(page);
-  const send = page.getByRole("button", { name: "Send" });
+  await page.route("**/api/chat", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/x-ndjson",
+      body: JSON.stringify({ type: "message", content: [], stop_reason: "end_turn" }) + "\n",
+    }),
+  );
+  await gotoStart(page);
+  const dialog = page.getByRole("dialog", { name: "Who's missing?" });
+  const send = dialog.getByRole("button", { name: "Send" });
   await expect(send).toBeDisabled();
-  await page.getByRole("button", { name: "Child, Yosemite Valley" }).click();
+  await dialog.getByRole("button", { name: "Child, Yosemite Valley" }).click();
   await expect(page.getByLabel("Situation description")).toHaveValue(/Mirror Lake/);
   await expect(send).toBeEnabled();
   await send.click();
+  await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/\/p\/[0-9a-f-]+$/);
 });
 
 test("picking an example asks before replacing typed text", async ({ page }) => {
-  await gotoHome(page);
+  await gotoStart(page);
   const input = page.getByLabel("Situation description");
   await input.fill("My own notes");
   await page.getByRole("button", { name: "Child, Yosemite Valley" }).click();
@@ -50,11 +65,12 @@ test("picking an example asks before replacing typed text", async ({ page }) => 
 });
 
 test("a search can be set up by hand", async ({ page }) => {
-  await gotoHome(page);
-  await page.getByRole("button", { name: "Or set up the map yourself" }).click();
-  await expect(page).toHaveURL(/\/p\/[0-9a-f-]+$/);
-  await expect(page.getByRole("heading", { name: "Set up the map" })).toBeVisible();
-  await expect(page.locator(".mapboxgl-canvas")).toBeAttached();
+  await gotoStart(page);
+  await page.getByRole("button", { name: "Skip and set up the map yourself" }).click();
+  await expect(page.getByRole("dialog", { name: "Who's missing?" })).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Or set up the map yourself" })).toBeVisible();
+  // Skipped and still empty: not saved, so the searches list stays clean.
+  await expect(page).toHaveURL(/\/$/);
 
   // Describing the incident later names the search from that message.
   await page.route("**/api/chat", (route) =>
@@ -67,4 +83,5 @@ test("a search can be set up by hand", async ({ page }) => {
   await page.getByLabel("Message the assistant").fill("Hunter overdue near Spencer Butte. Truck at the trailhead.");
   await page.getByLabel("Message the assistant").press("Enter");
   await expect(page).toHaveTitle(/^Hunter overdue near Spencer Butte · SARMapper$/);
+  await expect(page).toHaveURL(/\/p\/[0-9a-f-]+$/);
 });

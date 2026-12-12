@@ -8,14 +8,24 @@ import Legend from "./Legend";
 import BehaviorBadge from "./BehaviorBadge";
 import MapContextMenu from "./MapContextMenu";
 import SimulationPanel from "./SimulationPanel";
-import ChatPanel from "./ChatPanel";
+import ChatPanel, { START_SUGGESTIONS } from "./ChatPanel";
+import StartDialog from "./StartDialog";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { useAppStore } from "../store/appStore";
 import { useUiStore } from "../store/uiStore";
 import { useChatStore } from "../store/chatStore";
 import searchMap from "../store/searchMap";
 import BehaviorProfiles from "../services/statistics/StatisticalBehaviorProfiles";
-import { getProject, saveProject, titleFromPrompt, type Project } from "../store/projects";
+import {
+  getProject,
+  hasContent,
+  newProject,
+  projectPath,
+  saveProject,
+  titleFromPrompt,
+  type Project,
+} from "../store/projects";
+import { readUrlState } from "../utils/urlState";
 import { useProjectStore } from "../store/projectStore";
 import { nameFromPrompt } from "../server/nameFromPrompt";
 
@@ -58,7 +68,23 @@ function snapshot(project: Project): Project {
   };
 }
 
-export default function App({ projectId }: { projectId: string }) {
+/** Names a search from its first message, the way a SAR team would. */
+function nameSearch(prompt: string) {
+  // Until the name comes back, and without AI credentials, the title is the
+  // prompt's first sentence.
+  useProjectStore.getState().setTitle(titleFromPrompt(prompt));
+  nameFromPrompt(prompt)
+    .then((name) => name && useProjectStore.getState().setTitle(name))
+    .catch(() => undefined);
+}
+
+/**
+ * A search: the assistant on the left, the map on the right. Given no
+ * projectId it opens a new search, which is saved (and given its own URL)
+ * once it has a conversation or a planning point; with `intro` it opens with
+ * the start dialog over it.
+ */
+export default function App({ projectId, intro = false }: { projectId: string | null; intro?: boolean }) {
   const setMapCenter = useAppStore((s) => s.setMapCenter);
   const ipp = useAppStore((s) => s.markers.byId.ipp);
   const direction = useAppStore((s) => s.markers.byId.direction);
@@ -68,11 +94,33 @@ export default function App({ projectId }: { projectId: string }) {
   const setActiveModal = useUiStore((s) => s.setActiveModal);
   const [project, setProject] = useState<Project | null | undefined>(undefined);
   const [mobileView, setMobileView] = useState<MobileView>("chat");
+  const [startOpen, setStartOpen] = useState(false);
+  const chatUsed = useChatStore((s) => s.items.length > 0);
 
   // Projects live in localStorage, so they're read after hydration.
   useEffect(() => {
-    setProject(getProject(projectId));
-  }, [projectId]);
+    if (projectId) {
+      setProject(getProject(projectId));
+      return;
+    }
+    // Old share links carried the map in the URL (?ipp=…&dir=…&b=…): open
+    // one as a new search with that map.
+    const legacy = readUrlState();
+    if (legacy.ipp) {
+      setProject(
+        newProject({
+          map: {
+            ipp: legacy.ipp,
+            direction: legacy.direction,
+            behaviorHierarchy: legacy.behaviorHierarchy,
+          },
+        }),
+      );
+      return;
+    }
+    setProject(newProject());
+    if (intro) setStartOpen(true);
+  }, [projectId, intro]);
 
   // Once the page is rendered, restore the project's conversation and map,
   // then keep it saved.
@@ -102,10 +150,18 @@ export default function App({ projectId }: { projectId: string }) {
 
     let timer: ReturnType<typeof setTimeout> | null = null;
     let isDragging = false;
+    // A new search isn't saved until there's something in it, so opening
+    // and leaving one adds nothing to the searches list.
+    let persisted = projectId !== null;
     const flush = () => {
       if (timer) clearTimeout(timer);
       timer = null;
       current = snapshot(current);
+      if (!persisted) {
+        if (!hasContent(current)) return;
+        persisted = true;
+        window.history.replaceState(null, "", projectPath(current.id));
+      }
       saveProject(current);
     };
     const schedule = (touched: boolean) => {
@@ -134,35 +190,47 @@ export default function App({ projectId }: { projectId: string }) {
     });
 
     window.addEventListener("pagehide", flush);
+    // A search opened from an old share link has its planning point already.
+    if (!persisted && hasContent(current)) flush();
 
     // The project was just created from the home page: hand its first
     // message to the assistant, which sets up the map with its tools.
     if (pendingPrompt) {
       saveProject({ ...loaded, pendingPrompt: undefined });
       useChatStore.getState().send(pendingPrompt);
-      // Name it as a team would ("Mirror Lake"); until then, and without an
-      // API key, the title is the prompt's first sentence.
-      nameFromPrompt(pendingPrompt)
-        .then((name) => name && useProjectStore.getState().setTitle(name))
-        .catch(() => undefined);
+      nameSearch(pendingPrompt);
     } else if (loaded.items.length === 0) {
-      // Started by hand: name it from the first message, if one comes.
+      // Not described yet: name it from the first message, if one comes.
       const unsubscribe = useChatStore.subscribe((state) => {
-        const first = state.items.find((i) => i.kind === "user");
+        // A canned suggestion says nothing about the search: wait for a
+        // message the planner wrote.
+        const first = state.items.find(
+          (i) => i.kind === "user" && !START_SUGGESTIONS.includes(i.text),
+        );
         if (first?.kind !== "user") return;
         unsubscribe();
-        useProjectStore.getState().setTitle(titleFromPrompt(first.text));
-        nameFromPrompt(first.text)
-          .then((name) => name && useProjectStore.getState().setTitle(name))
-          .catch(() => undefined);
+        nameSearch(first.text);
       });
     }
-  }, [project, setMapCenter]);
+  }, [project, projectId, setMapCenter]);
+
+  // From the start dialog: the description goes to the assistant here, in
+  // this search.
+  const startWithPrompt = useCallback((prompt: string) => {
+    setStartOpen(false);
+    setMobileView("chat");
+    useChatStore.getState().send(prompt);
+  }, []);
+
+  const skipStart = useCallback(() => {
+    setStartOpen(false);
+    setMobileView("map");
+  }, []);
 
   const title = useProjectStore((s) => s.title);
   useEffect(() => {
-    if (title) document.title = `${title} · SARMapper`;
-  }, [title]);
+    if (title && (projectId || chatUsed)) document.title = `${title} · SARMapper`;
+  }, [title, projectId, chatUsed]);
 
   // Keep the map filling its container as the panes resize.
   useEffect(() => {
@@ -225,13 +293,19 @@ export default function App({ projectId }: { projectId: string }) {
         setActiveModal={setActiveModal}
       />
       <div className="app-content relative">
+        {/* The assistant starts as a slim column beside the map and widens
+            into the main view once it's used. */}
         <div
-          className={`min-w-0 flex-1 ${mobileView === "chat" ? "flex" : "hidden"} md:flex flex-col`}
+          className={`min-w-0 flex-1 md:flex-none ${
+            chatUsed ? "md:w-[54%] lg:w-[52%]" : "md:w-[340px] lg:w-[360px]"
+          } md:transition-[width] md:duration-300 md:ease-out ${
+            mobileView === "chat" ? "flex" : "hidden"
+          } md:flex flex-col`}
         >
           <ChatPanel />
         </div>
         <div
-          className={`map-container md:flex-none md:w-[46%] lg:w-[48%] md:border-l md:border-rule ${
+          className={`map-container md:flex-1 md:min-w-0 md:border-l md:border-rule ${
             mobileView === "map" ? "block" : "hidden"
           } md:block`}
           onContextMenu={(e) => e.preventDefault()}
@@ -263,6 +337,7 @@ export default function App({ projectId }: { projectId: string }) {
           )}
         </div>
       </div>
+      <StartDialog open={startOpen} onStart={startWithPrompt} onSkip={skipStart} />
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { test, expect, type Route } from "@playwright/test";
-import { gotoHome, openProject } from "./helpers";
+import { gotoHome, gotoStart, openProject } from "./helpers";
 
 /**
  * Drives the assistant chat against a scripted /api/chat so the browser's
@@ -101,7 +101,7 @@ test("assistant sets up the map with tools", async ({ page }) => {
   await expect(page.getByText("Set up a dementia search heading east.")).toBeVisible();
 });
 
-test("home prompt starts a project and sends the incident to the assistant", async ({ page }) => {
+test("the start dialog sends the incident to the assistant", async ({ page }) => {
   const requests: { messages: { role: string; content: { text: string }[] }[] }[] = [];
   await page.route("**/api/chat", async (route: Route) => {
     requests.push(route.request().postDataJSON());
@@ -112,17 +112,35 @@ test("home prompt starts a project and sends the incident to the assistant", asy
     });
   });
 
-  await gotoHome(page);
+  await gotoStart(page);
+  // Nothing is saved until the search has something in it.
+  await expect(page).toHaveURL(/\/$/);
   await page.getByRole("button", { name: "Child, Yosemite Valley" }).click();
   await expect(page.getByLabel("Situation description")).toHaveValue(/Mirror Lake/);
   await page.getByLabel("Situation description").press("Enter");
 
-  await expect(page).toHaveURL(/\/p\/[0-9a-f-]+$/);
+  await expect(page.getByRole("dialog", { name: "Who's missing?" })).toBeHidden();
   await expect(page.getByText("Plotting the search area now.")).toBeVisible();
+  await expect(page).toHaveURL(/\/p\/[0-9a-f-]+$/);
   expect(requests).toHaveLength(1);
   expect(requests[0].messages[0].content[0].text).toContain("6-year-old girl");
 
-  // The project shows up in the home page's recent list, titled from the prompt.
+  // The search shows up in the searches list, titled from the prompt.
   await gotoHome(page);
   await expect(page.getByRole("link", { name: /6-year-old girl/ }).first()).toBeVisible();
+});
+
+test("the searches page starts a search from its prompt", async ({ page }) => {
+  await page.route("**/api/chat", (route: Route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/x-ndjson",
+      body: turn([{ type: "text", text: "On it." }], "end_turn"),
+    }),
+  );
+  await gotoHome(page);
+  await page.getByLabel("Situation description").fill("Hiker overdue on Mt Si.");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page).toHaveURL(/\/p\/[0-9a-f-]+$/);
+  await expect(page.getByText("On it.")).toBeVisible();
 });

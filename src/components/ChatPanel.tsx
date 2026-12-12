@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronRight, CircleAlert } from "lucide-react";
+import { Check, ChevronRight, CircleAlert, Sparkles } from "lucide-react";
 import { useChatStore, type ChatItem } from "../store/chatStore";
 import Composer from "./Composer";
 import { MAX_PROMPT_CHARS } from "../chat/limits";
@@ -12,6 +12,13 @@ const SUGGESTIONS = [
   "Fit the map to the search area.",
   "Run the simulation and tell me where subjects clustered.",
   "Show satellite imagery and zoom in on the top hotspot.",
+];
+
+/** Offered beside a map set up by hand, before the assistant is used. */
+export const START_SUGGESTIONS = [
+  "What do these rings mean for this subject?",
+  "Run the simulation and show where subjects clustered.",
+  "Fit the map to the search area.",
 ];
 
 type ToolItem = Extract<ChatItem, { kind: "tool" }>;
@@ -181,42 +188,59 @@ export default function ChatPanel() {
       <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto">
         <div className="mx-auto w-full max-w-[720px] px-4 sm:px-6 pt-6 pb-4">
           {items.length === 0 ? (
-            hasIpp ? (
-              <div className="pt-[12vh] text-center">
-                <p className="m-0 text-[15px] text-charcoal leading-relaxed">
-                  Describe the incident or ask for a change. The assistant can place the last
-                  known point, set the direction of travel and subject profile, move the map,
-                  and run the movement simulation.
-                </p>
+            <div className="step-in">
+              <div className="flex items-center gap-1.5 text-[12px] font-medium text-slate-warm">
+                <Sparkles size={13} strokeWidth={1.75} className="text-orange-brand" />
+                Assistant
               </div>
-            ) : (
-              <div className="pt-[8vh]">
-                <h2 className="m-0 text-[17px] font-semibold text-ink tracking-[-0.01em]">
-                  Set up the map
-                </h2>
-                <ol className="mt-3 mb-0 pl-5 list-decimal space-y-1.5 text-[15px] text-charcoal leading-relaxed marker:text-warm-gray">
-                  <li>Find the area with the Search box on the map.</li>
-                  <li>
-                    Right-click the map (long-press on a phone) and choose{" "}
-                    <strong className="font-medium text-ink">Place planning point here</strong>{" "}
-                    where the subject was last seen.
-                  </li>
-                  <li>
-                    Do the same with{" "}
-                    <strong className="font-medium text-ink">Set direction of travel here</strong>{" "}
-                    if you know which way they went.
-                  </li>
-                  <li>
-                    Choose the subject profile under{" "}
-                    <strong className="font-medium text-ink">Behavior</strong> in the top bar.
-                  </li>
-                </ol>
-                <p className="mt-4 mb-0 text-[13px] text-slate-warm leading-relaxed">
-                  You can also enter coordinates under Markers, or describe the incident below
-                  and the assistant will set it up.
-                </p>
-              </div>
-            )
+              {hasIpp ? (
+                <>
+                  <p className="mt-2 mb-0 text-[15px] text-ink leading-relaxed">
+                    The rings show how far from the planning point similar subjects have been
+                    found. Tell me about the subject and I&apos;ll match the profile, or ask
+                    about the search.
+                  </p>
+                  <div className="mt-4 flex flex-col items-start gap-1.5">
+                    {START_SUGGESTIONS.map((s) => (
+                      <button
+                        key={s}
+                        onClick={() => submit(s)}
+                        className="rounded-xl border border-rule-strong px-3 py-1.5 text-left text-[13px] leading-snug text-charcoal hover:bg-snow hover:border-aluminum cursor-pointer transition-colors"
+                      >
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="mt-2 mb-0 text-[15px] text-ink leading-relaxed">
+                    Describe who&apos;s missing and where they were last seen, and I&apos;ll set
+                    up the map.
+                  </p>
+                  <h2 className="mt-6 mb-0 text-[12px] font-medium text-slate-warm">
+                    Or set up the map yourself
+                  </h2>
+                  <ol className="mt-2 mb-0 pl-5 list-decimal space-y-1 text-[13px] text-charcoal leading-relaxed marker:text-warm-gray">
+                    <li>Find the area with the Search box on the map.</li>
+                    <li>
+                      Right-click the map (long-press on a phone) and choose{" "}
+                      <strong className="font-medium text-ink">Place planning point here</strong>{" "}
+                      where the subject was last seen.
+                    </li>
+                    <li>
+                      Do the same with{" "}
+                      <strong className="font-medium text-ink">Set direction of travel here</strong>{" "}
+                      if you know which way they went.
+                    </li>
+                    <li>
+                      Choose the subject profile under{" "}
+                      <strong className="font-medium text-ink">Behavior</strong> in the top bar.
+                    </li>
+                  </ol>
+                </>
+              )}
+            </div>
           ) : (
             <div>
               {blocks.map((block, i) => (
@@ -268,7 +292,7 @@ export default function ChatPanel() {
             onStop={stop}
             busy={busy}
             placeholder={
-              busy ? "Working…" : items.length ? "Reply to the assistant…" : "Describe the incident…"
+              busy ? "Working…" : items.length ? "Reply to the assistant…" : "Describe who's missing…"
             }
           />
           <p className="mt-2 mb-0 text-center text-[11px] text-warm-gray">

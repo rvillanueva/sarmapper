@@ -1,11 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { AlertDialog } from "@base-ui/react/alert-dialog";
+import { useEffect, useState } from "react";
 import { MapPin, MessageSquare, Plus, Trash2 } from "lucide-react";
-import Composer from "./Composer";
-import { INCIDENT_EXAMPLES } from "../chat/examples";
-import { MAX_PROMPT_CHARS } from "../chat/limits";
+import NewSearchForm from "./NewSearchForm";
 import {
   createProject,
   deleteProject,
@@ -13,15 +10,6 @@ import {
   projectPath,
   type ProjectSummary,
 } from "../store/projects";
-import { readUrlState } from "../utils/urlState";
-import {
-  backdropClass,
-  ghostButtonClass,
-  modalDescriptionClass,
-  modalPanelBase,
-  modalTitleClass,
-  primaryButtonClass,
-} from "./ui";
 
 function RecentList({
   projects,
@@ -54,61 +42,23 @@ function RecentList({
   );
 }
 
-/** Landing page: describe the incident to start a new search project. */
+/** The searches page: past searches, and a prompt to start a new one. */
 export default function Home() {
-  const [draft, setDraft] = useState("");
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [starting, setStarting] = useState(false);
   const [ready, setReady] = useState(false);
-  /** An example waiting on confirmation before it replaces typed text. */
-  const [pendingExample, setPendingExample] = useState<string | null>(null);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    // Old share links carried the map in the URL (?ipp=…&dir=…&b=…): turn
-    // one into a project so it still opens.
-    const legacy = readUrlState();
-    if (legacy.ipp) {
-      const project = createProject({
-        map: {
-          ipp: legacy.ipp,
-          direction: legacy.direction,
-          behaviorHierarchy: legacy.behaviorHierarchy,
-        },
-      });
-      window.location.replace(projectPath(project.id));
-      return;
-    }
     setProjects(listProjects());
     setReady(true);
   }, []);
 
-  const start = (text = draft) => {
-    const prompt = text.trim();
-    if (!prompt || starting) return;
+  const start = (prompt: string) => {
+    if (starting) return;
     setStarting(true);
     const project = createProject({ prompt });
     // A full load gives the project a fresh map and stores.
     window.location.assign(projectPath(project.id));
-  };
-
-  // Without a description: open an empty search and place markers by hand.
-  const startManually = () => {
-    if (starting) return;
-    setStarting(true);
-    const project = createProject();
-    window.location.assign(projectPath(project.id));
-  };
-
-  const useExample = (text: string) => {
-    setDraft(text);
-    inputRef.current?.focus();
-  };
-
-  const pickExample = (text: string) => {
-    const current = draft.trim();
-    if (current && current !== text) setPendingExample(text);
-    else useExample(text);
   };
 
   const remove = (id: string) => {
@@ -131,16 +81,13 @@ export default function Home() {
           </span>
         </div>
         <div className="px-2">
-          <button
-            onClick={() => {
-              setDraft("");
-              inputRef.current?.focus();
-            }}
-            className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] font-medium text-ink hover:bg-silver-light cursor-pointer transition-colors"
+          <a
+            href="/"
+            className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] font-medium text-ink no-underline hover:bg-silver-light transition-colors"
           >
             <Plus size={15} strokeWidth={1.75} className="text-orange-brand" />
             New search
-          </button>
+          </a>
         </div>
         <div className="mt-4 px-2 flex-1 min-h-0 overflow-y-auto">
           <div className="px-2.5 mb-1 text-[11px] font-medium uppercase tracking-wide text-warm-gray">
@@ -174,74 +121,17 @@ export default function Home() {
             </p>
           </div>
 
-          <Composer
-            id="situation-input"
-            maxLength={MAX_PROMPT_CHARS}
-            ref={inputRef}
-            label="Situation description"
-            value={draft}
-            onChange={setDraft}
-            onSubmit={() => start()}
-            busy={starting}
-            minRows={3}
-            autoFocus
-            placeholder="e.g. 72-year-old man with dementia walked away from Tuolumne Meadows Campground around 4pm, last seen heading east along the river."
-          />
-
-          <div className="mt-4 flex flex-wrap justify-center gap-1.5">
-            {INCIDENT_EXAMPLES.map((ex) => (
-              <button
-                key={ex.label}
-                type="button"
-                onClick={() => pickExample(ex.text)}
-                title={ex.text}
-                className="rounded-full border border-rule-strong bg-white px-3 py-1 text-[12px] text-charcoal hover:bg-snow hover:border-aluminum cursor-pointer transition-colors"
-              >
-                {ex.label}
-              </button>
-            ))}
-          </div>
+          <NewSearchForm onStart={start} busy={starting} />
 
           <div className="mt-6 text-center">
-            <button
-              type="button"
-              onClick={startManually}
-              className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[13px] text-slate-warm hover:text-ink hover:bg-silver-light cursor-pointer transition-colors"
+            <a
+              href="/?manual"
+              className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[13px] text-slate-warm no-underline hover:text-ink hover:bg-silver-light transition-colors"
             >
               <MapPin size={14} strokeWidth={1.75} />
               Or set up the map yourself
-            </button>
+            </a>
           </div>
-
-          <AlertDialog.Root
-            open={pendingExample !== null}
-            onOpenChange={(open) => !open && setPendingExample(null)}
-          >
-            <AlertDialog.Portal>
-              <AlertDialog.Backdrop className={backdropClass} />
-              <AlertDialog.Popup className={`${modalPanelBase} max-w-sm`}>
-                <AlertDialog.Title className={modalTitleClass}>
-                  Replace your description?
-                </AlertDialog.Title>
-                <AlertDialog.Description className={modalDescriptionClass}>
-                  The example will replace the text you&apos;ve typed.
-                </AlertDialog.Description>
-                <div className="mt-5 flex justify-end gap-2">
-                  <AlertDialog.Close className={ghostButtonClass}>Keep my text</AlertDialog.Close>
-                  <button
-                    type="button"
-                    className={primaryButtonClass}
-                    onClick={() => {
-                      if (pendingExample) useExample(pendingExample);
-                      setPendingExample(null);
-                    }}
-                  >
-                    Replace
-                  </button>
-                </div>
-              </AlertDialog.Popup>
-            </AlertDialog.Portal>
-          </AlertDialog.Root>
 
           {projects.length > 0 && (
             <div className="md:hidden mt-10">

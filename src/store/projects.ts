@@ -97,7 +97,10 @@ export function titleFromPrompt(prompt: string): string {
   return words.length > 60 ? `${words.slice(0, 57).trimEnd()}…` : words || "Untitled search";
 }
 
-export function createProject(options: { prompt?: string; map?: ProjectMapState } = {}): Project {
+type NewProjectOptions = { prompt?: string; map?: ProjectMapState };
+
+/** A project that isn't saved yet: the search opened at "/" before anything is in it. */
+export function newProject(options: NewProjectOptions = {}): Project {
   const now = Date.now();
   const project: Project = {
     id: uuid(),
@@ -109,6 +112,16 @@ export function createProject(options: { prompt?: string; map?: ProjectMapState 
     items: [],
     map: options.map ?? {},
   };
+  return project;
+}
+
+/** Whether a project has anything worth keeping: a conversation or a planning point. */
+export function hasContent(project: Project): boolean {
+  return project.items.length > 0 || Boolean(project.pendingPrompt) || Boolean(project.map.ipp);
+}
+
+export function createProject(options: NewProjectOptions = {}): Project {
+  const project = newProject(options);
   saveProject(project);
   return project;
 }

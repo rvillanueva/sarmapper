@@ -132,8 +132,9 @@ export default function Navbar({
         <div className="flex items-center gap-2 min-w-0">
           <h1 className="m-0 shrink-0">
             <a
-              href="/"
+              href="/searches"
               aria-label="SARMapper"
+              title="All searches"
               className="flex items-center gap-2 cursor-pointer text-[16px] font-semibold text-ink tracking-[-0.03em] no-underline"
             >
               <img
