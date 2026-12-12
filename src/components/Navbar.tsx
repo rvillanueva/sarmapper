@@ -1,7 +1,6 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { Tooltip } from "@base-ui/react/tooltip";
 import {
-  Download,
   Info,
   X,
   Plus,
@@ -12,7 +11,6 @@ import { useAppStore } from "../store/appStore";
 import type { ModalType } from "../store/uiStore";
 import { useProjectStore } from "../store/projectStore";
 import BehaviorProfiles from "../services/statistics/StatisticalBehaviorProfiles";
-import { downloadGPX, downloadKML } from "../actions/downloadActions";
 import Subscribe from "./Subscribe";
 import ProfileSelector from "./ProfileSelector";
 import BehaviorStats from "./BehaviorStats";
@@ -22,8 +20,6 @@ import {
   modalDescriptionClass,
   modalPanelBase,
   modalTitleClass,
-  primaryButtonClass,
-  secondaryButtonClass,
 } from "./ui";
 
 export type { ModalType };
@@ -38,10 +34,7 @@ interface NavbarProps {
   setActiveModal: (modal: ModalType) => void;
 }
 
-const navItems = [
-  { id: "export" as const, label: "Export", icon: Download },
-  { id: "about" as const, label: "About", icon: Info },
-];
+const navItems = [{ id: "about" as const, label: "About", icon: Info }];
 
 const modalPanelClass = `${modalPanelBase} max-w-md`;
 
@@ -210,32 +203,6 @@ export default function Navbar({
                 </a>{" "}
                 (2011)
               </p>
-            </div>
-          </Dialog.Popup>
-        </Dialog.Portal>
-      </Dialog.Root>
-
-      {/* Export Modal */}
-      <Dialog.Root open={activeModal === "export"} onOpenChange={handleOpenChange}>
-        <Dialog.Portal>
-          <Dialog.Backdrop className={backdropClass} />
-          <Dialog.Popup className={`${modalPanelBase} max-w-sm`}>
-            <ModalHeader title="Export" description="Download markers, range rings and the direction of travel for GPS units and mapping tools." />
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                onClick={downloadGPX}
-                className={`${primaryButtonClass} py-2.5`}
-              >
-                <Download size={15} strokeWidth={1.75} />
-                GPX
-              </button>
-              <button
-                onClick={downloadKML}
-                className={`${secondaryButtonClass} py-2.5`}
-              >
-                <Download size={15} strokeWidth={1.75} />
-                KML
-              </button>
             </div>
           </Dialog.Popup>
         </Dialog.Portal>

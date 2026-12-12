@@ -4,6 +4,7 @@ import { useEffect, useCallback, useState } from "react";
 import "./App.css";
 import Navbar, { type MobileView } from "./Navbar";
 import MapSwitcher from "./MapSwitcher";
+import ExportMenu from "./ExportMenu";
 import Legend from "./Legend";
 import BehaviorBadge from "./BehaviorBadge";
 import MapContextMenu from "./MapContextMenu";
@@ -383,6 +384,9 @@ export default function App({ projectId, intro = false }: { projectId: string | 
         >
           <div id="map" />
           <MapSwitcher />
+          <div className="absolute top-[68px] md:top-[56px] right-[10px] z-10">
+            <ExportMenu />
+          </div>
           <div className="absolute top-[158px] left-[10px] bottom-8 z-10 pointer-events-none flex flex-col items-start gap-2 [&>*]:pointer-events-auto [&>*]:min-h-0">
             <ObjectsPanel />
             <SimulationPanel />
