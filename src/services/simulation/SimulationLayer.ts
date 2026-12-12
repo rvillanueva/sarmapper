@@ -10,12 +10,16 @@ export interface SimulationDisplayOptions {
   showTracks: boolean;
   /** Rank of the hotspot whose outline is highlighted. */
   selectedRank: number | null;
+  /** Rank of the trail segment that is highlighted. */
+  selectedSegment: number | null;
 }
 
 // Purple, so simulated contours never read as the orange LPB distance rings
 // drawn alongside them.
 export const CONTAINMENT_COLOR = '#5e3c99';
 export const CONTAINMENT_COLOR_DARK = '#3f2470';
+/** Ranked trail segments: teal, apart from the purple contours and orange rings. */
+export const SEGMENT_COLOR = '#0b7285';
 const CORRIDOR_COLOR: [number, number, number] = [94, 60, 153];
 const INK = '#1a1816';
 
@@ -90,13 +94,19 @@ const IDS = {
   tracks: 'sim-tracks',
   badges: 'sim-badges',
   badgeLayer: 'sim-badge-layer',
+  segments: 'sim-trail-segments',
+  segmentCasing: 'sim-trail-segment-casing',
+  segmentLine: 'sim-trail-segment-line',
+  segmentSelected: 'sim-trail-segment-selected',
+  segmentLabels: 'sim-trail-segment-labels',
 };
 const BADGE_IMAGE = 'sim-badge';
 const LAYER_IDS = [
+  IDS.segmentLabels, IDS.segmentSelected, IDS.segmentLine, IDS.segmentCasing,
   IDS.badgeLayer, IDS.tracks, IDS.hotspotOutline, IDS.hotspotOutlineFaint,
   IDS.containmentLineOuter, IDS.containmentLine, IDS.containmentCasing, IDS.containmentFill, IDS.corridors,
 ];
-const SOURCE_IDS = [IDS.badges, IDS.tracks, IDS.hotspotPolys, IDS.containment, IDS.corridors];
+const SOURCE_IDS = [IDS.segments, IDS.badges, IDS.tracks, IDS.hotspotPolys, IDS.containment, IDS.corridors];
 
 /**
  * The basemap layer to insert data layers beneath: the first road/trail
@@ -143,11 +153,12 @@ function badgeImage(size = 44) {
 export default class SimulationLayer {
   private map: MapboxGL.Map | null = null;
   private output: SimulationOutput | null = null;
-  private options: SimulationDisplayOptions = { mode: 'final', showTracks: false, selectedRank: null };
+  private options: SimulationDisplayOptions = { mode: 'final', showTracks: false, selectedRank: null, selectedSegment: null };
   private corridorUrl: string | null = null;
   private waitingForStyle = false;
   private popup: MapboxGL.Popup | null = null;
   private onSelect: ((rank: number) => void) | null = null;
+  private onSelectSegment: ((rank: number) => void) | null = null;
 
   addTo(map: MapboxGL.Map) {
     this.map = map;
@@ -163,15 +174,21 @@ export default class SimulationLayer {
     this.onSelect = fn;
   }
 
+  /** Called when a trail segment on the map is clicked. */
+  setOnSelectSegment(fn: ((rank: number) => void) | null) {
+    this.onSelectSegment = fn;
+  }
+
   setOutput(output: SimulationOutput | null) {
     this.output = output;
     this.corridorUrl = null;
     this.options.selectedRank = null;
+    this.options.selectedSegment = null;
     this.render();
   }
 
   setOptions(options: Partial<SimulationDisplayOptions>) {
-    const onlySelection = Object.keys(options).every(k => k === 'selectedRank');
+    const onlySelection = Object.keys(options).every(k => k === 'selectedRank' || k === 'selectedSegment');
     this.options = { ...this.options, ...options };
     if (onlySelection && this.map?.getLayer(IDS.hotspotOutline)) this.applySelection();
     else this.render();
@@ -213,6 +230,7 @@ export default class SimulationLayer {
     } else {
       this.addContainment(out, add);
       this.addHotspotOutlines(out, add);
+      this.addTrailSegments(out, add);
     }
 
     if (this.options.showTracks && out.tracks.length) {
@@ -305,6 +323,75 @@ export default class SimulationLayer {
     }, true);
   }
 
+  /**
+   * Ranked trail segments, drawn above the basemap's own trails. Line
+   * weight and opacity follow the segment's share of simulated subjects
+   * relative to the top segment.
+   */
+  private addTrailSegments(out: SimulationOutput, add: (l: Parameters<MapboxGL.Map['addLayer']>[0], top?: boolean) => void) {
+    const segments = out.trailSegments ?? [];
+    if (!segments.length) return;
+    const top = segments[0].probability || 1;
+    this.map!.addSource(IDS.segments, {
+      type: 'geojson',
+      data: {
+        type: 'FeatureCollection',
+        features: segments.map(sg => ({
+          type: 'Feature',
+          properties: {
+            rank: sg.rank,
+            relative: sg.probability / top,
+            lengthKm: sg.lengthKm,
+            name: sg.name ?? '',
+            kind: sg.kind,
+          },
+          geometry: { type: 'LineString', coordinates: sg.coordinates },
+        })),
+      },
+    });
+    const width: MapboxGL.ExpressionSpecification = ['interpolate', ['linear'], ['get', 'relative'], 0, 2, 1, 5];
+    add({
+      id: IDS.segmentCasing,
+      type: 'line',
+      source: IDS.segments,
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': '#ffffff', 'line-width': ['+', width, 3], 'line-opacity': 0.8 },
+    }, true);
+    add({
+      id: IDS.segmentLine,
+      type: 'line',
+      source: IDS.segments,
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': SEGMENT_COLOR,
+        'line-width': width,
+        'line-opacity': ['interpolate', ['linear'], ['get', 'relative'], 0, 0.45, 1, 0.95],
+      },
+    }, true);
+    add({
+      id: IDS.segmentSelected,
+      type: 'line',
+      source: IDS.segments,
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': INK, 'line-width': ['+', width, 2], 'line-opacity': 0.9 },
+      filter: ['==', ['get', 'rank'], -1],
+    }, true);
+    add({
+      id: IDS.segmentLabels,
+      type: 'symbol',
+      source: IDS.segments,
+      minzoom: 12,
+      layout: {
+        'symbol-placement': 'line-center',
+        'text-field': ['concat', 'T', ['to-string', ['get', 'rank']]],
+        'text-font': ['Open Sans Bold', 'Arial Unicode MS Bold'],
+        'text-size': 10,
+        'symbol-sort-key': ['get', 'rank'],
+      },
+      paint: { 'text-color': SEGMENT_COLOR, 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 },
+    }, true);
+  }
+
   private addBadges(out: SimulationOutput, add: (l: Parameters<MapboxGL.Map['addLayer']>[0], top?: boolean) => void) {
     if (!out.hotspots.length) return;
     const map = this.map!;
@@ -348,6 +435,8 @@ export default class SimulationLayer {
     const rank = this.options.selectedRank ?? -1;
     if (map.getLayer(IDS.hotspotOutline)) map.setFilter(IDS.hotspotOutline, ['==', ['get', 'rank'], rank]);
     if (map.getLayer(IDS.hotspotOutlineFaint)) map.setFilter(IDS.hotspotOutlineFaint, ['!=', ['get', 'rank'], rank]);
+    const segment = this.options.selectedSegment ?? -1;
+    if (map.getLayer(IDS.segmentSelected)) map.setFilter(IDS.segmentSelected, ['==', ['get', 'rank'], segment]);
   }
 
   /** Hover popups and click-to-select on badges. Layer-scoped handlers survive style changes. */
@@ -375,6 +464,31 @@ export default class SimulationLayer {
       const rank = Number(e.features?.[0]?.properties?.rank);
       if (rank && this.onSelect) this.onSelect(rank);
     });
+
+    map.on('mouseenter', IDS.segmentLine, e => {
+      map.getCanvas().style.cursor = 'pointer';
+      const f = e.features?.[0];
+      if (!f) return;
+      const { rank, lengthKm, name, kind } = f.properties as { rank: number; lengthKm: number; name: string; kind: string };
+      this.popup?.remove();
+      const title = name ? escapeHtml(name) : kind === 'road' ? 'Road' : 'Trail';
+      this.popup = new mapboxgl.Popup({ closeButton: false, offset: 10, className: 'sim-hotspot-popup' })
+        .setLngLat(e.lngLat)
+        .setHTML(
+          `<div style="font:12px/1.3 var(--font-sans, sans-serif)"><strong>Trail segment T${rank}</strong><br/>` +
+          `${title} · ${Number(lengthKm).toFixed(1)} km</div>`,
+        )
+        .addTo(map);
+    });
+    map.on('mouseleave', IDS.segmentLine, () => {
+      map.getCanvas().style.cursor = '';
+      this.popup?.remove();
+      this.popup = null;
+    });
+    map.on('click', IDS.segmentLine, e => {
+      const rank = Number(e.features?.[0]?.properties?.rank);
+      if (rank && this.onSelectSegment) this.onSelectSegment(rank);
+    });
   }
 
   remove() {
@@ -400,4 +514,8 @@ export default class SimulationLayer {
     this.corridorUrl = canvas.toDataURL('image/png');
     return this.corridorUrl;
   }
+}
+
+function escapeHtml(text: string) {
+  return text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 }

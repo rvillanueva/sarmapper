@@ -9,7 +9,11 @@ import type { SimulationDisplayMode } from '../services/simulation/SimulationLay
 
 export type SimulationStatus = 'idle' | 'running' | 'done' | 'error';
 
+/** A ranked trail segment without its geometry (that stays in the map layer). */
+export type TrailSegmentSummary = Omit<SimulationOutput['trailSegments'][number], 'coordinates'>;
+
 type SimulationSummary = Pick<SimulationOutput, 'hotspots' | 'stats' | 'warnings' | 'terrain'> & {
+  trailSegments: TrailSegmentSummary[];
   /** Inputs the result was computed for, used to flag stale results. */
   inputKey: string;
   lpbDistancesKm: number[];
@@ -25,16 +29,22 @@ interface SimulationState {
 
   agents: number;
   hoursElapsed: number | null;
+  /** Start subjects on the trail network and walk it (experimental). */
+  walkTrails: boolean;
   mode: SimulationDisplayMode;
   showTracks: boolean;
   /** Hotspot highlighted on the map and in the list. */
   selectedRank: number | null;
+  /** Trail segment highlighted on the map and in the list. */
+  selectedSegment: number | null;
 
   setAgents: (agents: number) => void;
   setHoursElapsed: (hours: number | null) => void;
+  setWalkTrails: (walk: boolean) => void;
   setMode: (mode: SimulationDisplayMode) => void;
   setShowTracks: (show: boolean) => void;
   selectHotspot: (rank: number | null, fly?: boolean) => void;
+  selectSegment: (rank: number | null, fly?: boolean) => void;
   run: () => Promise<void>;
   cancel: () => void;
   clear: () => void;
@@ -52,10 +62,10 @@ function currentInputs() {
   return { ipp, direction, behavior };
 }
 
-function inputKey(hoursElapsed: number | null, agents: number) {
+function inputKey(hoursElapsed: number | null, agents: number, walkTrails: boolean) {
   const { ipp, direction, behavior } = currentInputs();
   const ll = (p?: { lng: number; lat: number }) => (p ? `${p.lng.toFixed(5)},${p.lat.toFixed(5)}` : '-');
-  return [ll(ipp), ll(direction), behavior?._id ?? '-', hoursElapsed ?? '-', agents].join('|');
+  return [ll(ipp), ll(direction), behavior?._id ?? '-', hoursElapsed ?? '-', agents, walkTrails].join('|');
 }
 
 export const useSimulationStore = create<SimulationState>((set, get) => ({
@@ -68,12 +78,15 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
 
   agents: 5000,
   hoursElapsed: null,
+  walkTrails: false,
   mode: 'final',
   showTracks: false,
   selectedRank: null,
+  selectedSegment: null,
 
   setAgents: agents => set({ agents }),
   setHoursElapsed: hoursElapsed => set({ hoursElapsed }),
+  setWalkTrails: walkTrails => set({ walkTrails }),
   setMode: mode => {
     set({ mode });
     searchMap.simulationLayer.setOptions({ mode });
@@ -91,13 +104,21 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
     if (h && fly) searchMap.flyTo({ lng: h.lng, lat: h.lat });
   },
 
+  selectSegment: (rank, fly = false) => {
+    const next = get().selectedSegment === rank ? null : rank;
+    set({ selectedSegment: next });
+    searchMap.simulationLayer.setOptions({ selectedSegment: next });
+    const sg = next != null ? get().result?.trailSegments.find(x => x.rank === next) : null;
+    if (sg && fly) searchMap.flyTo({ lng: sg.lng, lat: sg.lat });
+  },
+
   run: async () => {
     const { ipp, direction, behavior } = currentInputs();
     if (!ipp || !behavior) {
       set({ status: 'error', error: 'Place an initial planning point first.' });
       return;
     }
-    const { agents, hoursElapsed } = get();
+    const { agents, hoursElapsed, walkTrails } = get();
     const request: SimulationRequest = {
       ipp: { lng: ipp.lng, lat: ipp.lat },
       direction: direction ? { lng: direction.lng, lat: direction.lat } : null,
@@ -109,10 +130,11 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
       },
       agents,
       hoursElapsed,
+      walkTrails,
       seed: Math.floor(Math.random() * 2 ** 31),
       trackCount: 80,
     };
-    const key = inputKey(hoursElapsed, agents);
+    const key = inputKey(hoursElapsed, agents, walkTrails);
     set({ status: 'running', progress: 0, message: 'Starting', error: null });
     try {
       const output = await getClient().run(request, (progress, message) => set({ progress, message }));
@@ -121,10 +143,12 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
         status: 'done',
         progress: 1,
         selectedRank: null,
+        selectedSegment: null,
         message: '',
         stale: false,
         result: {
           hotspots: output.hotspots,
+          trailSegments: output.trailSegments.map(({ coordinates: _coordinates, ...rest }) => rest),
           stats: output.stats,
           warnings: output.warnings,
           terrain: output.terrain,
@@ -146,17 +170,18 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
   clear: () => {
     client?.cancel();
     searchMap.simulationLayer.clear();
-    set({ status: 'idle', result: null, stale: false, progress: 0, message: '', error: null, selectedRank: null });
+    set({ status: 'idle', result: null, stale: false, progress: 0, message: '', error: null, selectedRank: null, selectedSegment: null });
   },
 }));
 
 // Clicking a hotspot badge on the map selects it in the panel too.
 searchMap.simulationLayer.setOnSelect(rank => useSimulationStore.getState().selectHotspot(rank));
+searchMap.simulationLayer.setOnSelectSegment(rank => useSimulationStore.getState().selectSegment(rank));
 
 // Flag the result as stale when the IPP, direction or behavior changes.
 useAppStore.subscribe(() => {
-  const { result, stale, hoursElapsed, agents } = useSimulationStore.getState();
+  const { result, stale, hoursElapsed, agents, walkTrails } = useSimulationStore.getState();
   if (!result) return;
-  const nowStale = inputKey(hoursElapsed, agents) !== result.inputKey;
+  const nowStale = inputKey(hoursElapsed, agents, walkTrails) !== result.inputKey;
   if (nowStale !== stale) useSimulationStore.setState({ stale: nowStale });
 });

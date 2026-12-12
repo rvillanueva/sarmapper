@@ -63,6 +63,8 @@ SARMapper (Search and Rescue Mapper) is a mapping tool for search and rescue ope
 | `npm run preview`   | Build, then serve the production build locally                              |
 | `npm start`         | Serve the production build from `.next/`                                    |
 | `npm test`          | Run unit tests with Vitest                                                  |
+| `npm run benchmark` | Calibration backtest and incident benchmark (minutes)                       |
+| `npm run benchmark:snapshot` | Store a terrain generation for the calibration backtest (network)  |
 
 ## Project Structure
 
@@ -122,22 +124,52 @@ in `src/services/incidents/Incident.ts`; `pnpm test` validates every record.
 
 **How it works**
 
-1. **Terrain** (`MapboxTerrainProvider`, `TerrainGrid`) builds a metric grid around the IPP. Elevation comes from Mapbox Terrain-RGB tiles. Trails, roads, streams and water come from Mapbox Streets v8 vector tiles, fetched at zoom 13 or higher because lower zooms omit footpaths and streams. For very large searches, the street tiles cover a central area around the IPP, with a warning. Lakes and water polygons are barriers. Rivers and streams mapped as lines are passable drainages. Each cell is classified as open, trail, road, stream or water, and the engine computes distance fields so agents can sense nearby trails, roads and drainages. Tiles are cached per session. If tiles fail to load, the run continues on flat or featureless terrain with a warning.
+1. **Terrain** (`MapboxTerrainProvider`, `TerrainGrid`) builds a metric grid around the IPP. Elevation comes from Mapbox Terrain-RGB tiles. Trails, roads, streams and water come from Mapbox Streets v8 vector tiles, always fetched at zoom 14 because lower zooms omit footpaths (z13 tiles keep roads and tracks only). For large searches, the street tiles cover a central area around the IPP (up to 324 tiles, about ±17 km), with a warning. The same trail and road lines also become a graph (`TrailNetwork.ts`): vertices within 3 m merge, trail ends within 12 m of another trail join it, nodes with three or more edges are junctions, and nodes on a local summit are high points. The graph is split into segments of at most 1.5 km between junctions and trail ends. Lakes and water polygons are barriers. Rivers and streams mapped as lines are passable drainages. Each cell is classified as open, trail, road, stream or water, and the engine computes distance fields so agents can sense nearby trails, roads and drainages. Tiles are cached per session. If tiles fail to load, the run continues on flat or featureless terrain with a warning.
 2. **Agents** (`engine.ts`) each draw three things from the selected LPB profile: a target straight-line distance from the distance quantiles, an intended heading from the dispersion quantiles, and a movement strategy (route, random, direction, view-enhancing, downhill or drainage). Agents then take cell-sized steps. Each step samples a heading weighted by:
    - persistence and intent,
    - slope effort (Tobler's hiking function) and up/downhill preference,
    - trail, road and stream attraction.
 
-   Open water and slopes steeper than the profile's limit are barriers. An agent stops when it reaches its target distance, runs out of time (if hours missing is set), gets boxed in, or wanders too long.
+   Open water is a barrier. Ground steeper than the profile's limit is strongly avoided; an agent that steps onto it anyway may fall (`fallChance`), and then slides to the foot of the steep ground. An agent stops when it reaches its target distance, runs out of time (if hours missing is set), gets boxed in, falls, or wanders too long.
+
+   **Trail behavior (experimental, off by default: "Walk the trail network first" in the panel, `walkTrails` in code).** When the IPP is within 150 m of a trail or road, the profile's `trail.start` share of agents (90% of hikers) start on the network and walk the graph instead of the grid. They keep going along the trail, choose branches at junctions mostly by their intended heading, and turn back at short spurs and dead ends. They can leave the network at a steady rate per km walked, at junctions, at high points (descending the wrong side of a summit) and where a mapped trail ends. Agents that never leave end on the trail, as subjects stopped by injury, heat or cold are. Agents that leave switch to the profile's off-trail strategy mix (mostly downhill and drainage following), and `offTrailRouteFactor` (default 1, no change) can scale down their trail attraction, on the reasoning that lost subjects who find a trail again mostly walk out and are not SAR finds. The rates in `strategies.ts` (`TrailBehavior`) are estimates. It stays off by default: it widens dispersion further in the calibration backtest below, and on the incident benchmark it ranked finds lower than plain cross-country movement (median share above the find 0.74–0.76 against 0.56), mostly on summit finds, where with no known route subjects spread over every trail near the trailhead.
 3. **Hotspots** (`hotspots.ts`) smooth the final-location density and segment it into basins with a watershed. Each basin reports its probability of area (POA) and its area.
 4. **Map display** (`contours.ts`, `SimulationLayer.ts`) traces smooth vector outlines in the worker and draws them beneath the basemap's trails, roads and labels:
    - 50/75/95% containment lines, with a light fill that deepens toward the most likely area;
    - numbered hotspot badges that hide each other on collision (rank 1 wins), with POA and area on hover;
    - an outline for the hotspot selected in the panel or on the map.
 
+   - ranked trail segments (T1, T2, ...), by the share of agents ending on or beside each, for hasty-search assignments; the panel lists the top eight.
+
    Islands in the sparse outer tail that hold under 0.4% of the probability are dropped. Travel corridors and sample tracks are optional views.
 
-On featureless terrain the simulated distances reproduce the LPB quantiles; this is covered by a unit test. Terrain then moves that probability onto the real ground. The per-profile strategy mixes and weights in `strategies.ts` are heuristic defaults based on Koester's lost-person strategies. They are not fitted to data and should be tuned against local incidents.
+On featureless terrain the simulated distances and dispersion angles reproduce the LPB quantiles; unit tests cover both. Agents stop exactly on their target distance, so short distances don't overshoot by a grid cell. Terrain then moves that probability onto the real ground. The per-profile strategy mixes and weights in `strategies.ts` are heuristic defaults based on Koester's lost-person strategies. They are not fitted to incident data; the calibration backtest below checks that they keep the LPB statistics intact.
+
+**Calibration backtest.** `npm run benchmark -- calibration` (`tools/benchmark/calibration.bench.test.ts`) checks that the simulation still reproduces the LPB statistics it is built from once it runs on real ground. It samples last known points (seeded) in ten backcountry regions across temperate/dry and mountain/flat, moves half of them onto a nearby trail like a trailhead start, sets a random direction of travel, and runs six profiles (hiker, hunter, child 4–6, dementia, despondent, angler). For each run it compares the simulated distance quantiles with the LPB distance rings (as a ratio) and the simulated dispersion angles with the LPB dispersion table (as a difference in degrees). This tests the movement heuristics against the statistics rather than fitting them to a handful of imprecise incident records. It can't say whether probability lands in the right places on the ground, only whether terrain and trails distort the statistics. `BENCH_POINTS` (per region, default 2), `BENCH_PROFILES`, `BENCH_SEED`, `BENCH_WALK_TRAILS=1` and `BENCH_PROFILE` (JSON overrides) change the run.
+
+Latest results (120 runs):
+
+| Setting | Distance, simulated ÷ LPB (25/50/75/95%) | Dispersion, simulated − LPB (25/50/75/95%) | Runs within ±20% distance / ±15° dispersion |
+| --- | --- | --- | --- |
+| Default | 0.97 / 0.97 / 0.97 / 0.97 | +10° / +16° / +14° / +12° | 78% / 19% |
+| Walk the trail network | 0.98 / 0.97 / 0.97 / 0.97 | +15° / +24° / +20° / +16° | 78% / 8% |
+
+Distances hold. Simulated subjects end up 10–25° further from the direction of travel than LPB subjects: each agent's intended heading is drawn from the LPB dispersion, which already includes terrain's effect, and terrain then deflects it again. Trail starts, despondent subjects (view enhancing) and anglers (drainages) spread the most.
+
+**Stored terrain.** The calibration backtest runs on frozen terrain, so it runs offline, gives the same answer every time, and can be compared across code changes. `npm run benchmark:snapshot` samples the seeded points, fetches their terrain once, and stores it as a *generation* in `tools/benchmark/terrain/<date>-<source>/`: a `manifest.json` (points, travel bearings, seed, data sources, commit, date) and one gzipped file per point holding elevation, land classes, and the trail and road lines (`tools/benchmark/terrainStore.ts`). The trail network and distance fields are rebuilt from these with the current code on load, so changes to `TrailNetwork` and the engine are tested; changes to tile loading or rasterization need a new generation. The calibration run reads the newest generation, or the one named in `BENCH_TERRAIN`; `BENCH_TERRAIN=live` fetches terrain instead. Profiles whose distance rings reach past the stored terrain are skipped. Take a new generation when the map data or loading changes, and keep the old ones to compare against (`BENCH_GENERATION` sets the date part of the name; `BENCH_POINTS`, `BENCH_SEED` and `BENCH_PROFILES` as above).
+
+Terrain comes from one of two sources, chosen with `BENCH_SOURCE`:
+
+- `open` (default, `tools/benchmark/OpenDataTerrainProvider.ts`): USGS 3DEP elevation (public domain) and OpenStreetMap trails, roads and water (© OpenStreetMap contributors, ODbL), read as z14 vector tiles from a [Protomaps](https://protomaps.com) daily planet build. These generations can be committed and shared, with the attribution and licence in `tools/benchmark/terrain/README.md`. Features are classified as the Mapbox provider classifies Mapbox Streets, with two differences: trails and water are mapped over the whole grid rather than the central 16–20 km, and intermittent streams (desert washes) count as drainages, because the tiles don't mark them (the app ignores Mapbox's `stream_intermittent` class). 3DEP covers the US only, as do the sampled regions.
+- `mapbox`: the tiles the app uses. Mapbox's terms restrict storing their data, so these generations (`*-mapbox`) are git-ignored and stay local.
+
+The public Overpass API was tried first for OpenStreetMap data and can't serve 60 km squares reliably; Protomaps builds are read tile by tile with HTTP range requests. Downloaded tiles are cached in `tools/benchmark/.cache/` (git-ignored).
+
+Snapshots store lines compactly (pieces cut at tile edges joined, vertices within 1 m of the line dropped except at junctions, decimetre varints, brotli), so the rebuilt networks match the fetched ones to within about 0.1% in trail length and junction count. A 20-point open-data generation is about 20 MB, most of it suburban road grids (San Gabriel, Pine Barrens), and takes about 7 minutes to fetch; a calibration run on it takes about 5 minutes with no network. On the first open-data generation (2026-12-11) the calibration gives distance ratios of 0.99 / 0.98 / 0.97 / 0.97 (83% of runs within ±20%) and dispersion differences of +10° / +14° / +13° / +11° (20% within ±15°), in line with the Mapbox results above.
+
+**Incident benchmark.** `npm run benchmark -- incidents` scores how highly the map ranks each find location in `src/data/incidents.json`, in the spirit of Twardy et al.'s MapScore. The records are few and many coordinates are estimated, so treat it as a sanity check, not a target.
+
+Both write JSON to `tools/benchmark/results/`. The incident benchmark and live Mapbox runs need Mapbox access; snapshots and live runs need network access. Run one at a time: parallel runs can be rate-limited by Mapbox, and missing tiles silently change the score.
 
 The simulation runs in a Web Worker (`simulation.worker.ts`), so the map stays responsive. 5,000 agents take a few seconds.
 

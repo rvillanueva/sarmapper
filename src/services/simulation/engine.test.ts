@@ -104,6 +104,16 @@ describe('runSimulation', () => {
     expect(total).toBeCloseTo(1, 3);
   });
 
+  it('does not overshoot short distances on a coarse grid', () => {
+    const short = [0.15, 0.3, 0.5, 1.0];
+    // About 100 m cells: as large as the shortest quantile.
+    const grid = TerrainGrid.around(ORIGIN, requiredRadius(short), 36);
+    grid.computeDistanceFields();
+    expect(grid.cellSize).toBeGreaterThan(90);
+    const result = runSimulation(grid, { agents: 3000, seed: 4, distancesKm: short, profile: profile() });
+    result.stats.distanceQuantilesKm.forEach((q, i) => expect(Math.abs(q / short[i] - 1)).toBeLessThan(0.1));
+  });
+
   it('is reproducible for the same seed', () => {
     const grid = flatGrid();
     const params = { agents: 200, seed: 9, distancesKm: DISTANCES, profile: profile() };
@@ -130,6 +140,22 @@ describe('runSimulation', () => {
       else west += result.finalDensity[i];
     }
     expect(east).toBeGreaterThan(west * 3);
+  });
+
+  it('reproduces LPB dispersion angles on featureless terrain', () => {
+    const grid = flatGrid();
+    const dispersion = [10, 30, 60, 120];
+    const result = runSimulation(grid, {
+      agents: 3000,
+      seed: 12,
+      distancesKm: DISTANCES,
+      dispersionDeg: dispersion,
+      travelBearingDeg: 90,
+      profile: profile({ strategies: { direction: 1 } }),
+    });
+    const q = result.stats.dispersionQuantilesDeg!;
+    q.forEach((v, i) => expect(Math.abs(v - dispersion[i])).toBeLessThan(Math.max(6, dispersion[i] * 0.25)));
+    expect(runSimulation(grid, { agents: 50, seed: 1, distancesKm: DISTANCES, profile: profile() }).stats.dispersionQuantilesDeg).toBeNull();
   });
 
   it('pulls route-travelers onto trails', () => {

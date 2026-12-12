@@ -199,9 +199,9 @@ const handlers: Handlers = {
     return ok(style[0].toUpperCase() + style.slice(1), { style });
   },
 
-  async configure_simulation({ subjects, hours_missing, display_mode, show_tracks }) {
+  async configure_simulation({ subjects, hours_missing, display_mode, show_tracks, walk_trails }) {
     const sim = useSimulationStore.getState();
-    if (sim.status === "running" && (subjects !== undefined || hours_missing !== undefined)) {
+    if (sim.status === "running" && (subjects !== undefined || hours_missing !== undefined || walk_trails !== undefined)) {
       throw new ToolError("A simulation is running; wait for it to finish before changing its inputs.");
     }
     const changes: string[] = [];
@@ -216,6 +216,10 @@ const handlers: Handlers = {
     if (display_mode !== undefined) {
       sim.setMode(display_mode);
       changes.push(display_mode === "final" ? "found locations" : "travel corridors");
+    }
+    if (walk_trails !== undefined) {
+      sim.setWalkTrails(walk_trails);
+      changes.push(walk_trails ? "walking the trail network" : "cross-country movement only");
     }
     if (show_tracks !== undefined) {
       sim.setShowTracks(show_tracks);

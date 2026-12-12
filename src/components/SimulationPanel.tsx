@@ -2,7 +2,15 @@ import { Dices, X, Play, Square, Trash2, TriangleAlert } from "lucide-react";
 import { useSimulationStore } from "../store/simulationStore";
 import { useUiStore } from "../store/uiStore";
 import { STRATEGIES, type StrategyId } from "../services/simulation/strategies";
-import { STRATEGY_COLORS } from "../services/simulation/SimulationLayer";
+import { SEGMENT_COLOR, STRATEGY_COLORS } from "../services/simulation/SimulationLayer";
+import type { DepartureCause } from "../services/simulation/engine";
+
+const DEPARTURE_LABELS: Record<DepartureCause, string> = {
+  enRoute: "along the way",
+  junction: "at a junction",
+  highPoint: "at a summit or high point",
+  deadEnd: "where the trail ends",
+};
 
 const cardClass = "map-surface";
 const fieldLabelClass = "text-[12px] font-medium text-slate-warm";
@@ -59,7 +67,8 @@ export default function SimulationPanel() {
       <div className="px-3.5 pb-3.5 space-y-3">
         <p className="text-[12px] text-slate-warm leading-snug m-0">
           Simulates thousands of lost subjects walking over real terrain, trails and water,
-          calibrated to the selected behavior's statistics.
+          calibrated to the selected behavior's statistics. Trail segments where simulated
+          subjects ended are ranked for hasty search.
         </p>
         <p className="text-[12px] text-orange-brand leading-snug m-0">
           Experimental: movement rules are estimates and haven't been validated against real
@@ -101,6 +110,23 @@ export default function SimulationPanel() {
             />
           </label>
         </div>
+
+        <label
+          className="flex items-start gap-2 text-[12px] text-charcoal cursor-pointer"
+          title="Subjects who start on a trail follow the trail network and may leave it along the way, at junctions, at summits and where a trail ends. On the incident benchmark this does not yet beat plain cross-country movement."
+        >
+          <input
+            type="checkbox"
+            className="accent-ink mt-0.5"
+            checked={s.walkTrails}
+            disabled={running}
+            onChange={(e) => s.setWalkTrails(e.target.checked)}
+          />
+          <span>
+            Walk the trail network first{" "}
+            <span className="text-warm-gray">(experimental, less accurate in testing)</span>
+          </span>
+        </label>
 
         {running ? (
           <div>
@@ -217,6 +243,40 @@ export default function SimulationPanel() {
               )}
             </div>
 
+            {result.trailSegments.length > 0 && (
+              <div>
+                <div className={`${fieldLabelClass} mb-1`}>
+                  Trail segments (ranked by simulated subjects ending on or beside them)
+                </div>
+                <ol className="m-0 p-0 list-none space-y-0.5">
+                  {result.trailSegments.slice(0, 8).map((sg) => (
+                    <li key={sg.rank}>
+                      <button
+                        onClick={() => s.selectSegment(sg.rank, true)}
+                        aria-pressed={s.selectedSegment === sg.rank}
+                        className={`w-full flex items-center gap-2 px-1.5 py-1 rounded-md cursor-pointer text-left ${
+                          s.selectedSegment === sg.rank ? "bg-silver-light" : "hover:bg-snow"
+                        }`}
+                      >
+                        <span
+                          className="inline-flex h-4 min-w-6 px-1 items-center justify-center rounded-full text-white text-[10px] font-semibold"
+                          style={{ background: SEGMENT_COLOR }}
+                        >
+                          T{sg.rank}
+                        </span>
+                        <span className="text-[13px] text-ink flex-1 truncate">
+                          {sg.name ?? (sg.kind === "road" ? "Road" : "Unnamed trail")}
+                        </span>
+                        <span className="text-[12px] text-warm-gray tabular-nums">
+                          {sg.lengthKm.toFixed(1)} km
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
+
             <details>
               <summary
                 className={`${fieldLabelClass} cursor-pointer select-none hover:text-charcoal`}
@@ -281,6 +341,34 @@ export default function SimulationPanel() {
                   </ul>
                 </div>
 
+                {result.stats.trail.startedOnRoute > 0 && (
+                  <div>
+                    <div className={`${fieldLabelClass} mb-1`}>On the trail network</div>
+                    <ul className="m-0 p-0 list-none space-y-0.5 text-[12px] text-charcoal">
+                      <li className="flex justify-between">
+                        <span>Started on a trail or road</span>
+                        <span className="tabular-nums text-warm-gray">
+                          {result.stats.trail.startedOnRoute.toLocaleString()}
+                        </span>
+                      </li>
+                      {(Object.keys(DEPARTURE_LABELS) as DepartureCause[]).map((cause) => (
+                        <li key={cause} className="flex justify-between">
+                          <span>Left it {DEPARTURE_LABELS[cause]}</span>
+                          <span className="tabular-nums text-warm-gray">
+                            {result.stats.trail.departures[cause].toLocaleString()}
+                          </span>
+                        </li>
+                      ))}
+                      <li className="flex justify-between">
+                        <span>Ended on or beside a trail or road</span>
+                        <span className="tabular-nums text-warm-gray">
+                          {result.stats.trail.endedOnRoute.toLocaleString()}
+                        </span>
+                      </li>
+                    </ul>
+                  </div>
+                )}
+
                 <div className="pt-2 border-t border-rule text-[11px] text-warm-gray leading-relaxed">
                   {Math.round(
                     result.stats.endedNearRouteFraction * result.stats.agents,
@@ -288,6 +376,8 @@ export default function SimulationPanel() {
                   of {result.stats.agents.toLocaleString()} simulated subjects ended near a trail
                   or road · avg{" "}
                   {result.stats.meanPathKm.toFixed(1)} km walked ·{" "}
+                  {result.stats.stopReasons.fall > 0 &&
+                    `${result.stats.stopReasons.fall.toLocaleString()} fell on steep ground · `}
                   {result.terrain.hasElevation ? "terrain" : "flat"} ·{" "}
                   {(result.terrain.trailCells + result.terrain.roadCells).toLocaleString()} route
                   cells

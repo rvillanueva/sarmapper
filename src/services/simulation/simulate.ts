@@ -2,7 +2,8 @@ import TerrainGrid, { Land } from './TerrainGrid';
 import { distanceTail, runSimulation, type SimulationStats } from './engine';
 import { containmentThresholds, findHotspots, gaussianBlur } from './hotspots';
 import { traceLabels, traceLevels, type Polygon } from './contours';
-import { getMovementProfile, type MovementProfile, type StrategyId } from './strategies';
+import { getMovementProfile, withOverrides, type ProfileOverrides, type StrategyId } from './strategies';
+import { RouteKind } from './TrailNetwork';
 import type { LngLatLike } from './projection';
 
 /** Everything needed to run one simulation; plain data, so it can go to a worker. */
@@ -21,7 +22,9 @@ export interface SimulationRequest {
   hoursElapsed?: number | null;
   trackCount?: number;
   /** Override the movement profile chosen from the hierarchy. */
-  profile?: Partial<MovementProfile>;
+  profile?: ProfileOverrides;
+  /** Start subjects on the trail network and walk it (experimental). */
+  walkTrails?: boolean;
 }
 
 export interface SimulationHotspot {
@@ -34,6 +37,28 @@ export interface SimulationHotspot {
   /** Centred on the IPP, where the IPP marker would hide its badge. */
   nearIpp: boolean;
 }
+
+/**
+ * A stretch of trail or road between junctions (at most ~1.5 km), ranked by
+ * the share of simulated subjects who ended on or beside it. These are
+ * hasty-search assignments: subjects found on a trail are usually found by
+ * the first teams sent along it.
+ */
+export interface SimulationTrailSegment {
+  rank: number;
+  probability: number;
+  lengthKm: number;
+  kind: 'trail' | 'road';
+  name: string | null;
+  /** Point on the segment halfway along it. */
+  lng: number;
+  lat: number;
+  coordinates: [number, number][];
+}
+
+/** Segments holding less than this share of subjects are not reported. */
+const MIN_SEGMENT_PROBABILITY = 0.005;
+const MAX_SEGMENTS = 25;
 
 export interface SimulationOutput {
   grid: {
@@ -54,7 +79,9 @@ export interface SimulationOutput {
   /** Smoothed outline of each hotspot's basin. */
   hotspotPolygons: GeoFeatureCollection<{ rank: number; probability: number; areaKm2: number }>;
   hotspots: SimulationHotspot[];
-  tracks: { strategy: StrategyId; coordinates: [number, number][] }[];
+  /** Ranked trail and road segments (empty without a route network). */
+  trailSegments: SimulationTrailSegment[];
+  tracks: { strategy: StrategyId; onRoute: boolean; coordinates: [number, number][] }[];
   stats: SimulationStats;
   terrain: { hasElevation: boolean; trailCells: number; roadCells: number; waterCells: number; streamCells: number };
   warnings: string[];
@@ -96,7 +123,7 @@ export function simulateOnTerrain(
   warnings: string[] = [],
   onProgress?: (fraction: number) => void,
 ): SimulationOutput {
-  const profile = { ...getMovementProfile(request.behavior.hierarchy), ...request.profile };
+  const profile = withOverrides(getMovementProfile(request.behavior.hierarchy), request.profile);
   const travelBearingDeg = request.direction ? bearingDeg(request.ipp, request.direction) : null;
 
   const result = runSimulation(
@@ -110,6 +137,7 @@ export function simulateOnTerrain(
       profile,
       hoursElapsed: request.hoursElapsed ?? null,
       trackCount: request.trackCount ?? 60,
+      walkTrails: request.walkTrails ?? false,
     },
     onProgress,
   );
@@ -171,6 +199,31 @@ export function simulateOnTerrain(
     };
   });
 
+  const trailSegments: SimulationTrailSegment[] = [];
+  const net = terrain.network;
+  if (net && result.segmentDensity) {
+    const order = Array.from(result.segmentDensity.keys())
+      .filter(i => result.segmentDensity![i] >= MIN_SEGMENT_PROBABILITY)
+      .sort((a, b) => result.segmentDensity![b] - result.segmentDensity![a])
+      .slice(0, MAX_SEGMENTS);
+    order.forEach((i, r) => {
+      const seg = net.segments[i];
+      const pts = net.segmentPoints(i);
+      const [mx, my] = pointAlong(pts, seg.lengthM / 2);
+      const [lng, lat] = toLngLat(mx, my);
+      trailSegments.push({
+        rank: r + 1,
+        probability: result.segmentDensity![i],
+        lengthKm: seg.lengthM / 1000,
+        kind: seg.kind === RouteKind.TRAIL ? 'trail' : 'road',
+        name: seg.name,
+        lng,
+        lat,
+        coordinates: pts.map(([x, y]) => toLngLat(x, y)),
+      });
+    });
+  }
+
   return {
     grid: {
       width: result.width,
@@ -201,12 +254,30 @@ export function simulateOnTerrain(
       })).filter(f => f.geometry.coordinates.length > 0),
     },
     hotspots: geoHotspots,
+    trailSegments,
     tracks: result.tracks.map(t => ({
       strategy: t.strategy,
+      onRoute: t.onRoute,
       coordinates: t.points.map(([x, y]) => toLngLat(x, y)),
     })),
     stats: result.stats,
     terrain: { hasElevation: terrain.hasElevation, trailCells, roadCells, waterCells, streamCells },
     warnings,
   };
+}
+
+/** The point `distance` metres along a polyline. */
+function pointAlong(points: [number, number][], distance: number): [number, number] {
+  let left = distance;
+  for (let i = 1; i < points.length; i++) {
+    const [x0, y0] = points[i - 1];
+    const [x1, y1] = points[i];
+    const len = Math.hypot(x1 - x0, y1 - y0);
+    if (len >= left && len > 0) {
+      const t = left / len;
+      return [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t];
+    }
+    left -= len;
+  }
+  return points[points.length - 1];
 }
