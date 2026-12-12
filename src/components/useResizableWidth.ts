@@ -5,12 +5,15 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 const STORAGE_KEY = "sarmapper.chatWidth";
 /** Narrowest the chat column may be dragged. */
 export const MIN_CHAT_WIDTH = 300;
+/** Widest the chat column grows: its 720px text column plus room for the
+ *  scrollbar, so it never widens into empty space beside the text. */
+export const MAX_CHAT_WIDTH = 760;
 /** Room always left for the map beside the chat. */
 export const MIN_MAP_WIDTH = 360;
 const KEY_STEP = 24;
 
 function clampWidth(width: number, containerWidth: number) {
-  return Math.round(Math.max(MIN_CHAT_WIDTH, Math.min(width, containerWidth - MIN_MAP_WIDTH)));
+  return Math.round(Math.max(MIN_CHAT_WIDTH, Math.min(width, MAX_CHAT_WIDTH, containerWidth - MIN_MAP_WIDTH)));
 }
 
 /**
@@ -94,7 +97,7 @@ export function useResizableWidth() {
     width === null
       ? undefined
       : ({
-          "--chat-w": `max(${MIN_CHAT_WIDTH}px, min(${width}px, calc(100% - ${MIN_MAP_WIDTH}px)))`,
+          "--chat-w": `max(${MIN_CHAT_WIDTH}px, min(${width}px, ${MAX_CHAT_WIDTH}px, calc(100% - ${MIN_MAP_WIDTH}px)))`,
         } as CSSProperties);
 
   return {
