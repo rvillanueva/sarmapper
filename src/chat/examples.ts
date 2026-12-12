@@ -1,4 +1,4 @@
-/** Sample incident descriptions offered in the New search dialog. */
+/** Sample incident descriptions offered on the home page. */
 export const INCIDENT_EXAMPLES = [
   {
     label: "Dementia, Yosemite",

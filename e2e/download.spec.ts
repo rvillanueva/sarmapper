@@ -1,9 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
-import { gotoApp, skipInitialSetup } from "./helpers";
+import { openProject } from "./helpers";
 
 async function openExportDialog(page: Page) {
-  await gotoApp(page);
-  await skipInitialSetup(page);
+  await openProject(page);
 
   await page.getByRole("button", { name: "Export" }).click();
   const exportDialog = page.getByRole("dialog", { name: "Export" });

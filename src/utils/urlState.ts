@@ -1,3 +1,4 @@
+/** Map state carried by older share links (?ipp=…&dir=…&b=…). */
 export interface UrlLngLat {
   lng: number;
   lat: number;
@@ -7,12 +8,6 @@ export interface UrlState {
   ipp?: UrlLngLat;
   direction?: UrlLngLat;
   behaviorHierarchy?: string[];
-}
-
-const COORD_PRECISION = 6;
-
-function formatLngLat(lngLat: UrlLngLat): string {
-  return `${lngLat.lng.toFixed(COORD_PRECISION)},${lngLat.lat.toFixed(COORD_PRECISION)}`;
 }
 
 function parseLngLat(value: string): UrlLngLat | null {
@@ -45,43 +40,4 @@ export function readUrlState(): UrlState {
     if (hierarchy.length > 0) state.behaviorHierarchy = hierarchy;
   }
   return state;
-}
-
-export function sameLngLat(
-  a: UrlLngLat | null | undefined,
-  b: UrlLngLat | null | undefined,
-): boolean {
-  if (!a && !b) return true;
-  if (!a || !b) return false;
-  return a.lng === b.lng && a.lat === b.lat;
-}
-
-export function sameStringArray(
-  a: readonly string[] | null | undefined,
-  b: readonly string[] | null | undefined,
-): boolean {
-  if (!a && !b) return true;
-  if (!a || !b) return false;
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) {
-    if (a[i] !== b[i]) return false;
-  }
-  return true;
-}
-
-export function writeUrlState(state: UrlState): void {
-  if (typeof window === 'undefined') return;
-  const params = new URLSearchParams(window.location.search);
-  if (state.ipp) params.set('ipp', formatLngLat(state.ipp));
-  else params.delete('ipp');
-  if (state.direction) params.set('dir', formatLngLat(state.direction));
-  else params.delete('dir');
-  if (state.behaviorHierarchy && state.behaviorHierarchy.length > 0) {
-    params.set('b', state.behaviorHierarchy.join(','));
-  } else {
-    params.delete('b');
-  }
-  const search = params.toString();
-  const next = `${window.location.pathname}${search ? `?${search}` : ''}${window.location.hash}`;
-  window.history.replaceState(window.history.state, '', next);
 }

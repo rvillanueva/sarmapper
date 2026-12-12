@@ -38,10 +38,14 @@ interface ChatState {
   send: (text: string) => Promise<void>;
   stop: () => void;
   reset: () => void;
+  /** Loads a saved conversation (when a project opens). */
+  hydrate: (history: MessageParam[], items: ChatItem[]) => void;
 }
 
 let nextId = 0;
-const id = () => `c${++nextId}`;
+// Unique across page loads, since saved conversations are restored.
+const session = Math.random().toString(36).slice(2, 8);
+const id = () => `c${session}${++nextId}`;
 let controller: AbortController | null = null;
 
 class StreamError extends Error {}
@@ -243,6 +247,37 @@ export const useChatStore = create<ChatState>((set, get) => {
     reset: () => {
       get().stop();
       set({ history: [], items: [], status: "idle" });
+    },
+
+    hydrate: (history, items) => {
+      // A tool still "running" when the page closed never finished.
+      const settled = items.map((it) =>
+        it.kind === "tool" && it.status === "running"
+          ? { ...it, status: "error" as const, summary: "Interrupted" }
+          : it,
+      );
+      // Likewise, tool calls the page closed on still need results, or the
+      // next request would be rejected.
+      const last = history[history.length - 1];
+      const pending =
+        last?.role === "assistant" && Array.isArray(last.content)
+          ? last.content.filter((b) => b.type === "tool_use")
+          : [];
+      const repaired: MessageParam[] = pending.length
+        ? [
+            ...history,
+            {
+              role: "user",
+              content: pending.map((b) => ({
+                type: "tool_result" as const,
+                tool_use_id: (b as Anthropic.Beta.BetaToolUseBlockParam).id,
+                content: "Interrupted: the page was closed before this ran.",
+                is_error: true,
+              })),
+            },
+          ]
+        : history;
+      set({ history: repaired, items: settled, status: "idle" });
     },
   };
 });
