@@ -6,6 +6,8 @@ import { useAppStore } from "../store/appStore";
 import searchMap from "../store/searchMap";
 import { useSimulationStore } from "../store/simulationStore";
 import { useUiStore } from "../store/uiStore";
+import { hoursMissing, useSearchStatsStore } from "../store/searchStatsStore";
+import { formatDuration, isLocalTime } from "../services/weather/summary";
 import {
   bearingBetween,
   getDirectionPoint,
@@ -13,7 +15,13 @@ import {
   normalizeBearing,
   type LatLng,
 } from "../utils/initialSetup";
-import { describeBehavior, describeSimulation, getAppSnapshot, relativeTo } from "./appState";
+import {
+  describeBehavior,
+  describeSearchStats,
+  describeSimulation,
+  getAppSnapshot,
+  relativeTo,
+} from "./appState";
 import { isToolName, toolInputSchemas, type ToolName } from "./tools";
 
 export interface ToolOutcome {
@@ -231,6 +239,35 @@ const handlers: Handlers = {
     return ok(changes.join(", ") || "No changes", { settings: describeSimulation().settings });
   },
 
+  async set_time_last_seen({ last_seen }) {
+    const stats = useSearchStatsStore.getState();
+    if (last_seen === null) {
+      stats.setMissingSince(null);
+      return ok("Cleared", { last_seen: null });
+    }
+    if (!isLocalTime(last_seen)) throw new ToolError(`${last_seen} is not a valid date and time.`);
+    const previous = stats.missingSince;
+    stats.setMissingSince(last_seen);
+    await useSearchStatsStore.getState().refreshWeather();
+    const hours = hoursMissing();
+    if (hours !== null && hours < 0) {
+      useSearchStatsStore.getState().setMissingSince(previous);
+      throw new ToolError(
+        `${last_seen} is in the future at the LKP (local time now: ${describeSearchStats().local_time_now}).`,
+      );
+    }
+    useUiStore.getState().setStatsPanelOpen(true);
+    const summary = useSearchStatsStore.getState().summary;
+    const temps =
+      summary && summary.minC !== null && summary.maxC !== null
+        ? ` · ${Math.round(summary.minC)} to ${Math.round(summary.maxC)} °C`
+        : "";
+    return ok(`Missing ${formatDuration(hours ?? 0)}${temps}`, {
+      ...describeSearchStats(),
+      simulation_hours_missing: useSimulationStore.getState().hoursElapsed,
+    });
+  },
+
   async run_simulation() {
     requireIpp();
     const store = useSimulationStore;
@@ -270,6 +307,7 @@ const handlers: Handlers = {
   async show_panel({ panel }) {
     const ui = useUiStore.getState();
     if (panel === "simulation") ui.setSimulationPanelOpen(true);
+    else if (panel === "search_stats") ui.setStatsPanelOpen(true);
     else ui.setActiveModal(panel === "behavior_details" ? "behavior" : panel);
     return ok(panel.replace(/_/g, " "), { opened: panel });
   },

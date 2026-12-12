@@ -27,7 +27,7 @@ export default function SimulationPanel() {
         aria-label="Open movement simulation"
         aria-pressed={detailsOpen}
         title="Movement simulation (experimental)"
-        className={`flex items-center justify-center h-8 w-8 map-surface hover:text-ink cursor-pointer transition-colors ${
+        className={`flex shrink-0 items-center justify-center h-8 w-8 map-surface hover:text-ink cursor-pointer transition-colors ${
           s.result || detailsOpen ? "text-orange-brand" : "text-charcoal"
         }`}
       >

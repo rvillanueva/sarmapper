@@ -4,6 +4,8 @@ import { useAppStore } from "../store/appStore";
 import searchMap from "../store/searchMap";
 import { useSimulationStore } from "../store/simulationStore";
 import { useUiStore } from "../store/uiStore";
+import { hoursMissing, localNow, useSearchStatsStore } from "../store/searchStatsStore";
+import { describeWeatherCode } from "../services/weather/summary";
 import { bearingBetween, type LatLng } from "../utils/initialSetup";
 
 const round = (n: number, digits: number) => {
@@ -99,6 +101,75 @@ export function describeSimulation() {
   };
 }
 
+/** Days of weather listed day by day in the snapshot; longer searches get the totals only. */
+const MAX_WEATHER_DAYS = 10;
+
+function describeWeather() {
+  const stats = useSearchStatsStore.getState();
+  const w = stats.summary;
+  if (stats.weatherStatus !== "done" || !w) {
+    return {
+      status: stats.weatherStatus === "done" ? "no_data" : stats.weatherStatus,
+      ...(stats.weatherError ? { error: stats.weatherError } : {}),
+    };
+  }
+  const r1 = (n: number | null) => (n === null ? null : round(n, 1));
+  return {
+    status: "done",
+    source: "Open-Meteo modelled hourly weather at the LKP",
+    grid_elevation_m: stats.weather?.elevationM ?? null,
+    period: { from: w.from, to: w.to, hours: w.hours, truncated: w.truncated },
+    air_temp_c: { min: r1(w.minC), max: r1(w.maxC) },
+    coldest_feels_like_c: r1(w.apparentMinC),
+    precipitation_mm: w.precipitationMm,
+    snowfall_cm: w.snowfallCm,
+    wet_hours: w.wetHours,
+    hours_at_or_below_freezing: w.freezingHours,
+    dark_hours: w.darkHours,
+    max_wind_kmh: r1(w.maxWindKmh),
+    max_gust_kmh: r1(w.maxGustKmh),
+    latest_hour: w.latest
+      ? {
+          time: w.latest.time,
+          conditions: describeWeatherCode(w.latest.weatherCode),
+          temp_c: r1(w.latest.temperatureC),
+          feels_like_c: r1(w.latest.apparentC),
+          wind_kmh: r1(w.latest.windKmh),
+        }
+      : null,
+    ...(w.days.length <= MAX_WEATHER_DAYS
+      ? {
+          days: w.days.map((d) => ({
+            date: d.date,
+            conditions: describeWeatherCode(d.weatherCode),
+            min_c: r1(d.minC),
+            max_c: r1(d.maxC),
+            precipitation_mm: d.precipitationMm,
+            snowfall_cm: d.snowfallCm,
+            max_gust_kmh: r1(d.maxGustKmh),
+            sunrise: d.sunrise,
+            sunset: d.sunset,
+          })),
+        }
+      : {}),
+  };
+}
+
+/** Time missing and weather since, in the LKP's local time. */
+export function describeSearchStats() {
+  const stats = useSearchStatsStore.getState();
+  const hours = hoursMissing(stats);
+  return {
+    local_time_now: localNow(stats),
+    time_zone:
+      stats.timeZone ??
+      `${Intl.DateTimeFormat().resolvedOptions().timeZone} (the planner's browser; the LKP's zone is known once weather loads)`,
+    last_seen: stats.missingSince,
+    hours_missing: hours === null ? null : round(hours, 1),
+    weather_since_last_seen: stats.missingSince ? describeWeather() : null,
+  };
+}
+
 /** JSON snapshot of everything the assistant can see and change. */
 export function getAppSnapshot() {
   const app = useAppStore.getState();
@@ -126,6 +197,7 @@ export function getAppSnapshot() {
         : null,
       style: useUiStore.getState().mapStyleId,
     },
+    search: describeSearchStats(),
     simulation: describeSimulation(),
   };
 }

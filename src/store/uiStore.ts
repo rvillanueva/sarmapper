@@ -10,10 +10,12 @@ interface UiState {
   simulationPanelOpen: boolean;
   /** The side sheet with the simulation's settings and full results. */
   simulationDetailsOpen: boolean;
+  statsPanelOpen: boolean;
   mapStyleId: MapStyleId;
   setActiveModal: (modal: ModalType) => void;
   setSimulationPanelOpen: (open: boolean) => void;
   setSimulationDetailsOpen: (open: boolean) => void;
+  setStatsPanelOpen: (open: boolean) => void;
   setMapStyle: (id: MapStyleId) => void;
 }
 
@@ -21,12 +23,14 @@ export const useUiStore = create<UiState>((set) => ({
   activeModal: null,
   simulationPanelOpen: false,
   simulationDetailsOpen: false,
+  statsPanelOpen: false,
   mapStyleId: DEFAULT_MAP_STYLE.id,
   setActiveModal: (activeModal) => set({ activeModal }),
   setSimulationPanelOpen: (simulationPanelOpen) =>
     set(simulationPanelOpen ? { simulationPanelOpen } : { simulationPanelOpen, simulationDetailsOpen: false }),
   setSimulationDetailsOpen: (simulationDetailsOpen) =>
     set(simulationDetailsOpen ? { simulationDetailsOpen, simulationPanelOpen: true } : { simulationDetailsOpen }),
+  setStatsPanelOpen: (statsPanelOpen) => set({ statsPanelOpen }),
   setMapStyle: (id) => {
     const style = MAP_STYLES.find((s) => s.id === id);
     if (!style) return;
