@@ -113,7 +113,7 @@ export default function Legend() {
                 <span
                   aria-hidden
                   className="block h-2 w-full rounded-full"
-                  style={{ background: "linear-gradient(to right, rgba(94,60,153,0.1), rgba(94,60,153,0.7))" }}
+                  style={{ background: "linear-gradient(to right, rgba(178,92,232,0.2), rgba(150,70,200,0.7), rgba(74,14,128,0.95))" }}
                 />
                 <span className="text-[11px] text-slate-warm">Simulated travel corridors</span>
               </li>

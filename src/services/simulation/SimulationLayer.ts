@@ -18,7 +18,12 @@ export const CONTAINMENT_COLOR = '#5e3c99';
 export const CONTAINMENT_COLOR_DARK = '#3f2470';
 /** Ranked trail segments: teal, apart from the purple contours and orange rings. */
 export const SEGMENT_COLOR = '#0b7285';
-const CORRIDOR_COLOR: [number, number, number] = [94, 60, 153];
+/**
+ * Corridor ramp, light to dark: saturated so it doesn't turn grey over green
+ * or hillshaded basemaps, darkening where the most simulated subjects passed.
+ */
+const CORRIDOR_LOW: [number, number, number] = [178, 92, 232];
+const CORRIDOR_HIGH: [number, number, number] = [74, 14, 128];
 const INK = '#1a1816';
 
 export const STRATEGY_COLORS: Record<StrategyId, string> = {
@@ -55,7 +60,7 @@ export function containmentRank(density: Float32Array): Float32Array {
 }
 
 /**
- * Single-hue RGBA pixels (row 0 = north) for the cells inside the `cutoff`
+ * RGBA pixels (row 0 = north) for the cells inside the `cutoff`
  * containment region: opaque where probability is concentrated, fading to
  * transparent at the edge, so the basemap stays readable.
  */
@@ -63,7 +68,8 @@ export function renderDensityPixels(
   density: Float32Array,
   width: number,
   height: number,
-  color: [number, number, number] = CORRIDOR_COLOR,
+  low: [number, number, number] = CORRIDOR_LOW,
+  high: [number, number, number] = CORRIDOR_HIGH,
   cutoff = 0.95,
 ): Uint8ClampedArray {
   const rank = containmentRank(density);
@@ -71,10 +77,15 @@ export function renderDensityPixels(
   for (let i = 0; i < width * height; i++) {
     const r = rank[i];
     if (r > cutoff) continue;
-    px[i * 4] = color[0];
-    px[i * 4 + 1] = color[1];
-    px[i * 4 + 2] = color[2];
-    px[i * 4 + 3] = Math.round(255 * (0.08 + 0.62 * Math.pow(1 - r / cutoff, 0.8)));
+    // 1 at the busiest cell, 0 at the edge of the cutoff region.
+    const t = 1 - r / cutoff;
+    // Colour darkens late, so only the main corridors go deep purple.
+    const c = t * t;
+    px[i * 4] = Math.round(low[0] + (high[0] - low[0]) * c);
+    px[i * 4 + 1] = Math.round(low[1] + (high[1] - low[1]) * c);
+    px[i * 4 + 2] = Math.round(low[2] + (high[2] - low[2]) * c);
+    // Opacity rises early, so mid-traffic corridors read clearly too.
+    px[i * 4 + 3] = Math.round(255 * (0.12 + 0.8 * Math.pow(t, 0.55)));
   }
   return px;
 }
@@ -182,7 +193,7 @@ export default class SimulationLayer {
         id: IDS.corridors,
         type: 'raster',
         source: IDS.corridors,
-        paint: { 'raster-opacity': 0.9, 'raster-fade-duration': 0, 'raster-resampling': 'linear' },
+        paint: { 'raster-opacity': 1, 'raster-fade-duration': 0, 'raster-resampling': 'linear' },
       });
     } else {
       this.addContainment(out, add);
@@ -374,7 +385,7 @@ export default class SimulationLayer {
   private corridorImageUrl(out: SimulationOutput): string {
     if (this.corridorUrl) return this.corridorUrl;
     const { width, height } = out.grid;
-    const pixels = renderDensityPixels(out.pathDensity, width, height, CORRIDOR_COLOR);
+    const pixels = renderDensityPixels(out.pathDensity, width, height);
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
