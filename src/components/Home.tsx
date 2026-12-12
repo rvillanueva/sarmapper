@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { MapPin, MessageSquare, Plus, Trash2 } from "lucide-react";
+import { Database, MapPin, MessageSquare, Plus, Trash2 } from "lucide-react";
 import NewSearchForm from "./NewSearchForm";
 import {
   createProject,
@@ -89,6 +89,13 @@ export default function Home() {
           >
             <Plus size={15} strokeWidth={1.75} className="text-orange-brand" />
             New search
+          </a>
+          <a
+            href="/incidents"
+            className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] font-medium text-ink no-underline hover:bg-silver-light transition-colors"
+          >
+            <Database size={15} strokeWidth={1.75} className="text-slate-warm" />
+            Incidents
           </a>
         </div>
         <div className="mt-4 px-2 flex-1 min-h-0 overflow-y-auto">
