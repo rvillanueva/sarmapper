@@ -10,7 +10,9 @@ import {
   MAX_REQUEST_CHARS,
   RateLimiter,
 } from "../chat/limits";
+import { waitUntil } from "@vercel/functions";
 import { createAiClient, type AiBackend } from "./aiClient";
+import { langfuseTracing } from "./langfuse";
 
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 type Effort = (typeof EFFORTS)[number];
@@ -178,7 +180,8 @@ export async function handleChatRequest(request: Request): Promise<Response> {
   const overLimit = checkConversation(messages);
   if (overLimit) return json(413, overLimit);
 
-  const ai = await createAiClient();
+  const tracing = await langfuseTracing();
+  const ai = await createAiClient(process.env, tracing?.openTelemetry);
   if (!ai) return json(503, "The assistant is not configured on this server.");
   const { client, config } = ai;
   const { default: AnthropicClient } = await import("@anthropic-ai/sdk");
@@ -243,6 +246,8 @@ export async function handleChatRequest(request: Request): Promise<Response> {
           } catch {
             // Already closed because the browser went away.
           }
+          // The call's span ends with its stream; keep the function alive to send it.
+          if (tracing) waitUntil(tracing.flush());
         }
       }),
   });

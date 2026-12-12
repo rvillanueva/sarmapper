@@ -1,4 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
+import type { OpenTelemetryOptions } from "@anthropic-ai/sdk";
 
 /**
  * How the assistant reaches Claude. On Vercel the requests go through the
@@ -58,9 +59,11 @@ function onVercel(env: Env) {
 /**
  * Builds the client for one request. The OIDC token is read on every request:
  * Vercel rotates it, so a token cached at startup would go stale.
+ * `openTelemetry` overrides the SDK's tracing settings (see langfuse.ts).
  */
 export async function createAiClient(
   env: Env = process.env,
+  openTelemetry?: OpenTelemetryOptions,
 ): Promise<{ client: Anthropic; config: AiConfig } | null> {
   let config = resolveAiConfig(env, onVercel(env));
   if (!config) return null;
@@ -86,6 +89,7 @@ export async function createAiClient(
   const { default: AnthropicClient } = await import("@anthropic-ai/sdk");
   const client = new AnthropicClient({
     apiKey,
+    ...(openTelemetry ? { openTelemetry } : {}),
     ...(config.backend === "gateway" ? { baseURL: AI_GATEWAY_BASE_URL } : {}),
   });
   return { client, config };
