@@ -37,6 +37,8 @@ export interface Project {
 
 export type ProjectSummary = Pick<Project, "id" | "title" | "createdAt" | "updatedAt">;
 
+export const UNTITLED = "Untitled search";
+
 const INDEX_KEY = "sarmapper:projects";
 const projectKey = (id: string) => `sarmapper:project:${id}`;
 
@@ -102,7 +104,7 @@ export function titleFromPrompt(prompt: string): string {
   const firstLine = prompt.trim().split(/\n/)[0] ?? "";
   const sentence = firstLine.split(/(?<=[.!?])\s/)[0] ?? firstLine;
   const words = sentence.replace(/[.!?]+$/, "");
-  return words.length > 60 ? `${words.slice(0, 57).trimEnd()}…` : words || "Untitled search";
+  return words.length > 60 ? `${words.slice(0, 57).trimEnd()}…` : words || UNTITLED;
 }
 
 type NewProjectOptions = { prompt?: string; map?: ProjectMapState };
@@ -112,7 +114,7 @@ export function newProject(options: NewProjectOptions = {}): Project {
   const now = Date.now();
   const project: Project = {
     id: uuid(),
-    title: options.prompt ? titleFromPrompt(options.prompt) : "Untitled search",
+    title: options.prompt ? titleFromPrompt(options.prompt) : UNTITLED,
     createdAt: now,
     updatedAt: now,
     pendingPrompt: options.prompt?.trim() || undefined,
