@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Info, X } from "lucide-react";
 import { useSimulationStore } from "../store/simulationStore";
 import { CONTAINMENT_COLOR, CONTAINMENT_COLOR_DARK, SEGMENT_COLOR } from "../services/simulation/SimulationLayer";
-import { SHADING_GRADIENT } from "./simulation/shared";
+import { shadingGradient } from "./simulation/shared";
 
 const MOBILE_QUERY = "(max-width: 720px)";
 
@@ -91,7 +91,7 @@ export default function Legend() {
             </li>
             {simulationShown && (
               <li className="flex flex-col gap-1.5 pt-1">
-                <span aria-hidden className="block h-2 w-full rounded-full" style={{ background: SHADING_GRADIENT }} />
+                <span aria-hidden className="block h-2 w-full rounded-full" style={{ background: shadingGradient(simulationMode) }} />
                 <span className="text-[11px] text-slate-warm">
                   {simulationMode === "final"
                     ? "Where simulated subjects ended up (darker = more)"

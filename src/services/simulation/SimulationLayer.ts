@@ -26,12 +26,19 @@ export const CONTAINMENT_COLOR = '#5e3c99';
 export const CONTAINMENT_COLOR_DARK = '#3f2470';
 /** Ranked trail segments: teal, apart from the purple contours and orange rings. */
 export const SEGMENT_COLOR = '#0b7285';
+type Rgb = [number, number, number];
+
 /**
- * Corridor ramp, light to dark: saturated so it doesn't turn grey over green
- * or hillshaded basemaps, darkening where the most simulated subjects passed.
+ * Shading ramps, light to dark, darkening where the most simulated subjects
+ * were. Saturated so they don't turn grey over green or hillshaded maps, and
+ * a different hue per view so the two can't be mistaken for each other:
+ * blue-violet for travel corridors, magenta to wine for found locations
+ * (clear of the orange rings, teal trail segments and blue water).
  */
-const CORRIDOR_LOW: [number, number, number] = [178, 92, 232];
-const CORRIDOR_HIGH: [number, number, number] = [74, 14, 128];
+export const SHADING_RAMPS: Record<SimulationDisplayMode, { low: Rgb; high: Rgb }> = {
+  paths: { low: [178, 92, 232], high: [74, 14, 128] },
+  final: { low: [226, 72, 164], high: [112, 0, 50] },
+};
 const INK = '#1a1816';
 
 export const STRATEGY_COLORS: Record<StrategyId, string> = {
@@ -76,8 +83,8 @@ export function renderDensityPixels(
   density: Float32Array,
   width: number,
   height: number,
-  low: [number, number, number] = CORRIDOR_LOW,
-  high: [number, number, number] = CORRIDOR_HIGH,
+  low: Rgb = SHADING_RAMPS.paths.low,
+  high: Rgb = SHADING_RAMPS.paths.high,
   cutoff = 0.95,
   /** Opacity at the edge of the cutoff region; 0 lets sparse tails fade out. */
   edgeAlpha = 0.12,
@@ -398,7 +405,10 @@ export default class SimulationLayer {
     // tail fade out, or scattered single endpoints read as specks.
     const pixels = mode === 'paths'
       ? renderDensityPixels(out.pathDensity, width, height)
-      : renderDensityPixels(gaussianBlur(out.density, width, height, 2), width, height, undefined, undefined, 0.9, 0);
+      : renderDensityPixels(
+        gaussianBlur(out.density, width, height, 2), width, height,
+        SHADING_RAMPS.final.low, SHADING_RAMPS.final.high, 0.9, 0,
+      );
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
