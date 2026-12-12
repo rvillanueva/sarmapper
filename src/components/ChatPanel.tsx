@@ -196,9 +196,9 @@ export default function ChatPanel() {
               {hasIpp ? (
                 <>
                   <p className="mt-2 mb-0 text-[15px] text-ink leading-relaxed">
-                    The rings show how far from the planning point similar subjects have been
-                    found. Tell me about the subject and I&apos;ll match the profile, or ask
-                    about the search.
+                    Drag the planning point to where the subject was last seen. The rings show
+                    how far from it similar subjects have been found. Tell me about the subject
+                    and I&apos;ll match the profile, or ask about the search.
                   </p>
                   <div className="mt-4 flex flex-col items-start gap-1.5">
                     {START_SUGGESTIONS.map((s) => (

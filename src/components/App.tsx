@@ -79,6 +79,17 @@ function nameSearch(prompt: string) {
 }
 
 /**
+ * Setting up the map by hand starts from a planning point in the middle of
+ * the view, so the rings show at once; the planner drags it into place.
+ */
+function placeDefaultPoint() {
+  searchMap.whenLoaded(() => {
+    const center = searchMap.getLngLat();
+    if (center && !useAppStore.getState().markers.byId.ipp) searchMap.setIPPMarker(center);
+  });
+}
+
+/**
  * A search: the assistant on the left, the map on the right. Given no
  * projectId it opens a new search, which is saved (and given its own URL)
  * once it has a conversation or a planning point; with `intro` it opens with
@@ -120,6 +131,7 @@ export default function App({ projectId, intro = false }: { projectId: string | 
     }
     setProject(newProject());
     if (intro) setStartOpen(true);
+    else placeDefaultPoint();
   }, [projectId, intro]);
 
   // Once the page is rendered, restore the project's conversation and map,
@@ -225,6 +237,7 @@ export default function App({ projectId, intro = false }: { projectId: string | 
   const skipStart = useCallback(() => {
     setStartOpen(false);
     setMobileView("map");
+    placeDefaultPoint();
   }, []);
 
   const title = useProjectStore((s) => s.title);

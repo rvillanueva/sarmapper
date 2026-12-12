@@ -8,6 +8,12 @@ test("a new search opens with the start dialog over the map", async ({ page }) =
   await expect(page.getByLabel("Situation description")).toBeFocused();
 });
 
+test("?manual opens a search with a planning point and no dialog", async ({ page }) => {
+  await page.goto("/?manual");
+  await page.locator(".ipp-marker").waitFor({ state: "attached" });
+  await expect(page.getByRole("dialog", { name: "Who's missing?" })).toBeHidden();
+});
+
 test("the searches page loads with the prompt", async ({ page }) => {
   await gotoHome(page);
   await expect(page.getByRole("heading", { level: 1, name: "Who's missing?" })).toBeVisible();
@@ -68,9 +74,10 @@ test("a search can be set up by hand", async ({ page }) => {
   await gotoStart(page);
   await page.getByRole("button", { name: "Skip and set up the map yourself" }).click();
   await expect(page.getByRole("dialog", { name: "Who's missing?" })).toBeHidden();
-  await expect(page.getByRole("heading", { name: "Or set up the map yourself" })).toBeVisible();
-  // Skipped and still empty: not saved, so the searches list stays clean.
-  await expect(page).toHaveURL(/\/$/);
+  // Setting up by hand starts from a planning point, so the rings show at once.
+  await page.locator(".ipp-marker").waitFor({ state: "attached" });
+  await expect(page.getByRole("button", { name: "What do these rings mean for this subject?" })).toBeVisible();
+  await expect(page).toHaveURL(/\/p\/[0-9a-f-]+$/);
 
   // Describing the incident later names the search from that message.
   await page.route("**/api/chat", (route) =>
@@ -83,5 +90,4 @@ test("a search can be set up by hand", async ({ page }) => {
   await page.getByLabel("Message the assistant").fill("Hunter overdue near Spencer Butte. Truck at the trailhead.");
   await page.getByLabel("Message the assistant").press("Enter");
   await expect(page).toHaveTitle(/^Hunter overdue near Spencer Butte · SARMapper$/);
-  await expect(page).toHaveURL(/\/p\/[0-9a-f-]+$/);
 });
