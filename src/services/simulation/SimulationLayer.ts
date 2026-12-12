@@ -10,6 +10,11 @@ export interface SimulationDisplayOptions {
   showTracks: boolean;
   /** Rank of the trail segment that is highlighted. */
   selectedSegment: number | null;
+  /**
+   * Fade a pale basemap under the travel corridors so they stand out. Off
+   * for dark and satellite maps, where a white wash would just turn them grey.
+   */
+  washBasemap: boolean;
 }
 
 // Purple, so simulated contours never read as the orange LPB distance rings
@@ -92,6 +97,7 @@ export function renderDensityPixels(
 
 const IDS = {
   corridors: 'sim-corridors',
+  corridorVeil: 'sim-corridor-veil',
   containment: 'sim-containment',
   containmentFill: 'sim-containment-fill',
   containmentCasing: 'sim-containment-casing',
@@ -107,7 +113,7 @@ const IDS = {
 const LAYER_IDS = [
   IDS.segmentLabels, IDS.segmentSelected, IDS.segmentLine, IDS.segmentCasing,
   IDS.tracks,
-  IDS.containmentLineOuter, IDS.containmentLine, IDS.containmentCasing, IDS.containmentFill, IDS.corridors,
+  IDS.containmentLineOuter, IDS.containmentLine, IDS.containmentCasing, IDS.containmentFill, IDS.corridors, IDS.corridorVeil,
 ];
 const SOURCE_IDS = [IDS.segments, IDS.tracks, IDS.containment, IDS.corridors];
 
@@ -128,7 +134,7 @@ function findBeforeId(map: MapboxGL.Map): string | undefined {
 export default class SimulationLayer {
   private map: MapboxGL.Map | null = null;
   private output: SimulationOutput | null = null;
-  private options: SimulationDisplayOptions = { mode: 'final', showTracks: false, selectedSegment: null };
+  private options: SimulationDisplayOptions = { mode: 'final', showTracks: false, selectedSegment: null, washBasemap: true };
   private corridorUrl: string | null = null;
   private waitingForStyle = false;
   private popup: MapboxGL.Popup | null = null;
@@ -188,6 +194,11 @@ export default class SimulationLayer {
       map.addLayer(layer, onTop ? undefined : before);
 
     if (this.options.mode === 'paths') {
+      // Wash out the basemap's colour (not its roads, trails or labels,
+      // which sit above) so the corridors carry the contrast.
+      if (this.options.washBasemap) {
+        add({ id: IDS.corridorVeil, type: 'background', paint: { 'background-color': '#ffffff', 'background-opacity': 0.45 } });
+      }
       map.addSource(IDS.corridors, { type: 'image', url: this.corridorImageUrl(out), coordinates: out.grid.corners });
       add({
         id: IDS.corridors,

@@ -31,6 +31,7 @@ export const useUiStore = create<UiState>((set) => ({
     const style = MAP_STYLES.find((s) => s.id === id);
     if (!style) return;
     set({ mapStyleId: id });
+    searchMap.simulationLayer.setOptions({ washBasemap: style.light });
     searchMap.setMapStyle(style.url);
   },
 }));
