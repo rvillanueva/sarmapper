@@ -27,7 +27,7 @@ export default function MapSwitcher() {
   return (
     <div
       ref={ref}
-      className="absolute top-[116px] left-[10px] z-10 flex flex-col items-start"
+      className="absolute top-[116px] left-[10px] z-20 flex flex-col items-start"
     >
       <button
         onClick={() => setOpen((v) => !v)}

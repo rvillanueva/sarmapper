@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chaikin, simplify, traceLabels, traceLevels } from './contours';
+import { chaikin, simplify, traceLevels } from './contours';
 
 function blob(width: number, height: number, cx: number, cy: number, sigma: number) {
   const d = new Float32Array(width * height);
@@ -52,17 +52,6 @@ describe('contours', () => {
     const [kept] = traceLevels(d, 60, 40, [0.02], { minArea: 1, minMass: 0.1 });
     expect(all).toHaveLength(2);
     expect(kept).toHaveLength(1);
-  });
-
-  it('outlines labelled regions smoothly', () => {
-    const w = 30;
-    const labels = new Int32Array(w * w).fill(-1);
-    for (let y = 5; y < 15; y++) for (let x = 5; x < 15; x++) labels[y * w + x] = 0;
-    const [region] = traceLabels(labels, w, w, 1);
-    expect(region).toHaveLength(1);
-    const [cx, cy] = centroid(region[0][0]);
-    expect(cx).toBeCloseTo(10, 0);
-    expect(cy).toBeCloseTo(10, 0);
   });
 
   it('smooths and simplifies closed rings', () => {

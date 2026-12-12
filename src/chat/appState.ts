@@ -49,18 +49,25 @@ export function describeSimulation() {
       walk_trails: sim.walkTrails,
       display_mode: sim.mode,
       show_tracks: sim.showTracks,
+      show_outlines: sim.showContours,
     },
-    selected_hotspot: sim.selectedRank,
     result: r
       ? {
           stale: sim.stale,
-          hotspots: r.hotspots.map((h) => ({
-            rank: h.rank,
-            ...point(h),
-            area_km2: round(h.areaKm2, 2),
-            ...(ipp ? { from_lkp: relativeTo(ipp, h) } : {}),
-          })),
+          // Named without percentages on purpose: the model is unvalidated.
+          ...Object.fromEntries(
+            r.contours.map((c, i) => [
+              i === 0 ? "core" : "extent",
+              {
+                area_km2: round(c.areaKm2, 1),
+                pieces: c.pieces,
+                center: point(c),
+                ...(ipp ? { center_from_lkp: relativeTo(ipp, c) } : {}),
+              },
+            ]),
+          ),
           trail_segments: r.trailSegments.slice(0, 8).map((sg) => ({
+            share_of_subjects: round(sg.probability, 3),
             rank: sg.rank,
             name: sg.name,
             kind: sg.kind,

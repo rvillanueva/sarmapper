@@ -2,16 +2,22 @@ import type * as MapboxGL from 'mapbox-gl';
 import mapboxgl from '../mapboxgl';
 import type { SimulationOutput } from './simulate';
 import { STRATEGIES, type StrategyId } from './strategies';
+import { gaussianBlur } from './density';
 
 export type SimulationDisplayMode = 'final' | 'paths';
 
 export interface SimulationDisplayOptions {
   mode: SimulationDisplayMode;
   showTracks: boolean;
-  /** Rank of the hotspot whose outline is highlighted. */
-  selectedRank: number | null;
+  /** Outline the core and extent contours over the found-location shading. */
+  showContours: boolean;
   /** Rank of the trail segment that is highlighted. */
   selectedSegment: number | null;
+  /**
+   * Fade a pale basemap under the density shading so it stands out. Off
+   * for dark and satellite maps, where a white wash would just turn them grey.
+   */
+  washBasemap: boolean;
 }
 
 // Purple, so simulated contours never read as the orange LPB distance rings
@@ -20,7 +26,19 @@ export const CONTAINMENT_COLOR = '#5e3c99';
 export const CONTAINMENT_COLOR_DARK = '#3f2470';
 /** Ranked trail segments: teal, apart from the purple contours and orange rings. */
 export const SEGMENT_COLOR = '#0b7285';
-const CORRIDOR_COLOR: [number, number, number] = [94, 60, 153];
+type Rgb = [number, number, number];
+
+/**
+ * Shading ramps, light to dark, darkening where the most simulated subjects
+ * were. Saturated so they don't turn grey over green or hillshaded maps, and
+ * a different hue per view so the two can't be mistaken for each other:
+ * blue-violet for travel corridors, magenta to wine for found locations
+ * (clear of the orange rings, teal trail segments and blue water).
+ */
+export const SHADING_RAMPS: Record<SimulationDisplayMode, { low: Rgb; high: Rgb }> = {
+  paths: { low: [178, 92, 232], high: [74, 14, 128] },
+  final: { low: [226, 72, 164], high: [112, 0, 50] },
+};
 const INK = '#1a1816';
 
 export const STRATEGY_COLORS: Record<StrategyId, string> = {
@@ -57,7 +75,7 @@ export function containmentRank(density: Float32Array): Float32Array {
 }
 
 /**
- * Single-hue RGBA pixels (row 0 = north) for the cells inside the `cutoff`
+ * RGBA pixels (row 0 = north) for the cells inside the `cutoff`
  * containment region: opaque where probability is concentrated, fading to
  * transparent at the edge, so the basemap stays readable.
  */
@@ -65,48 +83,51 @@ export function renderDensityPixels(
   density: Float32Array,
   width: number,
   height: number,
-  color: [number, number, number] = CORRIDOR_COLOR,
+  low: Rgb = SHADING_RAMPS.paths.low,
+  high: Rgb = SHADING_RAMPS.paths.high,
   cutoff = 0.95,
+  /** Opacity at the edge of the cutoff region; 0 lets sparse tails fade out. */
+  edgeAlpha = 0.12,
 ): Uint8ClampedArray {
   const rank = containmentRank(density);
   const px = new Uint8ClampedArray(width * height * 4);
   for (let i = 0; i < width * height; i++) {
     const r = rank[i];
     if (r > cutoff) continue;
-    px[i * 4] = color[0];
-    px[i * 4 + 1] = color[1];
-    px[i * 4 + 2] = color[2];
-    px[i * 4 + 3] = Math.round(255 * (0.08 + 0.62 * Math.pow(1 - r / cutoff, 0.8)));
+    // 1 at the busiest cell, 0 at the edge of the cutoff region.
+    const t = 1 - r / cutoff;
+    // Colour darkens late, so only the main corridors go deep purple.
+    const c = t * t;
+    px[i * 4] = Math.round(low[0] + (high[0] - low[0]) * c);
+    px[i * 4 + 1] = Math.round(low[1] + (high[1] - low[1]) * c);
+    px[i * 4 + 2] = Math.round(low[2] + (high[2] - low[2]) * c);
+    // Opacity rises early, so mid-traffic corridors read clearly too.
+    px[i * 4 + 3] = Math.round(255 * (edgeAlpha + (0.92 - edgeAlpha) * Math.pow(t, 0.55)));
   }
   return px;
 }
 
 const IDS = {
   corridors: 'sim-corridors',
+  found: 'sim-found',
+  corridorVeil: 'sim-corridor-veil',
   containment: 'sim-containment',
-  containmentFill: 'sim-containment-fill',
   containmentCasing: 'sim-containment-casing',
   containmentLine: 'sim-containment-line',
   containmentLineOuter: 'sim-containment-line-outer',
-  hotspotPolys: 'sim-hotspot-polys',
-  hotspotOutline: 'sim-hotspot-outline',
-  hotspotOutlineFaint: 'sim-hotspot-outline-faint',
   tracks: 'sim-tracks',
-  badges: 'sim-badges',
-  badgeLayer: 'sim-badge-layer',
   segments: 'sim-trail-segments',
   segmentCasing: 'sim-trail-segment-casing',
   segmentLine: 'sim-trail-segment-line',
   segmentSelected: 'sim-trail-segment-selected',
   segmentLabels: 'sim-trail-segment-labels',
 };
-const BADGE_IMAGE = 'sim-badge';
 const LAYER_IDS = [
   IDS.segmentLabels, IDS.segmentSelected, IDS.segmentLine, IDS.segmentCasing,
-  IDS.badgeLayer, IDS.tracks, IDS.hotspotOutline, IDS.hotspotOutlineFaint,
-  IDS.containmentLineOuter, IDS.containmentLine, IDS.containmentCasing, IDS.containmentFill, IDS.corridors,
+  IDS.tracks,
+  IDS.containmentLineOuter, IDS.containmentLine, IDS.containmentCasing, IDS.corridors, IDS.found, IDS.corridorVeil,
 ];
-const SOURCE_IDS = [IDS.segments, IDS.badges, IDS.tracks, IDS.hotspotPolys, IDS.containment, IDS.corridors];
+const SOURCE_IDS = [IDS.segments, IDS.tracks, IDS.containment, IDS.corridors, IDS.found];
 
 /**
  * The basemap layer to insert data layers beneath: the first road/trail
@@ -121,43 +142,15 @@ function findBeforeId(map: MapboxGL.Map): string | undefined {
   return layers.find(l => !own(l.id) && l.type === 'symbol')?.id;
 }
 
-/** Dark numbered badge (the number is drawn by the symbol layer). */
-function badgeImage(size = 44) {
-  const data = new Uint8ClampedArray(size * size * 4);
-  const c = size / 2;
-  const outer = size / 2 - 1;
-  const inner = outer - 4;
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const d = Math.hypot(x + 0.5 - c, y + 0.5 - c);
-      const i = (y * size + x) * 4;
-      const aOuter = Math.max(0, Math.min(1, outer - d + 0.5));
-      if (aOuter <= 0) continue;
-      const isInk = d <= inner;
-      const aInner = Math.max(0, Math.min(1, inner - d + 0.5));
-      const r = isInk ? 26 : 255;
-      const g = isInk ? 24 : 255;
-      const b = isInk ? 22 : 255;
-      // Blend ink into the white ring at the inner edge.
-      const t = isInk ? aInner : 0;
-      data[i] = Math.round(r * t + 255 * (1 - t));
-      data[i + 1] = Math.round(g * t + 255 * (1 - t));
-      data[i + 2] = Math.round(b * t + 255 * (1 - t));
-      data[i + 3] = Math.round(255 * aOuter);
-    }
-  }
-  return { width: size, height: size, data };
-}
-
 /** Draws a SimulationOutput onto a Mapbox map and redraws after style changes. */
 export default class SimulationLayer {
   private map: MapboxGL.Map | null = null;
   private output: SimulationOutput | null = null;
-  private options: SimulationDisplayOptions = { mode: 'final', showTracks: false, selectedRank: null, selectedSegment: null };
-  private corridorUrl: string | null = null;
+  private options: SimulationDisplayOptions = { mode: 'final', showTracks: false, showContours: false, selectedSegment: null, washBasemap: true };
+  /** Rendered density images, by display mode. */
+  private imageUrls: Partial<Record<SimulationDisplayMode, string>> = {};
   private waitingForStyle = false;
   private popup: MapboxGL.Popup | null = null;
-  private onSelect: ((rank: number) => void) | null = null;
   private onSelectSegment: ((rank: number) => void) | null = null;
 
   addTo(map: MapboxGL.Map) {
@@ -169,11 +162,6 @@ export default class SimulationLayer {
     return this.output != null;
   }
 
-  /** Called when a hotspot badge on the map is clicked. */
-  setOnSelect(fn: ((rank: number) => void) | null) {
-    this.onSelect = fn;
-  }
-
   /** Called when a trail segment on the map is clicked. */
   setOnSelectSegment(fn: ((rank: number) => void) | null) {
     this.onSelectSegment = fn;
@@ -181,16 +169,15 @@ export default class SimulationLayer {
 
   setOutput(output: SimulationOutput | null) {
     this.output = output;
-    this.corridorUrl = null;
-    this.options.selectedRank = null;
+    this.imageUrls = {};
     this.options.selectedSegment = null;
     this.render();
   }
 
   setOptions(options: Partial<SimulationDisplayOptions>) {
-    const onlySelection = Object.keys(options).every(k => k === 'selectedRank' || k === 'selectedSegment');
+    const onlySelection = Object.keys(options).every(k => k === 'selectedSegment');
     this.options = { ...this.options, ...options };
-    if (onlySelection && this.map?.getLayer(IDS.hotspotOutline)) this.applySelection();
+    if (onlySelection && this.map?.getLayer(IDS.segmentSelected)) this.applySelection();
     else this.render();
   }
 
@@ -219,17 +206,24 @@ export default class SimulationLayer {
     const add = (layer: Parameters<MapboxGL.Map['addLayer']>[0], onTop = false) =>
       map.addLayer(layer, onTop ? undefined : before);
 
-    if (this.options.mode === 'paths') {
-      map.addSource(IDS.corridors, { type: 'image', url: this.corridorImageUrl(out), coordinates: out.grid.corners });
-      add({
-        id: IDS.corridors,
-        type: 'raster',
-        source: IDS.corridors,
-        paint: { 'raster-opacity': 0.9, 'raster-fade-duration': 0, 'raster-resampling': 'linear' },
-      });
-    } else {
-      this.addContainment(out, add);
-      this.addHotspotOutlines(out, add);
+    // Both views are a density shading: where simulated subjects ended up
+    // ('final') or every cell they passed through ('paths').
+    // Wash out the basemap's colour (not its roads, trails or labels, which
+    // sit above) so the shading carries the contrast.
+    if (this.options.washBasemap) {
+      add({ id: IDS.corridorVeil, type: 'background', paint: { 'background-color': '#ffffff', 'background-opacity': 0.45 } });
+    }
+    const mode = this.options.mode;
+    const id = mode === 'paths' ? IDS.corridors : IDS.found;
+    map.addSource(id, { type: 'image', url: this.densityImageUrl(out, mode), coordinates: out.grid.corners });
+    add({
+      id,
+      type: 'raster',
+      source: id,
+      paint: { 'raster-opacity': 1, 'raster-fade-duration': 0, 'raster-resampling': 'linear' },
+    });
+    if (mode === 'final') {
+      if (this.options.showContours) this.addContainment(out, add);
       this.addTrailSegments(out, add);
     }
 
@@ -254,26 +248,13 @@ export default class SimulationLayer {
       });
     }
 
-    this.addBadges(out, add);
     this.applySelection();
   }
 
   private addContainment(out: SimulationOutput, add: (l: Parameters<MapboxGL.Map['addLayer']>[0], top?: boolean) => void) {
     const map = this.map!;
     map.addSource(IDS.containment, { type: 'geojson', data: out.containmentPolygons as GeoJSON.FeatureCollection });
-    // Nested regions stack, so the fill deepens toward the most likely area.
-    // It stays faint when zoomed out, where the lines carry the information.
-    const levelOpacity = (scale: number): MapboxGL.ExpressionSpecification =>
-      ['match', ['get', 'level'], 50, 0.14 * scale, 75, 0.09 * scale, 0.06 * scale];
-    add({
-      id: IDS.containmentFill,
-      type: 'fill',
-      source: IDS.containment,
-      paint: {
-        'fill-color': CONTAINMENT_COLOR,
-        'fill-opacity': ['interpolate', ['linear'], ['zoom'], 9, levelOpacity(0.5), 12, levelOpacity(1)],
-      },
-    });
+    // Lines only: the shading underneath already shows density.
     add({
       id: IDS.containmentCasing,
       type: 'line',
@@ -292,7 +273,7 @@ export default class SimulationLayer {
       },
       filter: ['!=', ['get', 'level'], 95],
     });
-    // The outermost (95%) line is dashed; dasharray isn't data-driven, hence a separate layer.
+    // The outer extent is dashed; dasharray isn't data-driven, hence a separate layer.
     add({
       id: IDS.containmentLineOuter,
       type: 'line',
@@ -301,26 +282,6 @@ export default class SimulationLayer {
       paint: { 'line-color': CONTAINMENT_COLOR, 'line-width': 1.25, 'line-dasharray': [3, 2] },
       filter: ['==', ['get', 'level'], 95],
     });
-  }
-
-  private addHotspotOutlines(out: SimulationOutput, add: (l: Parameters<MapboxGL.Map['addLayer']>[0], top?: boolean) => void) {
-    this.map!.addSource(IDS.hotspotPolys, { type: 'geojson', data: out.hotspotPolygons as GeoJSON.FeatureCollection });
-    // Unselected hotspots only get a faint outline, and only when zoomed in.
-    add({
-      id: IDS.hotspotOutlineFaint,
-      type: 'line',
-      source: IDS.hotspotPolys,
-      minzoom: 12,
-      paint: { 'line-color': INK, 'line-width': 1, 'line-opacity': 0.35, 'line-dasharray': [2, 2] },
-    });
-    add({
-      id: IDS.hotspotOutline,
-      type: 'line',
-      source: IDS.hotspotPolys,
-      layout: { 'line-join': 'round' },
-      paint: { 'line-color': INK, 'line-width': 2.5, 'line-opacity': 0.9 },
-      filter: ['==', ['get', 'rank'], -1],
-    }, true);
   }
 
   /**
@@ -392,79 +353,15 @@ export default class SimulationLayer {
     }, true);
   }
 
-  private addBadges(out: SimulationOutput, add: (l: Parameters<MapboxGL.Map['addLayer']>[0], top?: boolean) => void) {
-    if (!out.hotspots.length) return;
-    const map = this.map!;
-    if (!map.hasImage(BADGE_IMAGE)) map.addImage(BADGE_IMAGE, badgeImage(), { pixelRatio: 2 });
-    map.addSource(IDS.badges, {
-      type: 'geojson',
-      data: {
-        type: 'FeatureCollection',
-        features: out.hotspots.map(h => ({
-          type: 'Feature',
-          properties: { rank: h.rank, areaKm2: h.areaKm2, nearIpp: h.nearIpp },
-          geometry: { type: 'Point', coordinates: [h.lng, h.lat] },
-        })),
-      },
-    });
-    // Symbols (not circles) so overlapping badges collide; rank 1 wins.
-    add({
-      id: IDS.badgeLayer,
-      type: 'symbol',
-      source: IDS.badges,
-      layout: {
-        'icon-image': BADGE_IMAGE,
-        // A hotspot on the IPP would sit under the IPP marker: nudge it up-right.
-        'icon-offset': ['case', ['get', 'nearIpp'], ['literal', [18, -18]], ['literal', [0, 0]]],
-        'text-offset': ['case', ['get', 'nearIpp'], ['literal', [18 / 11, -18 / 11]], ['literal', [0, 0]]],
-        'text-field': ['to-string', ['get', 'rank']],
-        'text-font': ['Open Sans Bold', 'Arial Unicode MS Bold'],
-        'text-size': 11,
-        'symbol-sort-key': ['get', 'rank'],
-        'icon-allow-overlap': false,
-        'text-allow-overlap': false,
-        'icon-padding': 2,
-      },
-      paint: { 'text-color': '#ffffff' },
-    }, true);
-  }
-
   private applySelection() {
     const map = this.map;
     if (!map) return;
-    const rank = this.options.selectedRank ?? -1;
-    if (map.getLayer(IDS.hotspotOutline)) map.setFilter(IDS.hotspotOutline, ['==', ['get', 'rank'], rank]);
-    if (map.getLayer(IDS.hotspotOutlineFaint)) map.setFilter(IDS.hotspotOutlineFaint, ['!=', ['get', 'rank'], rank]);
     const segment = this.options.selectedSegment ?? -1;
     if (map.getLayer(IDS.segmentSelected)) map.setFilter(IDS.segmentSelected, ['==', ['get', 'rank'], segment]);
   }
 
-  /** Hover popups and click-to-select on badges. Layer-scoped handlers survive style changes. */
+  /** Hover popups and click-to-select on trail segments. Layer-scoped handlers survive style changes. */
   private attachInteractions(map: MapboxGL.Map) {
-    map.on('mouseenter', IDS.badgeLayer, e => {
-      map.getCanvas().style.cursor = 'pointer';
-      const f = e.features?.[0];
-      if (!f) return;
-      const { rank, areaKm2 } = f.properties as { rank: number; areaKm2: number };
-      this.popup?.remove();
-      this.popup = new mapboxgl.Popup({ closeButton: false, offset: 14, className: 'sim-hotspot-popup' })
-        .setLngLat((f.geometry as GeoJSON.Point).coordinates as [number, number])
-        .setHTML(
-          `<div style="font:12px/1.3 var(--font-sans, sans-serif)"><strong>Hotspot ${rank}</strong><br/>` +
-          `Simulated cluster · ${Number(areaKm2).toFixed(1)} km²</div>`,
-        )
-        .addTo(map);
-    });
-    map.on('mouseleave', IDS.badgeLayer, () => {
-      map.getCanvas().style.cursor = '';
-      this.popup?.remove();
-      this.popup = null;
-    });
-    map.on('click', IDS.badgeLayer, e => {
-      const rank = Number(e.features?.[0]?.properties?.rank);
-      if (rank && this.onSelect) this.onSelect(rank);
-    });
-
     map.on('mouseenter', IDS.segmentLine, e => {
       map.getCanvas().style.cursor = 'pointer';
       const f = e.features?.[0];
@@ -472,7 +369,7 @@ export default class SimulationLayer {
       const { rank, lengthKm, name, kind } = f.properties as { rank: number; lengthKm: number; name: string; kind: string };
       this.popup?.remove();
       const title = name ? escapeHtml(name) : kind === 'road' ? 'Road' : 'Trail';
-      this.popup = new mapboxgl.Popup({ closeButton: false, offset: 10, className: 'sim-hotspot-popup' })
+      this.popup = new mapboxgl.Popup({ closeButton: false, offset: 10, className: 'sim-popup' })
         .setLngLat(e.lngLat)
         .setHTML(
           `<div style="font:12px/1.3 var(--font-sans, sans-serif)"><strong>Trail segment T${rank}</strong><br/>` +
@@ -500,10 +397,18 @@ export default class SimulationLayer {
     this.popup = null;
   }
 
-  private corridorImageUrl(out: SimulationOutput): string {
-    if (this.corridorUrl) return this.corridorUrl;
+  private densityImageUrl(out: SimulationOutput, mode: SimulationDisplayMode): string {
+    const cached = this.imageUrls[mode];
+    if (cached) return cached;
     const { width, height } = out.grid;
-    const pixels = renderDensityPixels(out.pathDensity, width, height, CORRIDOR_COLOR);
+    // End points are far sparser than steps: smooth them further and let the
+    // tail fade out, or scattered single endpoints read as specks.
+    const pixels = mode === 'paths'
+      ? renderDensityPixels(out.pathDensity, width, height)
+      : renderDensityPixels(
+        gaussianBlur(out.density, width, height, 2), width, height,
+        SHADING_RAMPS.final.low, SHADING_RAMPS.final.high, 0.9, 0,
+      );
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
@@ -511,8 +416,9 @@ export default class SimulationLayer {
     const image = ctx.createImageData(width, height);
     image.data.set(pixels);
     ctx.putImageData(image, 0, 0);
-    this.corridorUrl = canvas.toDataURL('image/png');
-    return this.corridorUrl;
+    const url = canvas.toDataURL('image/png');
+    this.imageUrls[mode] = url;
+    return url;
   }
 }
 

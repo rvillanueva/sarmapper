@@ -1,7 +1,7 @@
 import TerrainGrid, { Land } from './TerrainGrid';
 import { distanceTail, runSimulation, type SimulationStats } from './engine';
-import { containmentThresholds, findHotspots, gaussianBlur } from './hotspots';
-import { traceLabels, traceLevels, type Polygon } from './contours';
+import { containmentThresholds, gaussianBlur } from './density';
+import { traceLevels, type Polygon } from './contours';
 import { getMovementProfile, withOverrides, type ProfileOverrides, type StrategyId } from './strategies';
 import { RouteKind } from './TrailNetwork';
 import type { LngLatLike } from './projection';
@@ -29,15 +29,20 @@ export interface SimulationRequest {
   dispersionScale?: number;
 }
 
-export interface SimulationHotspot {
-  rank: number;
+/**
+ * One drawn contour. The inner one is the core where simulated subjects
+ * concentrated; the outer one is their extent.
+ */
+export interface SimulationContour {
+  /** Containment level in whole percent (internal; not shown to planners). */
+  level: number;
+  areaKm2: number;
+  /** Density-weighted centre of the region. */
   lng: number;
   lat: number;
-  probability: number;
-  areaKm2: number;
-  relativePeak: number;
-  /** Centred on the IPP, where the IPP marker would hide its badge. */
-  nearIpp: boolean;
+  /** Separate pieces the region is drawn in. */
+  pieces: number;
+  bounds: { west: number; south: number; east: number; north: number } | null;
 }
 
 /**
@@ -78,9 +83,8 @@ export interface SimulationOutput {
   containment: { levels: number[]; thresholds: number[] };
   /** Smoothed containment regions, one MultiPolygon per level in CONTOUR_LEVELS (`level` in whole percent). */
   containmentPolygons: GeoFeatureCollection<{ level: number }>;
-  /** Smoothed outline of each hotspot's basin. */
-  hotspotPolygons: GeoFeatureCollection<{ rank: number; probability: number; areaKm2: number }>;
-  hotspots: SimulationHotspot[];
+  /** Each drawn contour, in CONTOUR_LEVELS order (core, then extent). */
+  contours: SimulationContour[];
   /** Ranked trail and road segments (empty without a route network). */
   trailSegments: SimulationTrailSegment[];
   tracks: { strategy: StrategyId; onRoute: boolean; coordinates: [number, number][] }[];
@@ -90,8 +94,12 @@ export interface SimulationOutput {
 }
 
 export const CONTAINMENT_LEVELS = [0.25, 0.5, 0.75, 0.95];
-/** Containment levels drawn as lines on the map. */
-export const CONTOUR_LEVELS = [0.5, 0.75, 0.95];
+/**
+ * Containment levels drawn as lines on the map: a core and an outer extent.
+ * They aren't labelled with their percentages in the UI, since the movement
+ * model hasn't been validated well enough to quote them as probabilities.
+ */
+export const CONTOUR_LEVELS = [0.5, 0.95];
 
 export interface GeoFeatureCollection<P> {
   type: 'FeatureCollection';
@@ -117,7 +125,8 @@ export function bearingDeg(a: LngLatLike, b: LngLatLike): number {
 
 /**
  * Run the Monte Carlo engine on a prepared terrain grid and turn the result
- * into geographic output: hotspots, containment levels and display tracks.
+ * into geographic output: containment contours, ranked trail segments and
+ * display tracks.
  */
 export function simulateOnTerrain(
   terrain: TerrainGrid,
@@ -147,12 +156,7 @@ export function simulateOnTerrain(
 
   // Smooth according to sample size: fewer agents need more smoothing.
   const sigma = Math.max(1.5, Math.min(4, 120 / Math.sqrt(result.stats.agents)));
-  const { hotspots, smoothed, labels } = findHotspots(result.finalDensity, result.width, result.height, {
-    sigma,
-    containment: 0.9,
-    minProbability: 0.015,
-    maxHotspots: 8,
-  });
+  const smoothed = gaussianBlur(result.finalDensity, result.width, result.height, sigma);
 
   const proj = terrain.projection;
   const toLngLat = (x: number, y: number): [number, number] => {
@@ -178,7 +182,7 @@ export function simulateOnTerrain(
         ring.map(([gx, gy]) => toLngLat(gx * terrain.cellSize - hw, hh - gy * terrain.cellSize)),
       ),
     );
-  // Lines are traced from a slightly smoother field than the hotspots so the
+  // Lines are traced from a slightly smoother field than the density so the
   // sparse outer tail reads as one region rather than many specks.
   const contourField = gaussianBlur(smoothed, result.width, result.height, 1.5);
   const contourThresholds = containmentThresholds(contourField, CONTOUR_LEVELS);
@@ -186,19 +190,35 @@ export function simulateOnTerrain(
     minArea: 6,
     minMass: 0.004,
   });
-  const hotspotPolys = traceLabels(labels, result.width, result.height, hotspots.length);
-  const geoHotspots = hotspots.map(h => {
-    const x = h.centroidCol * terrain.cellSize - hw;
-    const y = hh - h.centroidRow * terrain.cellSize;
-    const [lng, lat] = toLngLat(x, y);
+  const contours = contourThresholds.map((t, li) => {
+    let cells = 0, mass = 0, sx = 0, sy = 0;
+    for (let i = 0; i < contourField.length; i++) {
+      const v = contourField[i];
+      if (v < t || v <= 0) continue;
+      cells++;
+      mass += v;
+      sx += v * ((i % result.width) + 0.5);
+      sy += v * (Math.floor(i / result.width) + 0.5);
+    }
+    const [lng, lat] = mass > 0
+      ? toLngLat((sx / mass) * terrain.cellSize - hw, hh - (sy / mass) * terrain.cellSize)
+      : toLngLat(0, 0);
+    let [west, south, east, north] = [180, 90, -180, -90];
+    for (const poly of toGeo(levelPolys[li])) {
+      for (const [x, y] of poly[0] ?? []) {
+        west = Math.min(west, x);
+        east = Math.max(east, x);
+        south = Math.min(south, y);
+        north = Math.max(north, y);
+      }
+    }
     return {
-      rank: h.rank,
+      level: Math.round(CONTOUR_LEVELS[li] * 100),
+      areaKm2: cells * cellKm2,
       lng,
       lat,
-      probability: h.probability,
-      areaKm2: h.cells * cellKm2,
-      relativePeak: h.relativePeak,
-      nearIpp: Math.hypot(x, y) < Math.max(250, terrain.cellSize * 3),
+      pieces: levelPolys[li].length,
+      bounds: west <= east ? { west, south, east, north } : null,
     };
   });
 
@@ -248,15 +268,7 @@ export function simulateOnTerrain(
         geometry: { type: 'MultiPolygon' as const, coordinates: toGeo(levelPolys[i]) },
       })).filter(f => f.geometry.coordinates.length > 0),
     },
-    hotspotPolygons: {
-      type: 'FeatureCollection',
-      features: geoHotspots.map((h, i) => ({
-        type: 'Feature' as const,
-        properties: { rank: h.rank, probability: h.probability, areaKm2: h.areaKm2 },
-        geometry: { type: 'MultiPolygon' as const, coordinates: toGeo(hotspotPolys[i] ?? []) },
-      })).filter(f => f.geometry.coordinates.length > 0),
-    },
-    hotspots: geoHotspots,
+    contours,
     trailSegments,
     tracks: result.tracks.map(t => ({
       strategy: t.strategy,

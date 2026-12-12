@@ -42,7 +42,7 @@ scope.onmessage = async (event: MessageEvent<WorkerRunMessage>) => {
     const output = simulateOnTerrain(grid, request, warnings, f =>
       post({ type: 'progress', id, fraction: 0.35 + f * 0.6, message: 'Simulating subjects' }),
     );
-    post({ type: 'progress', id, fraction: 0.98, message: 'Finding hotspots' });
+    post({ type: 'progress', id, fraction: 0.98, message: 'Tracing contours' });
     post({ type: 'result', id, output }, [
       output.density.buffer,
       output.pathDensity.buffer,
