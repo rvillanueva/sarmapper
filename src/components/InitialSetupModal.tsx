@@ -2,11 +2,10 @@
 
 import { useRef, useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { Sparkles, X } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { INCIDENT_EXAMPLES } from "../chat/examples";
 import {
   backdropClass,
-  closeButtonClass,
   ghostButtonClass,
   inputClass,
   modalDescriptionClass,
@@ -45,24 +44,21 @@ export default function InitialSetupModal({ open, onSubmit, onSkip }: Props) {
   }
 
   return (
-    <Dialog.Root open={open} onOpenChange={(next) => !next && onSkip()}>
+    // The only way out is an explicit choice: plot the area or set it up by
+    // hand. Clicking outside and Escape do nothing.
+    <Dialog.Root open={open} disablePointerDismissal>
       <Dialog.Portal>
         <Dialog.Backdrop className={backdropClass} />
         <Dialog.Popup
           initialFocus={textareaRef}
           className={`${modalPanelBase} max-w-lg`}
         >
-          <div className="flex items-start justify-between gap-4 mb-4">
-            <div>
-              <Dialog.Title className={modalTitleClass}>New search</Dialog.Title>
-              <Dialog.Description className={modalDescriptionClass}>
-                Describe the missing subject, where they were last seen and
-                which way they were heading. The assistant will set up the map.
-              </Dialog.Description>
-            </div>
-            <Dialog.Close aria-label="Skip setup" className={closeButtonClass}>
-              <X size={18} strokeWidth={1.75} />
-            </Dialog.Close>
+          <div className="mb-4">
+            <Dialog.Title className={modalTitleClass}>New search</Dialog.Title>
+            <Dialog.Description className={modalDescriptionClass}>
+              Describe the missing subject, where they were last seen and
+              which way they were heading. The assistant will set up the map.
+            </Dialog.Description>
           </div>
 
           <form
@@ -136,7 +132,7 @@ export default function InitialSetupModal({ open, onSubmit, onSkip }: Props) {
 
             <div className="mt-5 flex items-center justify-end gap-2">
               <button type="button" onClick={onSkip} className={ghostButtonClass}>
-                Skip
+                Set it up myself
               </button>
               <button type="submit" className={primaryButtonClass}>
                 <Sparkles size={14} strokeWidth={1.75} />

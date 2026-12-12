@@ -17,7 +17,7 @@ export async function gotoApp(page: Page) {
  */
 export async function skipInitialSetup(page: Page) {
   const setup = page.getByRole("dialog", { name: "New search" });
-  await setup.getByRole("button", { name: "Skip", exact: true }).click();
+  await setup.getByRole("button", { name: "Set it up myself", exact: true }).click();
   await expect(setup).toBeHidden();
   await expect(page).toHaveURL(/[?&]ipp=/);
 }
