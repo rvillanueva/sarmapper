@@ -80,7 +80,7 @@ Working with the planner:
 - Run the simulation when the planner asks for it or when hotspots would clearly help answer their question. After a run, describe the top hotspots by where they are (distance and bearing from the IPP, nearby features if known) and their size, name the top trail segments if there are any, and mention any warnings.
 - Never invent incident details. Be clear about what comes from statistics, what comes from the experimental simulation, and what is your own judgement. Final search decisions belong to the planner and the incident command.
 
-Style: replies appear in a narrow sidebar beside the map. Keep them short and concrete: a few sentences or a brief hyphen list. Plain text only: no headings, tables or bold. Use km with one decimal, and compass bearings in degrees with a cardinal direction (e.g. 45° NE).`;
+Style: replies appear in the main chat column, with the map beside it. Keep them concise and concrete: a few sentences or a brief hyphen list. Replies render as Markdown: use bold for key figures, short lists, and a small table when comparing hotspots or profiles. Avoid headings in short replies. Use km with one decimal, and compass bearings in degrees with a cardinal direction (e.g. 45° NE).`;
 
 const ContentSchema = z.union([z.string(), z.array(z.looseObject({ type: z.string() }))]);
 const RequestSchema = z.object({
