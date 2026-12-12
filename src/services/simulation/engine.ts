@@ -15,8 +15,10 @@ import {
  * Each agent:
  *  1. draws a target straight-line distance from the LPB distance quantiles
  *     for the chosen behavior profile,
- *  2. draws an intended heading from the LPB dispersion quantiles around the
- *     direction of travel (uniform when no direction is set),
+ *  2. draws an intended heading from the dispersion quantiles around the
+ *     direction of travel (uniform when no direction is set). simulateOnTerrain
+ *     narrows the LPB quantiles first, from a pilot run, so that final
+ *     positions rather than starting headings match LPB,
  *  3. draws a movement strategy (route, direction, downhill, and so on) from
  *     the profile's strategy mix.
  *
@@ -105,6 +107,12 @@ export interface SimulationStats {
    * direction of travel. End points within one cell of the IPP are left out.
    */
   dispersionQuantilesDeg: number[] | null;
+  /**
+   * Starting-heading dispersion quantiles actually used, after the terrain
+   * correction (see calibrateDispersion in simulate.ts). Set by
+   * simulateOnTerrain.
+   */
+  dispersionInputDeg?: number[] | null;
   /** Share of agents that ended on or within 1 cell of a trail or road. */
   endedNearRouteFraction: number;
   stopReasons: Record<StopReason, number>;

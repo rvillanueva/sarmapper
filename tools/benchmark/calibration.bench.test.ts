@@ -26,6 +26,7 @@
  *
  *   npm run benchmark -- calibration
  *   BENCH_WALK_TRAILS=1 npm run benchmark -- calibration
+ *   BENCH_DISPERSION_PILOTS=0 npm run benchmark -- calibration  (no dispersion correction)
  *   BENCH_POINTS=2 BENCH_PROFILES=hiker,dementia npm run benchmark -- calibration
  *   BENCH_TERRAIN=2026-12-11 npm run benchmark -- calibration
  *   BENCH_TERRAIN=live npm run benchmark -- calibration
@@ -60,6 +61,8 @@ interface Run {
   /** sim / LPB per quantile; null where the LPB value is missing. */
   distanceRatio: (number | null)[];
   lpbDispersionDeg: number[];
+  /** Starting-heading quantiles after the terrain correction. */
+  inputDispersionDeg: number[] | null;
   simDispersionDeg: number[];
   /** sim − LPB per quantile, degrees. */
   dispersionDiffDeg: number[];
@@ -73,6 +76,7 @@ it('backtests the simulation against the LPB distance and dispersion tables', as
   const seed = Number(process.env.BENCH_SEED ?? 1);
   const agents = Number(process.env.BENCH_AGENTS ?? 3000);
   const walkTrails = process.env.BENCH_WALK_TRAILS === '1';
+  const dispersionPilots = process.env.BENCH_DISPERSION_PILOTS != null ? Number(process.env.BENCH_DISPERSION_PILOTS) : undefined;
   const profileOverrides = process.env.BENCH_PROFILE ? JSON.parse(process.env.BENCH_PROFILE) : undefined;
   const profiles = process.env.BENCH_PROFILES?.split(',') ?? DEFAULT_PROFILES;
 
@@ -115,6 +119,7 @@ it('backtests the simulation against the LPB distance and dispersion tables', as
         trackCount: 0,
         walkTrails,
         profile: profileOverrides,
+        dispersionPilots,
       });
       const simDispersionDeg = out.stats.dispersionQuantilesDeg ?? [];
       const run: Run = {
@@ -127,6 +132,7 @@ it('backtests the simulation against the LPB distance and dispersion tables', as
         simDistancesKm: out.stats.distanceQuantilesKm.map(v => round(v, 2)),
         distanceRatio: behavior.distances.map((d, i) => (d > 0 ? round(out.stats.distanceQuantilesKm[i] / d, 3) : null)),
         lpbDispersionDeg,
+        inputDispersionDeg: out.stats.dispersionInputDeg?.map(v => round(v, 1)) ?? null,
         simDispersionDeg: simDispersionDeg.map(v => round(v, 1)),
         dispersionDiffDeg: simDispersionDeg.map((v, i) => round(v - lpbDispersionDeg[i], 1)),
         stopReasons: out.stats.stopReasons,
@@ -146,6 +152,7 @@ it('backtests the simulation against the LPB distance and dispersion tables', as
   const summary = summarize(runs, {
     terrain: generation ?? `live-${sourceName}`,
     walkTrails,
+    dispersionPilots: dispersionPilots ?? 'default',
     profileOverrides: profileOverrides ?? null,
     pointsPerRegion,
     seed: generation ? readManifest(generation).seed : seed,
