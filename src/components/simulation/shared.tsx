@@ -1,18 +1,8 @@
 import { Play, Square, Trash2 } from "lucide-react";
-import { useSimulationStore, type TrailSegmentSummary } from "../../store/simulationStore";
+import { useSimulationStore } from "../../store/simulationStore";
 import { CONTAINMENT_COLOR, CONTAINMENT_COLOR_DARK } from "../../services/simulation/SimulationLayer";
 
 export const fieldLabelClass = "text-[12px] font-medium text-slate-warm";
-
-/** Share of simulated subjects, as shown next to trail segments. */
-export function pct(p: number) {
-  if (p < 0.01) return "<1%";
-  return `${Math.round(p * 100)}%`;
-}
-
-export function segmentName(sg: Pick<TrailSegmentSummary, "name" | "kind">) {
-  return sg.name ?? (sg.kind === "road" ? "Road" : "Unnamed trail");
-}
 
 /**
  * The two simulated contours, in output order. Deliberately named without
@@ -57,17 +47,6 @@ export function ContourSwatch({ index }: { index: number }) {
             : { borderTop: `1.5px dashed ${CONTAINMENT_COLOR}` }
         }
       />
-    </span>
-  );
-}
-
-export function SegmentBadge({ rank, color }: { rank: number; color: string }) {
-  return (
-    <span
-      className="inline-flex h-4 min-w-6 shrink-0 px-1 items-center justify-center rounded-full text-white text-[10px] font-semibold"
-      style={{ background: color }}
-    >
-      T{rank}
     </span>
   );
 }

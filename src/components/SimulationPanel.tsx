@@ -1,25 +1,14 @@
-import type { ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Dices, SlidersHorizontal, TriangleAlert, X } from "lucide-react";
+import { ChevronRight, Dices, SlidersHorizontal, TriangleAlert, X } from "lucide-react";
 import { useSimulationStore } from "../store/simulationStore";
 import { useUiStore } from "../store/uiStore";
-import { SEGMENT_COLOR } from "../services/simulation/SimulationLayer";
-import {
-  ModeToggle,
-  RunControls,
-  SegmentBadge,
-  ShadingKey,
-  fieldLabelClass,
-  pct,
-  segmentName,
-} from "./simulation/shared";
+import { ModeToggle, RunControls, ShadingKey } from "./simulation/shared";
 
 const iconButtonClass =
   "p-1 rounded-md text-warm-gray hover:bg-silver-light hover:text-charcoal cursor-pointer transition-colors";
 
 /**
  * The simulation's overlay on the map: what's needed to read the result at a
- * glance (status, view, a key to the shading, the lead trail segment) and
- * to run it.
+ * glance (status, view and a key to the shading) and to run it.
  * Settings, the full ranked lists and calibration live in the details sheet.
  */
 export default function SimulationPanel() {
@@ -103,7 +92,6 @@ export default function SimulationPanel() {
           <>
             <ModeToggle />
             <ShadingKey />
-            <TopSegment />
             <button
               onClick={() => setDetailsOpen(true)}
               className="w-full flex items-center justify-between gap-2 text-[12px] text-slate-warm hover:text-ink cursor-pointer"
@@ -145,85 +133,6 @@ function SettingsSummary({ onEdit }: { onEdit: () => void }) {
       <button onClick={onEdit} className="shrink-0 font-medium text-slate-warm hover:text-ink underline-offset-2 hover:underline cursor-pointer">
         Edit
       </button>
-    </div>
-  );
-}
-
-/**
- * The selected (or top-ranked) trail segment, with arrows to step through
- * the rest without opening the full list.
- */
-function TopSegment() {
-  const trailSegments = useSimulationStore((s) => s.result?.trailSegments ?? []);
-  const selectedSegment = useSimulationStore((s) => s.selectedSegment);
-  const selectSegment = useSimulationStore((s) => s.selectSegment);
-  if (trailSegments.length === 0) return null;
-
-  const tIndex = Math.max(0, trailSegments.findIndex((t) => t.rank === selectedSegment));
-  const t = trailSegments[tIndex];
-  return (
-    <Highlight
-      label={
-        selectedSegment === t.rank
-          ? `Trail segment ${tIndex + 1} of ${trailSegments.length}`
-          : `Top trail segment · ${trailSegments.length} total`
-      }
-      selected={selectedSegment === t.rank}
-      onSelect={() => selectSegment(t.rank, true)}
-      onStep={
-        trailSegments.length > 1
-          ? (d) => {
-              const next = trailSegments[(tIndex + d + trailSegments.length) % trailSegments.length];
-              if (selectedSegment !== next.rank) selectSegment(next.rank, true);
-            }
-          : undefined
-      }
-    >
-      <SegmentBadge rank={t.rank} color={SEGMENT_COLOR} />
-      <span className="text-[13px] text-ink truncate">{segmentName(t)}</span>
-      <span className="ml-auto text-[12px] text-warm-gray tabular-nums shrink-0">{pct(t.probability)}</span>
-    </Highlight>
-  );
-}
-
-function Highlight({
-  label,
-  selected,
-  onSelect,
-  onStep,
-  children,
-}: {
-  label: string;
-  selected: boolean;
-  onSelect: () => void;
-  onStep?: (delta: number) => void;
-  children: ReactNode;
-}) {
-  return (
-    <div>
-      <div className={`${fieldLabelClass} mb-0.5`}>{label}</div>
-      <div className="flex items-center gap-0.5">
-        <button
-          onClick={onSelect}
-          aria-pressed={selected}
-          title="Show on map"
-          className={`flex-1 min-w-0 flex items-center gap-2 px-1.5 py-1 rounded-md cursor-pointer text-left ${
-            selected ? "bg-silver-light" : "hover:bg-snow"
-          }`}
-        >
-          {children}
-        </button>
-        {onStep && (
-          <>
-            <button onClick={() => onStep(-1)} aria-label="Previous" className={iconButtonClass}>
-              <ChevronLeft size={14} strokeWidth={1.75} />
-            </button>
-            <button onClick={() => onStep(1)} aria-label="Next" className={iconButtonClass}>
-              <ChevronRight size={14} strokeWidth={1.75} />
-            </button>
-          </>
-        )}
-      </div>
     </div>
   );
 }

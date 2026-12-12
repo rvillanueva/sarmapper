@@ -241,7 +241,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "select_trail_segment",
     description:
-      "Highlight a ranked simulation trail segment (T1, T2, ...) by its rank number on the map and in the panel, and fly to it. null clears the selection.",
+      "Highlight a ranked simulation trail segment (T1, T2, ...) by its rank number on the map and fly to it. null clears the selection.",
     input_schema: obj({ rank: { type: ["integer", "null"] } }, ["rank"]),
   },
   {

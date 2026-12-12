@@ -3,17 +3,14 @@ import { TriangleAlert, X } from "lucide-react";
 import { useSimulationStore } from "../../store/simulationStore";
 import { useUiStore } from "../../store/uiStore";
 import { STRATEGIES, type StrategyId } from "../../services/simulation/strategies";
-import { SEGMENT_COLOR, STRATEGY_COLORS } from "../../services/simulation/SimulationLayer";
+import { STRATEGY_COLORS } from "../../services/simulation/SimulationLayer";
 import type { DepartureCause } from "../../services/simulation/engine";
 import {
   CONTOURS,
   ContourSwatch,
   ModeToggle,
   RunControls,
-  SegmentBadge,
   fieldLabelClass,
-  pct,
-  segmentName,
 } from "./shared";
 
 const DEPARTURE_LABELS: Record<DepartureCause, string> = {
@@ -37,8 +34,8 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /**
- * Side sheet for working with the simulation in depth: its inputs, the
- * simulated areas, every ranked trail segment, and how the run compares with the
+ * Side sheet for working with the simulation in depth: its inputs, display
+ * options, and how the run compares with the
  * behavior statistics. Non-modal, so the map stays usable beside it.
  */
 export default function SimulationDetails() {
@@ -173,6 +170,19 @@ export default function SimulationDetails() {
                 />
                 Outline the core and extent
               </label>
+              {s.mode === "final" && s.showContours && (
+                <ul className="m-0 pl-6 list-none space-y-1">
+                  {result.contours.map((c, i) => (
+                    <li key={c.level} className="flex items-center gap-2 text-[12px]" title={CONTOURS[i]?.description}>
+                      <ContourSwatch index={i} />
+                      <span className="text-charcoal">{CONTOURS[i]?.name}</span>
+                      <span className="ml-auto text-warm-gray tabular-nums whitespace-nowrap">
+                        {c.areaKm2.toFixed(1)} km²
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </Section>
         )}
@@ -187,64 +197,6 @@ export default function SimulationDetails() {
                 </li>
               ))}
             </ul>
-          </Section>
-        )}
-
-        {result && (
-          <Section title="Simulated areas">
-            <ul className="m-0 p-0 list-none space-y-0.5">
-              {result.contours.map((c, i) => (
-                <li key={c.level}>
-                  <button
-                    onClick={() => s.fitContour(i)}
-                    title="Frame it on the map"
-                    className="w-full flex items-start gap-2 px-1.5 py-1 rounded-md cursor-pointer text-left hover:bg-snow"
-                  >
-                    <span className="mt-2">
-                      <ContourSwatch index={i} />
-                    </span>
-                    <span className="flex-1 min-w-0">
-                      <span className="block text-[13px] text-ink">{CONTOURS[i]?.name}</span>
-                      <span className="block text-[12px] text-slate-warm leading-snug">
-                        {CONTOURS[i]?.description}
-                        {c.pieces > 1 ? ` · in ${c.pieces} pieces` : ""}
-                      </span>
-                    </span>
-                    <span className="text-[12px] text-warm-gray tabular-nums whitespace-nowrap mt-0.5">
-                      {c.areaKm2.toFixed(1)} km²
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <p className="mt-2 mb-0 text-[11px] text-warm-gray leading-snug">
-              Shapes show where simulated subjects went, not the odds of finding the subject there.
-            </p>
-          </Section>
-        )}
-
-        {result && result.trailSegments.length > 0 && (
-          <Section title="Trail segments">
-            <ListHeader left="Subjects ending on or beside them" right="Subjects · length" />
-            <ol className="m-0 p-0 list-none space-y-0.5">
-              {result.trailSegments.map((sg) => (
-                <li key={sg.rank}>
-                  <button
-                    onClick={() => s.selectSegment(sg.rank, true)}
-                    aria-pressed={s.selectedSegment === sg.rank}
-                    className={`w-full flex items-center gap-2 px-1.5 py-1 rounded-md cursor-pointer text-left ${
-                      s.selectedSegment === sg.rank ? "bg-silver-light" : "hover:bg-snow"
-                    }`}
-                  >
-                    <SegmentBadge rank={sg.rank} color={SEGMENT_COLOR} />
-                    <span className="text-[13px] text-ink flex-1 truncate">{segmentName(sg)}</span>
-                    <span className="text-[12px] text-warm-gray tabular-nums whitespace-nowrap">
-                      {pct(sg.probability)} · {sg.lengthKm.toFixed(1)} km
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ol>
           </Section>
         )}
 
@@ -346,15 +298,6 @@ export default function SimulationDetails() {
         </Section>
       </div>
     </aside>
-  );
-}
-
-function ListHeader({ left, right }: { left: string; right: string }) {
-  return (
-    <div className="flex justify-between gap-2 px-1.5 mb-1 text-[11px] text-warm-gray">
-      <span>{left}</span>
-      <span>{right}</span>
-    </div>
   );
 }
 
