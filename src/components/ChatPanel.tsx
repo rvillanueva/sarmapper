@@ -251,6 +251,19 @@ export default function ChatPanel() {
                   <Item item={block} />
                 </div>
               ))}
+              {!busy && last?.kind === "assistant" && (
+                <div className="step-in mt-4 flex flex-col items-start gap-1.5">
+                  {SUGGESTIONS.map((s) => (
+                    <button
+                      key={s}
+                      onClick={() => submit(s)}
+                      className="rounded-xl border border-rule-strong px-3 py-1.5 text-left text-[13px] leading-snug text-charcoal hover:bg-snow hover:border-aluminum cursor-pointer transition-colors"
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              )}
               {showWorking && (
                 <div className="step-in mt-3.5 flex items-center gap-2 text-[13px]">
                   <span className="flex h-4 w-4 items-center justify-center">
@@ -268,19 +281,6 @@ export default function ChatPanel() {
 
       <div className="shrink-0 bg-white">
         <div className="mx-auto w-full max-w-[720px] px-4 sm:px-6 pb-4">
-          {!busy && items.length > 0 && last?.kind === "assistant" && (
-            <div className="mb-2 flex flex-wrap gap-1.5">
-              {SUGGESTIONS.map((s) => (
-                <button
-                  key={s}
-                  onClick={() => submit(s)}
-                  className="rounded-full border border-rule-strong px-3 py-1 text-[12px] text-charcoal hover:bg-snow hover:border-aluminum cursor-pointer transition-colors"
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-          )}
           <Composer
             id="chat-input"
             maxLength={MAX_PROMPT_CHARS}
