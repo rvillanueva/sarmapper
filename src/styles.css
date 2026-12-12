@@ -41,6 +41,7 @@
 @theme {
   --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", monospace;
+  --font-display: "Bricolage Grotesque", "Inter", system-ui, sans-serif;
 
   --color-snow: #fafafa;
   --color-silver-light: #f2f1ef;

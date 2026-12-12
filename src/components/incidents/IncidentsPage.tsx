@@ -87,7 +87,7 @@ export default function IncidentsPage() {
         <h1 className="m-0 min-w-0">
           <Link
             href="/"
-            className="flex min-w-0 cursor-pointer items-center gap-2 text-[15px] font-semibold tracking-[-0.01em] text-ink no-underline"
+            className="flex min-w-0 cursor-pointer items-center gap-2 font-display text-[18px] font-bold tracking-[-0.04em] text-ink no-underline"
           >
             <img
               src="/sarmapper-logo-compact.svg"

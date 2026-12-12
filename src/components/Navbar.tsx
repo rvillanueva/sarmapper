@@ -117,7 +117,7 @@ export default function Navbar({
           <a
             href="/"
             aria-label="SARMapper"
-            className="flex items-center gap-2 min-w-0 cursor-pointer text-[16px] font-semibold text-ink tracking-[-0.03em] no-underline"
+            className="flex items-center gap-2 min-w-0 cursor-pointer font-display text-[18px] font-bold text-ink tracking-[-0.04em] no-underline"
           >
             <img
               src="/sarmapper-logo-compact.svg"
