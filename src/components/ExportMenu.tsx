@@ -1,5 +1,5 @@
 import { Menu } from "@base-ui/react/menu";
-import { ChevronDown, Download } from "lucide-react";
+import { Download } from "lucide-react";
 import { useUiStore } from "../store/uiStore";
 import { downloadGPX, downloadKML } from "../actions/downloadActions";
 
@@ -21,13 +21,13 @@ export default function ExportMenu() {
       onOpenChange={(next) => setActiveModal(next ? "export" : null)}
     >
       <Menu.Trigger
-        className={`map-surface flex items-center gap-1.5 h-8 pl-2.5 pr-2 text-[13px] font-medium cursor-pointer transition-colors ${
+        aria-label="Export"
+        title="Export GPX or KML"
+        className={`map-surface flex items-center justify-center h-9 w-9 max-sm:h-[50px] max-sm:w-[50px] cursor-pointer transition-colors ${
           open ? "text-ink" : "text-charcoal hover:text-ink"
         }`}
       >
-        <Download size={15} strokeWidth={1.75} />
-        Export
-        <ChevronDown size={14} strokeWidth={1.75} className="text-warm-gray" />
+        <Download size={17} strokeWidth={1.75} />
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner side="bottom" align="end" sideOffset={6} className="z-30">

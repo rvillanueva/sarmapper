@@ -103,6 +103,18 @@ body, html, #root {
   border-radius: var(--plk-radius-lg) !important;
 }
 
+/* Top-right controls in a row: the export button, then the place search. */
+.mapboxgl-ctrl-top-right {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 10px 10px 0 0;
+}
+.mapboxgl-ctrl-top-right .mapboxgl-ctrl {
+  margin: 0 !important;
+  float: none !important;
+}
+
 @media only screen and (max-width: 720px) {
   .mapboxgl-ctrl-top-right {
     max-width: 80% !important;
