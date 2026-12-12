@@ -15,6 +15,7 @@ import type { ModalType } from "../store/uiStore";
 import { useProjectStore } from "../store/projectStore";
 import BehaviorProfiles from "../services/statistics/StatisticalBehaviorProfiles";
 import { downloadGPX, downloadKML } from "../actions/downloadActions";
+import { useSimulationStore } from "../store/simulationStore";
 import Subscribe from "./Subscribe";
 import ProfileSelector from "./ProfileSelector";
 import BehaviorStats from "./BehaviorStats";
@@ -74,6 +75,10 @@ function ModalHeader({
 const dtClass = "text-[13px] text-warm-gray";
 const linkClass =
   "text-ink underline decoration-rule-strong underline-offset-[3px] hover:decoration-orange-brand transition-colors";
+
+
+/** Suggested search routes from the simulation on the map, for export. */
+const exportedAssignments = () => useSimulationStore.getState().result?.assignments ?? [];
 
 export default function Navbar({
   mobileView,
@@ -238,17 +243,17 @@ export default function Navbar({
         <Dialog.Portal>
           <Dialog.Backdrop className={backdropClass} />
           <Dialog.Popup className={`${modalPanelBase} max-w-sm`}>
-            <ModalHeader title="Export" description="Download markers, range rings and the direction of travel for GPS units and mapping tools." />
+            <ModalHeader title="Export" description="Download markers, range rings, the direction of travel and suggested search routes for GPS units and mapping tools." />
             <div className="grid grid-cols-2 gap-2">
               <button
-                onClick={downloadGPX}
+                onClick={() => downloadGPX(exportedAssignments())}
                 className={`${primaryButtonClass} py-2.5`}
               >
                 <Download size={15} strokeWidth={1.75} />
                 GPX
               </button>
               <button
-                onClick={downloadKML}
+                onClick={() => downloadKML(exportedAssignments())}
                 className={`${secondaryButtonClass} py-2.5`}
               >
                 <Download size={15} strokeWidth={1.75} />

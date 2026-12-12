@@ -99,6 +99,7 @@ export const toolInputSchemas = {
   run_simulation: z.object({}),
   clear_simulation: z.object({}),
   select_trail_segment: z.object({ rank: z.number().int().min(1).nullable() }),
+  select_search_assignment: z.object({ rank: z.number().int().min(1).nullable() }),
   show_panel: z.object({
     panel: z.enum(["simulation", "search_stats", "behavior_details", "map_objects", "export"]),
   }),
@@ -128,6 +129,7 @@ export const TOOL_LABELS: Record<ToolName, string> = {
   run_simulation: "Run simulation",
   clear_simulation: "Clear simulation",
   select_trail_segment: "Select trail segment",
+  select_search_assignment: "Select search assignment",
   show_panel: "Open panel",
 };
 
@@ -314,7 +316,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "run_simulation",
     description:
-      "Run the Monte Carlo movement simulation from the last known point with the current profile, direction and settings, wait for it to finish (a few seconds), and return the simulated core and extent areas, ranked trail segments and summary statistics. Experimental: the movement rules are unvalidated estimates.",
+      "Run the Monte Carlo movement simulation from the last known point with the current profile, direction and settings, wait for it to finish (a few seconds), and return the simulated core and extent areas, ranked trail segments, suggested search assignments and summary statistics. Experimental: the movement rules are unvalidated estimates.",
     input_schema: obj({}),
   },
   {
@@ -326,6 +328,12 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
     name: "select_trail_segment",
     description:
       "Highlight a ranked simulation trail segment (T1, T2, ...) by its rank number on the map and fly to it. null clears the selection.",
+    input_schema: obj({ rank: { type: ["integer", "null"] } }, ["rank"]),
+  },
+  {
+    name: "select_search_assignment",
+    description:
+      "Highlight a suggested search assignment (A1, A2, ...) by its rank number: draws its route solid with a dot where the team sets off, and frames it on the map. null clears the selection.",
     input_schema: obj({ rank: { type: ["integer", "null"] } }, ["rank"]),
   },
   {

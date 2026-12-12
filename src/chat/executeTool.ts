@@ -319,7 +319,12 @@ const handlers: Handlers = {
     if (after.status === "error") throw new ToolError(after.error ?? "The simulation failed.");
     if (after.result === before) throw new ToolError("The simulation was cancelled.");
     const n = after.result?.trailSegments.length ?? 0;
-    return ok(n ? `${n} trail segment${n === 1 ? "" : "s"} ranked` : "Done", describeSimulation());
+    const a = after.result?.assignments.length ?? 0;
+    const parts = [
+      ...(n ? [`${n} trail segment${n === 1 ? "" : "s"} ranked`] : []),
+      ...(a ? [`${a} assignment${a === 1 ? "" : "s"} suggested`] : []),
+    ];
+    return ok(parts.length ? parts.join(", ") : "Done", describeSimulation());
   },
 
   async clear_simulation() {
@@ -340,6 +345,22 @@ const handlers: Handlers = {
     else searchMap.flyTo({ lat: sg.lat, lng: sg.lng });
     useUiStore.getState().setSimulationPanelOpen(true);
     return ok(`Trail segment T${rank}`, { selected_trail_segment: rank });
+  },
+
+  async select_search_assignment({ rank }) {
+    const sim = useSimulationStore.getState();
+    if (rank === null) {
+      if (sim.selectedAssignment !== null) sim.selectAssignment(sim.selectedAssignment);
+      return ok("Selection cleared", { selected_search_assignment: null });
+    }
+    const a = sim.result?.assignments.find((x) => x.rank === rank);
+    if (!a) throw new ToolError(`There is no search assignment A${rank}.`);
+    if (sim.mode !== "final") sim.setMode("final");
+    // selectAssignment toggles: select it if needed, then frame it.
+    if (sim.selectedAssignment === rank) sim.selectAssignment(null);
+    useSimulationStore.getState().selectAssignment(rank, true);
+    useUiStore.getState().setSimulationPanelOpen(true);
+    return ok(`Assignment A${rank}`, { selected_search_assignment: rank });
   },
 
   async show_panel({ panel }) {

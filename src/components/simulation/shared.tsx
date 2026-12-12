@@ -1,5 +1,5 @@
 import { Play, Square, Trash2 } from "lucide-react";
-import { useSimulationStore } from "../../store/simulationStore";
+import { useSimulationStore, type SearchAssignment } from "../../store/simulationStore";
 import {
   CONTAINMENT_COLOR,
   CONTAINMENT_COLOR_DARK,
@@ -135,5 +135,85 @@ export function RunControls() {
         </button>
       )}
     </div>
+  );
+}
+
+/** "Mirror Lake Trail → Ridge Trail", or a plain description of an unnamed route. */
+export function assignmentTitle(a: SearchAssignment) {
+  if (a.names.length === 0) return "Unnamed trail";
+  return a.names.length > 2 ? `${a.names[0]} → … → ${a.names[a.names.length - 1]}` : a.names.join(" → ");
+}
+
+/** "3.2 km from road · ↑240 m · ~2.4 h out and back" */
+export function assignmentMeta(a: SearchAssignment, long = false) {
+  const parts = [
+    `${a.lengthKm.toFixed(1)} km from ${a.start === "road" ? "road" : "LKP"}`,
+    ...(a.climbM >= 20 ? [`↑${Math.round(a.climbM)} m`] : []),
+    `~${a.hours.toFixed(1)} h${long ? (a.endsAtRoad ? " one way, ends on a road" : " out and back") : ""}`,
+  ];
+  return parts.join(" · ");
+}
+
+/**
+ * Suggested hasty-team routes (A1, A2, ...). Selecting one highlights its
+ * route on the map and frames it. Bars compare how many simulated subjects
+ * each route sweeps, relative to the first, rather than quoting percentages.
+ */
+export function AssignmentList({ limit, detailed = false }: { limit?: number; detailed?: boolean }) {
+  const assignments = useSimulationStore((s) => s.result?.assignments ?? []);
+  const selected = useSimulationStore((s) => s.selectedAssignment);
+  const selectAssignment = useSimulationStore((s) => s.selectAssignment);
+  const mode = useSimulationStore((s) => s.mode);
+  const setMode = useSimulationStore((s) => s.setMode);
+  if (!assignments.length) return null;
+  const top = assignments[0].probability || 1;
+  const shown = limit ? assignments.slice(0, limit) : assignments;
+  return (
+    <ul className="m-0 p-0 list-none space-y-1" aria-label="Suggested search assignments">
+      {shown.map((a) => {
+        const isSelected = selected === a.rank;
+        return (
+          <li key={a.rank}>
+            <button
+              onClick={() => {
+                // Routes are drawn over the found-location view.
+                if (mode !== "final") setMode("final");
+                selectAssignment(a.rank, true);
+              }}
+              aria-pressed={isSelected}
+              className={`w-full flex items-start gap-2 rounded-md px-1.5 py-1 -mx-1.5 text-left cursor-pointer transition-colors ${
+                isSelected ? "bg-silver-light" : "hover:bg-snow"
+              }`}
+            >
+              <span
+                className={`mt-px shrink-0 rounded px-1 text-[11px] font-semibold leading-[16px] tabular-nums ${
+                  isSelected ? "bg-ink text-white" : "border border-ink/70 text-ink"
+                }`}
+              >
+                A{a.rank}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-2">
+                  <span className="truncate text-[12px] font-medium text-charcoal">{assignmentTitle(a)}</span>
+                  <span
+                    aria-hidden
+                    className="ml-auto h-1 w-10 shrink-0 rounded-full bg-silver-light overflow-hidden"
+                    title="Simulated subjects along this route, relative to A1"
+                  >
+                    <span className="block h-full rounded-full bg-ink/70" style={{ width: `${Math.max(8, (a.probability / top) * 100)}%` }} />
+                  </span>
+                </span>
+                <span className="block text-[11px] text-warm-gray leading-snug">{assignmentMeta(a, detailed)}</span>
+                {detailed && a.segmentRanks.length > 0 && (
+                  <span className="block text-[11px] text-warm-gray leading-snug">
+                    Sweeps {a.segmentRanks.map((r) => `T${r}`).join(", ")}
+                  </span>
+                )}
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

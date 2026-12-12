@@ -12,7 +12,10 @@ export type SimulationStatus = 'idle' | 'running' | 'done' | 'error';
 /** A ranked trail segment without its geometry (that stays in the map layer). */
 export type TrailSegmentSummary = Omit<SimulationOutput['trailSegments'][number], 'coordinates'>;
 
-type SimulationSummary = Pick<SimulationOutput, 'contours' | 'stats' | 'warnings' | 'terrain'> & {
+/** A suggested search assignment, with its route (kept for export). */
+export type SearchAssignment = SimulationOutput['assignments'][number];
+
+type SimulationSummary = Pick<SimulationOutput, 'contours' | 'stats' | 'warnings' | 'terrain' | 'assignments'> & {
   trailSegments: TrailSegmentSummary[];
   /** Inputs the result was computed for, used to flag stale results. */
   inputKey: string;
@@ -37,6 +40,8 @@ interface SimulationState {
   showContours: boolean;
   /** Trail segment highlighted on the map and in the list. */
   selectedSegment: number | null;
+  /** Search assignment highlighted on the map and in the list. */
+  selectedAssignment: number | null;
 
   setAgents: (agents: number) => void;
   setHoursElapsed: (hours: number | null) => void;
@@ -45,6 +50,8 @@ interface SimulationState {
   setShowTracks: (show: boolean) => void;
   setShowContours: (show: boolean) => void;
   selectSegment: (rank: number | null, fly?: boolean) => void;
+  /** Highlight a search assignment (toggles); `fit` frames its route. */
+  selectAssignment: (rank: number | null, fit?: boolean) => void;
   /** Frame one of the drawn contours (0 = core, 1 = extent) on the map. */
   fitContour: (index: number) => void;
   run: () => Promise<void>;
@@ -86,6 +93,7 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
   showTracks: false,
   showContours: false,
   selectedSegment: null,
+  selectedAssignment: null,
 
   setAgents: agents => set({ agents }),
   setHoursElapsed: hoursElapsed => set({ hoursElapsed }),
@@ -109,6 +117,22 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
     searchMap.simulationLayer.setOptions({ selectedSegment: next });
     const sg = next != null ? get().result?.trailSegments.find(x => x.rank === next) : null;
     if (sg && fly) searchMap.flyTo({ lng: sg.lng, lat: sg.lat });
+  },
+
+  selectAssignment: (rank, fit = false) => {
+    const next = get().selectedAssignment === rank ? null : rank;
+    set({ selectedAssignment: next });
+    searchMap.simulationLayer.setOptions({ selectedAssignment: next });
+    const a = next != null ? get().result?.assignments.find(x => x.rank === next) : null;
+    if (!a || !fit || !searchMap.map) return;
+    let [west, south, east, north] = [180, 90, -180, -90];
+    for (const [lng, lat] of a.coordinates) {
+      west = Math.min(west, lng);
+      east = Math.max(east, lng);
+      south = Math.min(south, lat);
+      north = Math.max(north, lat);
+    }
+    searchMap.map.fitBounds([[west, south], [east, north]], { padding: 80, maxZoom: 15, duration: 800 });
   },
 
   fitContour: index => {
@@ -147,12 +171,14 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
       set({
         status: 'done',
         progress: 1,
-              selectedSegment: null,
+        selectedSegment: null,
+        selectedAssignment: null,
         message: '',
         stale: false,
         result: {
           contours: output.contours,
           trailSegments: output.trailSegments.map(({ coordinates: _coordinates, ...rest }) => rest),
+          assignments: output.assignments,
           stats: output.stats,
           warnings: output.warnings,
           terrain: output.terrain,
@@ -174,12 +200,13 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
   clear: () => {
     client?.cancel();
     searchMap.simulationLayer.clear();
-    set({ status: 'idle', result: null, stale: false, progress: 0, message: '', error: null, selectedSegment: null });
+    set({ status: 'idle', result: null, stale: false, progress: 0, message: '', error: null, selectedSegment: null, selectedAssignment: null });
   },
 }));
 
 // Clicking a trail segment on the map selects it in the panel too.
 searchMap.simulationLayer.setOnSelectSegment(rank => useSimulationStore.getState().selectSegment(rank));
+searchMap.simulationLayer.setOnSelectAssignment(rank => useSimulationStore.getState().selectAssignment(rank));
 
 // Flag the result as stale when the IPP, direction or behavior changes.
 useAppStore.subscribe(() => {

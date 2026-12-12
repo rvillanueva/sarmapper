@@ -6,6 +6,7 @@ import { STRATEGIES, type StrategyId } from "../../services/simulation/strategie
 import { STRATEGY_COLORS } from "../../services/simulation/SimulationLayer";
 import type { DepartureCause } from "../../services/simulation/engine";
 import {
+  AssignmentList,
   CONTOURS,
   ContourSwatch,
   ModeToggle,
@@ -184,6 +185,26 @@ export default function SimulationDetails() {
                 </ul>
               )}
             </div>
+          </Section>
+        )}
+
+        {result && (
+          <Section title="Suggested assignments">
+            {result.assignments.length > 0 ? (
+              <>
+                <AssignmentList detailed />
+                <p className="mt-2 mb-0 text-[11px] text-warm-gray leading-snug">
+                  Hasty-team routes along the trails where the most simulated subjects ended, each
+                  up to 5 km from the LKP or a road. Times assume 3 km/h plus an hour per 600 m of
+                  climb. Roads are left to vehicle patrols. Routes are included in GPX/KML exports.
+                </p>
+              </>
+            ) : (
+              <p className="m-0 text-[12px] text-slate-warm leading-snug">
+                No trail routes to suggest: too few simulated subjects ended on trails within reach
+                of the LKP or a road.
+              </p>
+            )}
           </Section>
         )}
 
