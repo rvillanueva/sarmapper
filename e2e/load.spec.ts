@@ -72,7 +72,7 @@ test("picking an example asks before replacing typed text", async ({ page }) => 
 
 test("a search can be set up by hand", async ({ page }) => {
   await gotoStart(page);
-  await page.getByRole("button", { name: "Skip and set up the map yourself" }).click();
+  await page.getByRole("button", { name: "Set it up myself" }).click();
   await expect(page.getByRole("dialog", { name: "Who's missing?" })).toBeHidden();
   // Setting up by hand starts from a planning point, so the rings show at once.
   await page.locator(".ipp-marker").waitFor({ state: "attached" });
