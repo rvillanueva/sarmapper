@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Clock, RefreshCw, X } from "lucide-react";
+import { ChevronDown, Clock, RefreshCw, X } from "lucide-react";
 import { useAppStore } from "../store/appStore";
 import { useUiStore } from "../store/uiStore";
 import { hoursMissing, localNow, useSearchStatsStore } from "../store/searchStatsStore";
@@ -56,97 +56,123 @@ function Stat({ label, value, detail }: { label: string; value: string; detail?:
   );
 }
 
+const sourceLink = (
+  <a
+    href="https://open-meteo.com/"
+    target="_blank"
+    rel="noreferrer"
+    className="text-warm-gray underline hover:text-ink"
+  >
+    Open-Meteo
+  </a>
+);
+
+/** The headline figures, with the rest behind "More". */
 function WeatherDetails({ summary, elevationM }: { summary: WeatherSummary; elevationM: number | null }) {
+  const [expanded, setExpanded] = useState(false);
   const latest = summary.latest;
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
-        {latest && (
-          <Stat
-            label={`Latest (${formatLocal(latest.time, false)})`}
-            value={describeWeatherCode(latest.weatherCode)}
-            detail={`${tempBoth(latest.temperatureC)}${
-              latest.windKmh !== null ? ` · ${Math.round(latest.windKmh)} km/h` : ""
-            }`}
-          />
-        )}
+    <div className="space-y-2.5">
+      <div className="grid grid-cols-3 gap-x-3">
         <Stat
-          label="Air temperature"
-          value={`${temp(summary.minC)} to ${temp(summary.maxC)}`}
-          detail={
-            summary.minC !== null && summary.maxC !== null
-              ? `${Math.round(cToF(summary.minC))} to ${Math.round(cToF(summary.maxC))} °F`
-              : undefined
-          }
+          label="Now"
+          value={latest ? temp(latest.temperatureC) : "–"}
+          detail={latest ? describeWeatherCode(latest.weatherCode) : undefined}
         />
-        <Stat label="Coldest feels-like" value={tempBoth(summary.apparentMinC)} />
         <Stat
-          label="Precipitation"
-          value={`${summary.precipitationMm.toFixed(1)} mm`}
-          detail={
+          label="Low / high"
+          value={`${summary.minC === null ? "–" : Math.round(summary.minC)} / ${temp(summary.maxC)}`}
+        />
+        <Stat
+          label={summary.snowfallCm > 0 ? "Snow" : "Precip"}
+          value={
             summary.snowfallCm > 0
-              ? `incl. ${summary.snowfallCm.toFixed(1)} cm snow · ${summary.wetHours} wet h`
-              : `${summary.wetHours} wet h`
+              ? `${summary.snowfallCm.toFixed(1)} cm`
+              : `${summary.precipitationMm.toFixed(1)} mm`
           }
-        />
-        <Stat
-          label="Wind"
-          value={summary.maxWindKmh === null ? "–" : `max ${Math.round(summary.maxWindKmh)} km/h`}
-          detail={summary.maxGustKmh === null ? undefined : `gusts ${Math.round(summary.maxGustKmh)} km/h`}
-        />
-        <Stat
-          label="Exposure"
-          value={`${summary.darkHours} of ${summary.hours} h dark`}
-          detail={`${summary.freezingHours} h at or below 0 °C`}
         />
       </div>
 
-      {summary.days.length > 1 && (
-        <table className="w-full text-[12px] text-charcoal tabular-nums">
-          <thead>
-            <tr className="text-warm-gray">
-              <th className="text-left font-normal">Day</th>
-              <th className="text-right font-normal">Low/high</th>
-              <th className="text-right font-normal">Precip</th>
-              <th className="text-right font-normal">Gust</th>
-            </tr>
-          </thead>
-          <tbody>
-            {summary.days.map((d) => (
-              <tr key={d.date} title={describeWeatherCode(d.weatherCode)}>
-                <td>{formatDay(d.date)}</td>
-                <td className="text-right">
-                  {d.minC === null ? "–" : Math.round(d.minC)}/{d.maxC === null ? "–" : Math.round(d.maxC)}°
-                </td>
-                <td className="text-right">
-                  {d.snowfallCm > 0 ? `${d.snowfallCm.toFixed(0)} cm` : `${d.precipitationMm.toFixed(1)} mm`}
-                </td>
-                <td className="text-right">{d.maxGustKmh === null ? "–" : Math.round(d.maxGustKmh)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-
-      {summary.truncated && (
-        <p className="m-0 text-[11px] text-slate-warm leading-snug">
-          Showing the first {summary.days.length} days after the subject was last seen.
-        </p>
-      )}
-      <p className="m-0 pt-2 border-t border-rule text-[11px] text-warm-gray leading-relaxed">
-        Modelled hourly weather at the LKP
-        {elevationM !== null ? ` (grid elevation ${Math.round(elevationM)} m)` : ""}, from{" "}
-        {formatLocal(summary.from)} to {formatLocal(summary.to)}. Weather data by{" "}
-        <a
-          href="https://open-meteo.com/"
-          target="_blank"
-          rel="noreferrer"
-          className="text-slate-warm underline hover:text-ink"
+      <div className="flex items-center justify-between text-[11px]">
+        <button
+          onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
+          className="flex items-center gap-0.5 font-medium text-slate-warm hover:text-ink cursor-pointer"
         >
-          Open-Meteo.com
-        </a>{" "}
-        (CC BY 4.0).
-      </p>
+          <ChevronDown
+            size={13}
+            className={`transition-transform ${expanded ? "rotate-180" : ""}`}
+          />
+          {expanded ? "Less" : "More weather"}
+        </button>
+        {!expanded && <span className="text-warm-gray">Data: {sourceLink}</span>}
+      </div>
+
+      {expanded && (
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
+            <Stat label="Coldest feels-like" value={tempBoth(summary.apparentMinC)} />
+            <Stat
+              label="Precipitation"
+              value={`${summary.precipitationMm.toFixed(1)} mm`}
+              detail={
+                summary.snowfallCm > 0
+                  ? `incl. ${summary.snowfallCm.toFixed(1)} cm snow · ${summary.wetHours} wet h`
+                  : `${summary.wetHours} wet h`
+              }
+            />
+            <Stat
+              label="Wind"
+              value={summary.maxWindKmh === null ? "–" : `max ${Math.round(summary.maxWindKmh)} km/h`}
+              detail={summary.maxGustKmh === null ? undefined : `gusts ${Math.round(summary.maxGustKmh)} km/h`}
+            />
+            <Stat
+              label="Exposure"
+              value={`${summary.darkHours} of ${summary.hours} h dark`}
+              detail={`${summary.freezingHours} h at or below 0 °C`}
+            />
+          </div>
+
+          {summary.days.length > 1 && (
+            <table className="w-full text-[12px] text-charcoal tabular-nums">
+              <thead>
+                <tr className="text-warm-gray">
+                  <th className="text-left font-normal">Day</th>
+                  <th className="text-right font-normal">Low/high</th>
+                  <th className="text-right font-normal">Precip</th>
+                  <th className="text-right font-normal">Gust</th>
+                </tr>
+              </thead>
+              <tbody>
+                {summary.days.map((d) => (
+                  <tr key={d.date} title={describeWeatherCode(d.weatherCode)}>
+                    <td>{formatDay(d.date)}</td>
+                    <td className="text-right">
+                      {d.minC === null ? "–" : Math.round(d.minC)}/{d.maxC === null ? "–" : Math.round(d.maxC)}°
+                    </td>
+                    <td className="text-right">
+                      {d.snowfallCm > 0 ? `${d.snowfallCm.toFixed(0)} cm` : `${d.precipitationMm.toFixed(1)} mm`}
+                    </td>
+                    <td className="text-right">{d.maxGustKmh === null ? "–" : Math.round(d.maxGustKmh)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+
+          {summary.truncated && (
+            <p className="m-0 text-[11px] text-slate-warm leading-snug">
+              Showing the first {summary.days.length} days after the subject was last seen.
+            </p>
+          )}
+          <p className="m-0 pt-2 border-t border-rule text-[11px] text-warm-gray leading-relaxed">
+            Modelled hourly weather at the LKP
+            {elevationM !== null ? ` (grid elevation ${Math.round(elevationM)} m)` : ""}, from{" "}
+            {formatLocal(summary.from)} to {formatLocal(summary.to)}. Weather data by {sourceLink}{" "}
+            (CC BY 4.0).
+          </p>
+        </div>
+      )}
     </div>
   );
 }
@@ -241,7 +267,7 @@ export default function SearchStatsPanel() {
         {stats.missingSince && (
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <span className={fieldLabelClass}>Weather at the LKP since last seen</span>
+              <span className={fieldLabelClass}>Weather at the LKP since then</span>
               {hasIpp && stats.weatherStatus !== "loading" && (
                 <button
                   onClick={() => void stats.refreshWeather(true)}
@@ -268,8 +294,7 @@ export default function SearchStatsPanel() {
 
         {!stats.missingSince && (
           <p className="m-0 text-[12px] text-slate-warm leading-snug">
-            Set when the subject was last seen to track time missing and the weather at the LKP
-            since then. The simulation's hours missing follow it.
+            Set it to track time missing and the weather at the LKP.
           </p>
         )}
       </div>
