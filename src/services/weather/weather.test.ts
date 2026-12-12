@@ -165,3 +165,30 @@ describe("weather summary", () => {
     expect(summarizeWeather(report, "2027-01-01T00:00", "2027-01-02T00:00")).toBeNull();
   });
 });
+
+describe("weather cache", async () => {
+  const { entryServes, CACHE_MAX_AGE_MS } = await import("./cache");
+  const report = parseWeather(body([{ temp: 1 }]), "forecast");
+  const fetchedAt = Date.parse("2026-12-12T06:00:00Z");
+  const entry = { lat: 37.7, lng: -119.3, startDate: "2026-12-09", endDate: "2026-12-13", fetchedAt, report };
+  const req = { lat: 37.705, lng: -119.31, startDate: "2026-12-10", endDate: "2026-12-12" };
+
+  it("serves nearby requests for dates it covers while fresh", () => {
+    expect(entryServes(entry, req, fetchedAt + 10 * 60_000)).toBe(true);
+  });
+
+  it("refreshes reports with recent hours after an hour", () => {
+    expect(entryServes(entry, req, fetchedAt + CACHE_MAX_AGE_MS + 1)).toBe(false);
+  });
+
+  it("keeps reports fetched long after their dates", () => {
+    const old = { ...req, startDate: "2026-11-01", endDate: "2026-11-03" };
+    const settled = { ...entry, startDate: "2026-10-31", endDate: "2026-11-04" };
+    expect(entryServes(settled, old, fetchedAt + 30 * 86_400_000)).toBe(true);
+  });
+
+  it("misses points beyond the radius and dates outside the report", () => {
+    expect(entryServes(entry, { ...req, lat: 37.75 }, fetchedAt)).toBe(false);
+    expect(entryServes(entry, { ...req, startDate: "2026-12-08" }, fetchedAt)).toBe(false);
+  });
+});

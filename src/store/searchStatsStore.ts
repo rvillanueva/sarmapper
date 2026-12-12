@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { useAppStore } from "./appStore";
 import { useSimulationStore } from "./simulationStore";
 import { fetchWeather, type WeatherReport } from "../services/weather/openMeteo";
+import { getCachedWeather, putCachedWeather } from "../services/weather/cache";
 import {
   browserOffsetSeconds,
   hoursSince,
@@ -142,12 +143,21 @@ export const useSearchStatsStore = create<SearchStatsState>((set, get) => ({
     // The location's offset may differ from the guess, so fetch a day either side.
     const guess = weatherWindow(missingSince, offset, nowMs);
     set({ weatherStatus: "loading", weatherError: null });
-    const promise = fetchWeather(
-      ipp,
-      addDays(guess.startDate, -1),
-      addDays(guess.endDate, 1),
-      guess.today,
-      controller.signal,
+    const request = {
+      ...ipp,
+      startDate: addDays(guess.startDate, -1),
+      endDate: addDays(guess.endDate, 1),
+    };
+    const cached = force ? null : getCachedWeather(request, nowMs);
+    const promise = (
+      cached
+        ? Promise.resolve(cached)
+        : fetchWeather(ipp, request.startDate, request.endDate, guess.today, controller.signal).then(
+            (report) => {
+              putCachedWeather(request, report, nowMs);
+              return report;
+            },
+          )
     )
       .then((report) => {
         if (inflight?.controller !== controller) return;
