@@ -26,6 +26,7 @@
  *
  *   npm run benchmark -- calibration
  *   BENCH_WALK_TRAILS=1 npm run benchmark -- calibration
+ *   BENCH_DISPERSION_SCALE=0.6 npm run benchmark -- calibration
  *   BENCH_POINTS=2 BENCH_PROFILES=hiker,dementia npm run benchmark -- calibration
  *   BENCH_TERRAIN=2026-12-11 npm run benchmark -- calibration
  *   BENCH_TERRAIN=live npm run benchmark -- calibration
@@ -41,7 +42,7 @@ import path from 'node:path';
 import { it } from 'vitest';
 import { getDispersionAngles } from '../../src/services/simulation/dispersion';
 import { requiredRadius, simulateOnTerrain } from '../../src/services/simulation/simulate';
-import type { StopReason } from '../../src/services/simulation/engine';
+import { DISPERSION_SCALE, type StopReason } from '../../src/services/simulation/engine';
 import { DEFAULT_PROFILES, REGIONS, createSource, regionBehaviors, round, samplePoints, type SampledPoint, type TerrainSourceName } from './sampling';
 import { loadSnapshot, readManifest, resolveGeneration, listGenerations } from './terrainStore';
 
@@ -73,6 +74,7 @@ it('backtests the simulation against the LPB distance and dispersion tables', as
   const seed = Number(process.env.BENCH_SEED ?? 1);
   const agents = Number(process.env.BENCH_AGENTS ?? 3000);
   const walkTrails = process.env.BENCH_WALK_TRAILS === '1';
+  const dispersionScale = process.env.BENCH_DISPERSION_SCALE ? Number(process.env.BENCH_DISPERSION_SCALE) : undefined;
   const profileOverrides = process.env.BENCH_PROFILE ? JSON.parse(process.env.BENCH_PROFILE) : undefined;
   const profiles = process.env.BENCH_PROFILES?.split(',') ?? DEFAULT_PROFILES;
 
@@ -115,6 +117,7 @@ it('backtests the simulation against the LPB distance and dispersion tables', as
         trackCount: 0,
         walkTrails,
         profile: profileOverrides,
+        dispersionScale,
       });
       const simDispersionDeg = out.stats.dispersionQuantilesDeg ?? [];
       const run: Run = {
@@ -146,6 +149,7 @@ it('backtests the simulation against the LPB distance and dispersion tables', as
   const summary = summarize(runs, {
     terrain: generation ?? `live-${sourceName}`,
     walkTrails,
+    dispersionScale: dispersionScale ?? DISPERSION_SCALE,
     profileOverrides: profileOverrides ?? null,
     pointsPerRegion,
     seed: generation ? readManifest(generation).seed : seed,
