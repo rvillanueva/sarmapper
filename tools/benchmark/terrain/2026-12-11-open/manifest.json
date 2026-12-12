@@ -1,0 +1,323 @@
+{
+ "generation": "2026-12-11-open",
+ "createdAt": "2026-12-12T00:04:34.753Z",
+ "commit": "4abd14e",
+ "source": "open",
+ "sourceDescription": "USGS 3DEP elevation (public domain); OpenStreetMap trails, roads and water (© OpenStreetMap contributors, ODbL) from a Protomaps z14 planet build; via OpenDataTerrainProvider",
+ "seed": 1,
+ "pointsPerRegion": 2,
+ "profiles": [
+  "hiker",
+  "hunter",
+  "child4to6",
+  "dementia",
+  "despondent",
+  "angler"
+ ],
+ "points": [
+  {
+   "id": "white-mountains-nh-1",
+   "file": "white-mountains-nh-1.terrain.br",
+   "region": "White Mountains, NH",
+   "environment": "temperate",
+   "terrain": "mtn",
+   "lkp": {
+    "lng": -71.408458,
+    "lat": 44.276648
+   },
+   "onTrail": false,
+   "travelBearingDeg": 188.68,
+   "radiusM": 31388,
+   "warnings": []
+  },
+  {
+   "id": "white-mountains-nh-2",
+   "file": "white-mountains-nh-2.terrain.br",
+   "region": "White Mountains, NH",
+   "environment": "temperate",
+   "terrain": "mtn",
+   "lkp": {
+    "lng": -71.165327,
+    "lat": 44.3305
+   },
+   "onTrail": false,
+   "travelBearingDeg": 309.363,
+   "radiusM": 31388,
+   "warnings": []
+  },
+  {
+   "id": "great-smoky-mountains-tn-nc-1",
+   "file": "great-smoky-mountains-tn-nc-1.terrain.br",
+   "region": "Great Smoky Mountains, TN/NC",
+   "environment": "temperate",
+   "terrain": "mtn",
+   "lkp": {
+    "lng": -83.608041,
+    "lat": 35.532453
+   },
+   "onTrail": true,
+   "travelBearingDeg": 123.471,
+   "radiusM": 31388,
+   "warnings": []
+  },
+  {
+   "id": "great-smoky-mountains-tn-nc-2",
+   "file": "great-smoky-mountains-tn-nc-2.terrain.br",
+   "region": "Great Smoky Mountains, TN/NC",
+   "environment": "temperate",
+   "terrain": "mtn",
+   "lkp": {
+    "lng": -83.384812,
+    "lat": 35.510054
+   },
+   "onTrail": false,
+   "travelBearingDeg": 249.521,
+   "radiusM": 31388,
+   "warnings": []
+  },
+  {
+   "id": "olympic-mountains-wa-1",
+   "file": "olympic-mountains-wa-1.terrain.br",
+   "region": "Olympic Mountains, WA",
+   "environment": "temperate",
+   "terrain": "mtn",
+   "lkp": {
+    "lng": -123.411205,
+    "lat": 47.931731
+   },
+   "onTrail": true,
+   "travelBearingDeg": 278.127,
+   "radiusM": 31388,
+   "warnings": []
+  },
+  {
+   "id": "olympic-mountains-wa-2",
+   "file": "olympic-mountains-wa-2.terrain.br",
+   "region": "Olympic Mountains, WA",
+   "environment": "temperate",
+   "terrain": "mtn",
+   "lkp": {
+    "lng": -123.69313,
+    "lat": 47.603586
+   },
+   "onTrail": false,
+   "travelBearingDeg": 145.655,
+   "radiusM": 31388,
+   "warnings": []
+  },
+  {
+   "id": "front-range-co-1",
+   "file": "front-range-co-1.terrain.br",
+   "region": "Front Range, CO",
+   "environment": "temperate",
+   "terrain": "mtn",
+   "lkp": {
+    "lng": -105.573777,
+    "lat": 40.357823
+   },
+   "onTrail": true,
+   "travelBearingDeg": 5.03,
+   "radiusM": 31388,
+   "warnings": []
+  },
+  {
+   "id": "front-range-co-2",
+   "file": "front-range-co-2.terrain.br",
+   "region": "Front Range, CO",
+   "environment": "temperate",
+   "terrain": "mtn",
+   "lkp": {
+    "lng": -105.573362,
+    "lat": 40.284207
+   },
+   "onTrail": true,
+   "travelBearingDeg": 63.786,
+   "radiusM": 31388,
+   "warnings": []
+  },
+  {
+   "id": "pine-barrens-nj-1",
+   "file": "pine-barrens-nj-1.terrain.br",
+   "region": "Pine Barrens, NJ",
+   "environment": "temperate",
+   "terrain": "flat",
+   "lkp": {
+    "lng": -74.649804,
+    "lat": 39.780497
+   },
+   "onTrail": true,
+   "travelBearingDeg": 79.029,
+   "radiusM": 25239,
+   "warnings": []
+  },
+  {
+   "id": "pine-barrens-nj-2",
+   "file": "pine-barrens-nj-2.terrain.br",
+   "region": "Pine Barrens, NJ",
+   "environment": "temperate",
+   "terrain": "flat",
+   "lkp": {
+    "lng": -74.738024,
+    "lat": 39.88919
+   },
+   "onTrail": false,
+   "travelBearingDeg": 122.193,
+   "radiusM": 25239,
+   "warnings": []
+  },
+  {
+   "id": "northwoods-wi-1",
+   "file": "northwoods-wi-1.terrain.br",
+   "region": "Northwoods, WI",
+   "environment": "temperate",
+   "terrain": "flat",
+   "lkp": {
+    "lng": -89.60674,
+    "lat": 45.932587
+   },
+   "onTrail": true,
+   "travelBearingDeg": 340.047,
+   "radiusM": 25239,
+   "warnings": []
+  },
+  {
+   "id": "northwoods-wi-2",
+   "file": "northwoods-wi-2.terrain.br",
+   "region": "Northwoods, WI",
+   "environment": "temperate",
+   "terrain": "flat",
+   "lkp": {
+    "lng": -89.682665,
+    "lat": 46.051806
+   },
+   "onTrail": false,
+   "travelBearingDeg": 14.096,
+   "radiusM": 25239,
+   "warnings": []
+  },
+  {
+   "id": "superstition-mountains-az-1",
+   "file": "superstition-mountains-az-1.terrain.br",
+   "region": "Superstition Mountains, AZ",
+   "environment": "dry",
+   "terrain": "mtn",
+   "lkp": {
+    "lng": -111.198646,
+    "lat": 33.549827
+   },
+   "onTrail": true,
+   "travelBearingDeg": 285.433,
+   "radiusM": 32246,
+   "warnings": []
+  },
+  {
+   "id": "superstition-mountains-az-2",
+   "file": "superstition-mountains-az-2.terrain.br",
+   "region": "Superstition Mountains, AZ",
+   "environment": "dry",
+   "terrain": "mtn",
+   "lkp": {
+    "lng": -111.335304,
+    "lat": 33.546845
+   },
+   "onTrail": true,
+   "travelBearingDeg": 336.518,
+   "radiusM": 32246,
+   "warnings": []
+  },
+  {
+   "id": "san-gabriel-mountains-ca-1",
+   "file": "san-gabriel-mountains-ca-1.terrain.br",
+   "region": "San Gabriel Mountains, CA",
+   "environment": "dry",
+   "terrain": "mtn",
+   "lkp": {
+    "lng": -117.998464,
+    "lat": 34.299061
+   },
+   "onTrail": true,
+   "travelBearingDeg": 355.526,
+   "radiusM": 32246,
+   "warnings": []
+  },
+  {
+   "id": "san-gabriel-mountains-ca-2",
+   "file": "san-gabriel-mountains-ca-2.terrain.br",
+   "region": "San Gabriel Mountains, CA",
+   "environment": "dry",
+   "terrain": "mtn",
+   "lkp": {
+    "lng": -117.927858,
+    "lat": 34.316732
+   },
+   "onTrail": true,
+   "travelBearingDeg": 35.914,
+   "radiusM": 32246,
+   "warnings": []
+  },
+  {
+   "id": "mojave-ca-1",
+   "file": "mojave-ca-1.terrain.br",
+   "region": "Mojave, CA",
+   "environment": "dry",
+   "terrain": "flat",
+   "lkp": {
+    "lng": -115.974984,
+    "lat": 34.048699
+   },
+   "onTrail": true,
+   "travelBearingDeg": 216.071,
+   "radiusM": 30101,
+   "warnings": []
+  },
+  {
+   "id": "mojave-ca-2",
+   "file": "mojave-ca-2.terrain.br",
+   "region": "Mojave, CA",
+   "environment": "dry",
+   "terrain": "flat",
+   "lkp": {
+    "lng": -116.06563,
+    "lat": 33.969314
+   },
+   "onTrail": false,
+   "travelBearingDeg": 321.948,
+   "radiusM": 30101,
+   "warnings": []
+  },
+  {
+   "id": "tularosa-basin-nm-1",
+   "file": "tularosa-basin-nm-1.terrain.br",
+   "region": "Tularosa Basin, NM",
+   "environment": "dry",
+   "terrain": "flat",
+   "lkp": {
+    "lng": -106.229676,
+    "lat": 32.866433
+   },
+   "onTrail": false,
+   "travelBearingDeg": 58.339,
+   "radiusM": 30101,
+   "warnings": []
+  },
+  {
+   "id": "tularosa-basin-nm-2",
+   "file": "tularosa-basin-nm-2.terrain.br",
+   "region": "Tularosa Basin, NM",
+   "environment": "dry",
+   "terrain": "flat",
+   "lkp": {
+    "lng": -106.189875,
+    "lat": 32.762218
+   },
+   "onTrail": false,
+   "travelBearingDeg": 163.836,
+   "radiusM": 30101,
+   "warnings": []
+  }
+ ],
+ "servers": [
+  "elevation.nationalmap.gov (3DEPElevation ImageServer)",
+  "build.protomaps.com/20261211.pmtiles"
+ ]
+}
