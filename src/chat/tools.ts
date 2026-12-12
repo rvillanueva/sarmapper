@@ -22,26 +22,49 @@ const lng = z.number().min(-180).max(180);
 export const toolInputSchemas = {
   get_app_state: z.object({}),
   search_places: z.object({ query: z.string().min(1).max(200) }),
-  set_last_known_point: z.object({
-    lat,
-    lng,
-    fly_to: z.boolean().optional(),
-  }),
+  set_last_known_point: z
+    .object({
+      lat: lat.optional(),
+      lng: lng.optional(),
+      marker_id: z.string().optional(),
+      name: z.string().max(80).optional(),
+      fly_to: z.boolean().optional(),
+    })
+    .refine(
+      (v) => v.marker_id !== undefined || (v.lat !== undefined && v.lng !== undefined),
+      "Give lat and lng, or marker_id.",
+    ),
   set_direction_of_travel: z
     .object({
       bearing_degrees: z.number().optional(),
       toward_lat: lat.optional(),
       toward_lng: lng.optional(),
+      toward_marker_id: z.string().optional(),
     })
     .refine(
       (v) =>
         v.bearing_degrees !== undefined ||
+        v.toward_marker_id !== undefined ||
         (v.toward_lat !== undefined && v.toward_lng !== undefined),
-      "Give bearing_degrees, or both toward_lat and toward_lng.",
+      "Give bearing_degrees, toward_marker_id, or both toward_lat and toward_lng.",
     ),
-  clear_markers: z.object({
+  clear_search_setup: z.object({
     which: z.enum(["direction_of_travel", "last_known_point", "both"]),
   }),
+  add_marker: z.object({
+    lat,
+    lng,
+    name: z.string().min(1).max(80),
+    notes: z.string().max(500).optional(),
+  }),
+  update_marker: z.object({
+    marker_id: z.string(),
+    name: z.string().min(1).max(80).optional(),
+    notes: z.string().max(500).optional(),
+    lat: lat.optional(),
+    lng: lng.optional(),
+  }),
+  remove_map_object: z.object({ id: z.string() }),
   set_subject_profile: z.object({
     profile: z.enum(profileKeys).optional(),
     environment: z.enum(environmentKeys).optional(),
@@ -71,7 +94,7 @@ export const toolInputSchemas = {
   clear_simulation: z.object({}),
   select_trail_segment: z.object({ rank: z.number().int().min(1).nullable() }),
   show_panel: z.object({
-    panel: z.enum(["simulation", "behavior_details", "markers", "export"]),
+    panel: z.enum(["simulation", "behavior_details", "map_objects", "export"]),
   }),
 } as const;
 
@@ -87,7 +110,10 @@ export const TOOL_LABELS: Record<ToolName, string> = {
   search_places: "Search places",
   set_last_known_point: "Set last known point",
   set_direction_of_travel: "Set direction of travel",
-  clear_markers: "Clear markers",
+  clear_search_setup: "Clear search setup",
+  add_marker: "Add marker",
+  update_marker: "Edit marker",
+  remove_map_object: "Remove from map",
   set_subject_profile: "Set subject profile",
   set_map_view: "Move map",
   set_map_style: "Change map style",
@@ -124,7 +150,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "get_app_state",
     description:
-      "Read the current state of the map: last known point (LKP/IPP), direction of travel, subject profile and its distance rings, map view and style, and the movement simulation's settings and results. Each user message already carries a snapshot, so call this only to check the effect of earlier actions.",
+      "Read the current state of the map: last known point (LKP/IPP), direction of travel, map objects (markers), subject profile and its distance rings, map view and style, and the movement simulation's settings and results. Each user message already carries a snapshot, so call this only to check the effect of earlier actions.",
     input_schema: obj({}),
   },
   {
@@ -138,20 +164,19 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "set_last_known_point",
     description:
-      "Place or move the last known point / initial planning point (IPP) marker. The distance rings are drawn around it. If a direction of travel is set, its marker moves along with the IPP.",
-    input_schema: obj(
-      {
-        lat: latProp,
-        lng: lngProp,
-        fly_to: { type: "boolean", description: "Pan the map to the point. Defaults to true." },
-      },
-      ["lat", "lng"],
-    ),
+      "Place or move the last known point / initial planning point (IPP). The IPP is one of the map's markers, designated as the IPP; the distance rings are drawn around it. With lat and lng, moves the current IPP marker there (or adds one, named `name` or 'IPP'). With marker_id, designates that existing marker as the IPP instead; the previous IPP stays on the map as an ordinary marker. The direction-of-travel arrow follows the IPP.",
+    input_schema: obj({
+      lat: latProp,
+      lng: lngProp,
+      marker_id: { type: "string", description: "An existing marker to designate as the IPP." },
+      name: { type: "string", description: "Name for the IPP marker, e.g. 'PLS: Glacier Point parking'." },
+      fly_to: { type: "boolean", description: "Pan the map to the point. Defaults to true." },
+    }),
   },
   {
     name: "set_direction_of_travel",
     description:
-      "Set the subject's direction of travel from the last known point, either as a compass bearing or toward a place. The arrow marker is placed on the 50% distance ring along that heading. Requires a last known point.",
+      "Set the subject's direction of travel from the last known point: a compass bearing, toward a point, or toward a marker (the heading then follows the marker and the IPP if either moves). The arrow is drawn on the 50% distance ring along that heading. Requires a last known point.",
     input_schema: obj({
       bearing_degrees: {
         type: "number",
@@ -159,16 +184,54 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       },
       toward_lat: { type: "number", description: "Latitude of a place the subject was heading toward." },
       toward_lng: { type: "number", description: "Longitude of a place the subject was heading toward." },
+      toward_marker_id: {
+        type: "string",
+        description: "A marker the subject was heading toward (e.g. a destination you added with add_marker).",
+      },
     }),
   },
   {
-    name: "clear_markers",
+    name: "clear_search_setup",
     description:
-      "Remove the direction-of-travel marker, the last known point marker (which also removes the rings), or both.",
+      "Clear the direction of travel, remove the last known point marker (which also removes the rings and the direction), or both. Other markers stay on the map.",
     input_schema: obj(
       { which: { type: "string", enum: ["direction_of_travel", "last_known_point", "both"] } },
       ["which"],
     ),
+  },
+  {
+    name: "add_marker",
+    description:
+      "Add a named marker (waypoint) to the map: a trailhead or vehicle, a destination, a clue, a sighting, a hazard. Markers are listed in the map objects panel and exported as GPX waypoints and KML placemarks. Returns the marker's id, which set_last_known_point and set_direction_of_travel accept.",
+    input_schema: obj(
+      {
+        lat: latProp,
+        lng: lngProp,
+        name: { type: "string", description: "Short label shown on the map, e.g. 'Subject's car'." },
+        notes: { type: "string", description: "Optional details, e.g. source and time of a sighting." },
+      },
+      ["lat", "lng", "name"],
+    ),
+  },
+  {
+    name: "update_marker",
+    description: "Rename, move or annotate a marker by its id. Omitted fields keep their value.",
+    input_schema: obj(
+      {
+        marker_id: { type: "string" },
+        name: { type: "string" },
+        notes: { type: "string", description: "Replaces the notes; an empty string clears them." },
+        lat: latProp,
+        lng: lngProp,
+      },
+      ["marker_id"],
+    ),
+  },
+  {
+    name: "remove_map_object",
+    description:
+      "Remove a map object by its id. Removing the IPP marker also removes the rings and the direction of travel; removing the marker the subject was heading toward clears the direction of travel.",
+    input_schema: obj({ id: { type: "string" } }, ["id"]),
   },
   {
     name: "set_subject_profile",
@@ -247,9 +310,9 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "show_panel",
     description:
-      "Open part of the interface for the user: the simulation panel, the behavior details dialog (ring statistics), the markers dialog (coordinates), or the export dialog (GPX/KML download).",
+      "Open part of the interface for the user: the simulation panel, the behavior details dialog (ring statistics), the map objects panel (markers, the IPP and direction of travel, with coordinates), or the export dialog (GPX/KML download).",
     input_schema: obj(
-      { panel: { type: "string", enum: ["simulation", "behavior_details", "markers", "export"] } },
+      { panel: { type: "string", enum: ["simulation", "behavior_details", "map_objects", "export"] } },
       ["panel"],
     ),
   },

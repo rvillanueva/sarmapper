@@ -24,7 +24,6 @@
     "events": "^3.3.0",
     "geolib": "^4.0.2",
     "global-mercator": "^3.1.0",
-    "immutable": "^5.2.1",
     "js-file-download": "^0.4.12",
     "lucide-react": "^1.87.0",
     "mapbox-gl": "^3.36.1",

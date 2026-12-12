@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import config from '../config/env';
 import searchMap from './searchMap';
-import { useAppStore } from './appStore';
+import { selectIpp, selectTravelPoint, useAppStore } from './appStore';
 import SimulationClient from '../services/simulation/SimulationClient';
 import { getDispersionAngles } from '../services/simulation/dispersion';
 import type { SimulationOutput, SimulationRequest } from '../services/simulation/simulate';
@@ -58,15 +58,16 @@ const getClient = () => (client ??= new SimulationClient(config.mapboxPublicKey)
 /** Snapshot of the app inputs a simulation depends on. */
 function currentInputs() {
   const app = useAppStore.getState();
-  const ipp = app.markers.byId.ipp?.lngLat;
-  const direction = app.markers.byId.direction?.lngLat;
+  const ipp = selectIpp(app);
+  // The heading the simulation uses is the bearing from the IPP to this point.
+  const direction = selectTravelPoint(app);
   const behavior = app.behavior;
   return { ipp, direction, behavior };
 }
 
 function inputKey(hoursElapsed: number | null, agents: number, walkTrails: boolean) {
   const { ipp, direction, behavior } = currentInputs();
-  const ll = (p?: { lng: number; lat: number }) => (p ? `${p.lng.toFixed(5)},${p.lat.toFixed(5)}` : '-');
+  const ll = (p?: { lng: number; lat: number } | null) => (p ? `${p.lng.toFixed(5)},${p.lat.toFixed(5)}` : '-');
   return [ll(ipp), ll(direction), behavior?._id ?? '-', hoursElapsed ?? '-', agents, walkTrails].join('|');
 }
 

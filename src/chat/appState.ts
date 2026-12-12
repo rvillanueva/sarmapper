@@ -1,6 +1,7 @@
 import { getDistance } from "geolib";
 import { names } from "../data/behaviors";
-import { useAppStore } from "../store/appStore";
+import { selectIpp, useAppStore } from "../store/appStore";
+import { designationsOf, getIppMarker, getTravelBearing, getTravelPoint, getTravelTarget } from "../services/mapObjects";
 import searchMap from "../store/searchMap";
 import { useSimulationStore } from "../store/simulationStore";
 import { useUiStore } from "../store/uiStore";
@@ -38,7 +39,7 @@ export function describeBehavior() {
 
 export function describeSimulation() {
   const sim = useSimulationStore.getState();
-  const ipp = useAppStore.getState().markers.byId.ipp?.lngLat as LatLng | undefined;
+  const ipp = selectIpp(useAppStore.getState());
   const r = sim.result;
   return {
     status: sim.status,
@@ -99,19 +100,58 @@ export function describeSimulation() {
   };
 }
 
+const MAX_LISTED_OBJECTS = 60;
+
+/** The map objects, with their designations and where they lie from the IPP. */
+export function describeMapObjects() {
+  const app = useAppStore.getState();
+  const ipp = selectIpp(app);
+  const list = app.objects.slice(0, MAX_LISTED_OBJECTS).map((o) => {
+    const designations = designationsOf(app, o.id).map((d) =>
+      d === "ipp" ? "last_known_point" : "direction_of_travel_target",
+    );
+    return {
+      id: o.id,
+      type: o.type,
+      name: o.name,
+      ...point(o.lngLat),
+      ...(o.notes ? { notes: o.notes } : {}),
+      ...(designations.length ? { designations } : {}),
+      ...(ipp && app.ippId !== o.id ? { from_lkp: relativeTo(ipp, o.lngLat) } : {}),
+    };
+  });
+  return app.objects.length > MAX_LISTED_OBJECTS
+    ? { objects: list, not_listed: app.objects.length - MAX_LISTED_OBJECTS }
+    : { objects: list };
+}
+
+export function describeSetup() {
+  const app = useAppStore.getState();
+  const ipp = getIppMarker(app);
+  const bearing = getTravelBearing(app);
+  const arrow = getTravelPoint(app, app.behavior?.distances);
+  const target = getTravelTarget(app);
+  return {
+    last_known_point: ipp ? { marker_id: ipp.id, name: ipp.name, ...point(ipp.lngLat) } : null,
+    direction_of_travel:
+      bearing !== null
+        ? {
+            bearing_degrees: Math.round(bearing),
+            ...(target ? { toward_marker: { id: target.id, name: target.name } } : {}),
+            ...(arrow ? { arrow: point(arrow) } : {}),
+          }
+        : null,
+  };
+}
+
 /** JSON snapshot of everything the assistant can see and change. */
 export function getAppSnapshot() {
-  const app = useAppStore.getState();
-  const ipp = app.markers.byId.ipp?.lngLat as LatLng | undefined;
-  const dir = app.markers.byId.direction?.lngLat as LatLng | undefined;
   const map = searchMap.map;
   const bounds = map?.getBounds();
   const center = map?.getCenter();
   return {
-    last_known_point: ipp ? point(ipp) : null,
-    direction_of_travel: dir
-      ? { marker: point(dir), ...(ipp ? { bearing_degrees: Math.round(bearingBetween(ipp, dir)) } : {}) }
-      : null,
+    ...describeSetup(),
+    map_objects: describeMapObjects(),
     subject_profile: describeBehavior(),
     map: {
       center: center ? point(center) : null,

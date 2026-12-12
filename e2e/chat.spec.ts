@@ -85,8 +85,11 @@ test("assistant sets up the map with tools", async ({ page }) => {
       (await page.evaluate((id) => localStorage.getItem(`sarmapper:project:${id}`), projectId)) ??
         "null",
     );
-  await expect.poll(async () => (await readSaved())?.map.ipp?.lat).toBe(37.8651);
+  const savedIpp = (saved: any) =>
+    saved?.map.objects?.find((o: { id: string }) => o.id === saved.map.ippId);
+  await expect.poll(async () => savedIpp(await readSaved())?.lngLat.lat).toBe(37.8651);
   const saved = await readSaved();
+  expect(saved.map.travel).toEqual({ kind: "bearing", bearing: 90 });
   expect(saved.map.behaviorHierarchy[0]).toBe("dementia");
   await expect
     .poll(async () =>

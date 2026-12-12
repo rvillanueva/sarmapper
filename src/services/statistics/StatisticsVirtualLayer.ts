@@ -5,7 +5,7 @@ import {
   createDirectionLineLayer,
 } from './geometry';
 import type MapStyleLayer from '../map/MapStyleLayer';
-import type MapMarker from '../map/MapMarker';
+import type { LatLng } from '../../utils/initialSetup';
 import type { BehaviorData } from './StatisticalBehavior';
 
 interface Layers {
@@ -14,24 +14,11 @@ interface Layers {
   directionLine: MapStyleLayer | null;
 }
 
+/** The distance rings around the IPP and the line to the direction-of-travel arrow. */
 export default class StatisticsVirtualLayer {
-  map: MapboxGL.Map | null;
-  layers: Layers;
-  ipp: MapMarker | null;
-  destination: MapMarker | null;
-  behavior: BehaviorData | null;
+  map: MapboxGL.Map | null = null;
+  layers: Layers = { rings: null, labels: null, directionLine: null };
 
-  constructor() {
-    this.map = null;
-    this.layers = {
-      rings: null,
-      labels: null,
-      directionLine: null,
-    };
-    this.ipp = null;
-    this.destination = null;
-    this.behavior = null;
-  }
   addTo(map: MapboxGL.Map) {
     this.map = map;
   }
@@ -42,48 +29,26 @@ export default class StatisticsVirtualLayer {
       this.layers[key] = null;
     }
   }
-  _render() {
-    if (!this.map) return;
+  clear() {
     this._removeLayer('rings');
     this._removeLayer('directionLine');
     this._removeLayer('labels');
+  }
+  /** Draws the rings around `ipp`, and the line to `direction` if given. */
+  render(ipp: LatLng | null, direction: LatLng | null, behavior: BehaviorData | null) {
+    if (!this.map) return;
+    this.clear();
+    if (!ipp || !behavior) return;
 
-    if (!this.ipp || !this.behavior) return;
-
-    const ippLngLat = this.ipp.getLngLat();
-    const destLngLat = this.destination ? this.destination.getLngLat() : null;
-
-    this.layers.rings = createRingsLayer(ippLngLat, this.behavior);
+    this.layers.rings = createRingsLayer(ipp, behavior);
     this.layers.rings.addTo(this.map);
 
-    if (destLngLat) {
-      this.layers.directionLine = createDirectionLineLayer(ippLngLat, destLngLat);
+    if (direction) {
+      this.layers.directionLine = createDirectionLineLayer(ipp, direction);
       this.layers.directionLine.addTo(this.map);
     }
 
-    this.layers.labels = createRingLabelsLayer(ippLngLat, this.behavior);
+    this.layers.labels = createRingLabelsLayer(ipp, behavior);
     this.layers.labels.addTo(this.map);
-  }
-  clearRings = () => {
-    this.ipp = null;
-    this.destination = null;
-    this.behavior = null;
-    this._render();
-  };
-  clearDirection = () => {
-    this.destination = null;
-    this._render();
-  };
-  drawRings = (ipp: MapMarker, behavior: BehaviorData) => {
-    this.ipp = ipp;
-    this.destination = null;
-    this.behavior = behavior;
-    this._render();
-  };
-  drawDirection(ipp: MapMarker, destination: MapMarker, behavior: BehaviorData) {
-    this.ipp = ipp;
-    this.destination = destination;
-    this.behavior = behavior;
-    this._render();
   }
 }

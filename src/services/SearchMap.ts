@@ -1,6 +1,5 @@
 import mapboxgl from './mapboxgl';
 import LngLat, { type LngLatInput } from '../services/LngLat';
-import InitialPlanningMarker from '../services/InitialPlanningMarker';
 import DestinationMarker from '../services/DestinationMarker';
 import MapboxGeocoder from '@mapbox/mapbox-gl-geocoder';
 import '@mapbox/mapbox-gl-geocoder/dist/mapbox-gl-geocoder.css';
@@ -9,33 +8,53 @@ import SimulationLayer from './simulation/SimulationLayer';
 import EventEmitter from 'events';
 import { useAppStore } from '../store/appStore';
 import { DEFAULT_MAP_STYLE } from './map/mapStyles';
+import MapMarker from './map/MapMarker';
+import {
+  designationsOf,
+  getIppPoint,
+  getTravelPoint,
+  getTravelTarget,
+  type MapObjectsState,
+  type MarkerObject,
+} from './mapObjects';
+import { bearingBetween, getDirectionPoint, type LatLng } from '../utils/initialSetup';
 import type StatisticalBehavior from './statistics/StatisticalBehavior';
-import type MapMarker from './map/MapMarker';
 
-interface Markers {
-  ipp: MapMarker | null;
-  destination: MapMarker | null;
+/** A marker object drawn on the map, with the element its label lives in. */
+interface DrawnMarker {
+  marker: MapMarker;
+  label: HTMLElement;
+  /** Set while the marker is dragged, so a click at the end isn't a select. */
+  dragged: boolean;
 }
 
+/**
+ * The search map. Map objects and the search setup live in the app store;
+ * this draws them (markers, the direction-of-travel arrow, the distance
+ * rings) and writes drags back to the store.
+ */
 export default class SearchMap extends EventEmitter {
   map: mapboxgl.Map | null;
   statsLayer: StatisticsVirtualLayer;
   simulationLayer: SimulationLayer;
-  markers: Markers;
   behavior?: StatisticalBehavior;
   isLoaded = false;
   _touchActive = false;
   _contextmenuEmittedDuringTouch = false;
+  /** Drawn marker objects by object id. */
+  _markers = new Map<string, DrawnMarker>();
+  /** The direction-of-travel arrow: a handle on the 50% ring, not an object. */
+  _arrow: MapMarker | null = null;
+  /** The object being dragged; rings aren't redrawn until it's dropped. */
+  _dragging: string | null = null;
+  /** The object highlighted on the map, as selected in the objects panel. */
+  _selectedId: string | null = null;
 
   constructor() {
     super();
     this.map = null;
     this.statsLayer = new StatisticsVirtualLayer();
     this.simulationLayer = new SimulationLayer();
-    this.markers = {
-      ipp: null,
-      destination: null,
-    };
   }
   load(containerId: string, lngLat: LngLatInput) {
     this.map = new mapboxgl.Map({
@@ -51,6 +70,17 @@ export default class SearchMap extends EventEmitter {
     }) as unknown as mapboxgl.IControl);
     this.map.on('load', data => {
       this.isLoaded = true;
+      this._sync();
+      useAppStore.subscribe((state, prev) => {
+        if (
+          state.objects !== prev.objects ||
+          state.ippId !== prev.ippId ||
+          state.travel !== prev.travel ||
+          state.behavior !== prev.behavior
+        ) {
+          this._sync();
+        }
+      });
       this.emit('load', data);
     });
     this.map.on('move', data => this.emit('move', data));
@@ -122,86 +152,170 @@ export default class SearchMap extends EventEmitter {
   resize() {
     if (this.map) this.map.resize();
   }
-  _updateDirectionRotation = () => {
-    if (!this.markers.ipp || !this.markers.destination) return;
-    const ippPos = this.markers.ipp.getLngLat();
-    const destPos = this.markers.destination.getLngLat();
-    const bearing = new LngLat(ippPos).getBearingTo(destPos);
-    this.markers.destination.setRotation(bearing);
-  };
-  setIPPMarker = (lngLat: LngLatInput) => {
-    const next = new LngLat(lngLat);
-    const { setIppMarker } = useAppStore.getState();
-    const updateStore = () => {
-      if (this.markers.ipp) {
-        setIppMarker([{ _id: 'ipp', lngLat: this.markers.ipp.getLngLat() }]);
+  // Drawing the map objects.
+
+  /** Brings the drawn markers, arrow and rings in line with the store. */
+  _sync = () => {
+    if (!this.map) return;
+    const state = useAppStore.getState();
+    const seen = new Set<string>();
+    for (const object of state.objects) {
+      if (object.type !== 'marker') continue;
+      seen.add(object.id);
+      this._drawMarker(object, state);
+    }
+    for (const [id, drawn] of this._markers) {
+      if (!seen.has(id)) {
+        drawn.marker.remove();
+        this._markers.delete(id);
       }
+    }
+    this._drawArrow(getIppPoint(state), getTravelPoint(state, state.behavior?.distances));
+    if (!this._dragging) this._drawRings();
+  };
+
+  _drawMarker(object: MarkerObject, state: MapObjectsState) {
+    let drawn = this._markers.get(object.id);
+    if (!drawn) {
+      drawn = this._createMarker(object.id, object.lngLat);
+      this._markers.set(object.id, drawn);
+    }
+    const designations = designationsOf(state, object.id);
+    const el = drawn.marker.el;
+    el.classList.toggle('ipp-marker', designations.includes('ipp'));
+    el.classList.toggle('travel-target', designations.includes('travel'));
+    el.classList.toggle('is-selected', this._selectedId === object.id);
+    el.setAttribute('aria-label', object.name);
+    drawn.label.textContent = object.name;
+    if (this._dragging !== object.id) drawn.marker.setLngLat(object.lngLat);
+  }
+
+  _createMarker(id: string, lngLat: LatLng): DrawnMarker {
+    const marker = new MapMarker({ id, className: 'object-marker', draggable: true });
+    // Mapbox needs a position before the marker is added.
+    marker.setLngLat(lngLat);
+    const label = document.createElement('span');
+    label.className = 'object-marker-label';
+    marker.el.appendChild(label);
+    const drawn: DrawnMarker = { marker, label, dragged: false };
+    marker.on('dragstart', () => {
+      this._dragging = id;
+      drawn.dragged = true;
+      this.emit('marker:dragstart');
+      // The rings and the direction line follow the IPP and the place the
+      // subject was heading toward; they're redrawn once it's dropped.
+      if (this._affectsRings(id)) this.statsLayer.clear();
+    });
+    marker.on('drag', () => {
+      if (this._affectsRings(id)) this._drawArrow(...this._livePoints());
+    });
+    marker.on('dragend', () => {
+      this._dragging = null;
+      useAppStore.getState().updateObject(id, { lngLat: plain(marker.getLngLat()) });
+      this._drawRings();
+      this.emit('marker:dragend');
+      // A click fires after the drop; let it through on the next one.
+      setTimeout(() => (drawn.dragged = false), 0);
+    });
+    marker.el.addEventListener('click', (evt) => {
+      evt.stopPropagation();
+      if (!drawn.dragged) this.emit('object:click', id);
+    });
+    if (this.map) marker.addTo(this.map);
+    return drawn;
+  }
+
+  _affectsRings(id: string) {
+    const state = useAppStore.getState();
+    return state.ippId === id || getTravelTarget(state)?.id === id;
+  }
+
+  /** The IPP and arrow positions, read from a marker that's being dragged. */
+  _livePoints(): [LatLng | null, LatLng | null] {
+    const state = useAppStore.getState();
+    const live = (id: string | undefined) => {
+      const drawn = id ? this._markers.get(id) : undefined;
+      return drawn ? plain(drawn.marker.getLngLat()) : null;
     };
-    if (this.markers.ipp) {
-      this.markers.ipp.setLngLat(next.toJSON());
-    } else {
-      const ipp = new InitialPlanningMarker({
-        id: 'ipp',
-        className: 'ipp-marker',
-        draggable: true,
-      });
-      this.markers.ipp = ipp;
-      ipp.setLngLat(next.toJSON());
-      if (this.map) ipp.addTo(this.map);
-      let dragStartIpp: { lng: number; lat: number } | null = null;
-      let dragStartDest: { lng: number; lat: number } | null = null;
-      ipp.on('dragstart', () => {
-        const ippPos = ipp.getLngLat();
-        dragStartIpp = { lng: ippPos.lng, lat: ippPos.lat };
-        if (this.markers.destination) {
-          const destPos = this.markers.destination.getLngLat();
-          dragStartDest = { lng: destPos.lng, lat: destPos.lat };
-        } else {
-          dragStartDest = null;
-        }
+    const ipp = live(state.ippId ?? undefined);
+    if (!ipp || !state.travel) return [ipp, null];
+    const target = getTravelTarget(state);
+    const bearing =
+      state.travel.kind === 'bearing'
+        ? state.travel.bearing
+        : target
+          ? bearingBetween(ipp, live(target.id) ?? target.lngLat)
+          : null;
+    if (bearing === null) return [ipp, null];
+    return [ipp, getDirectionPoint(ipp, bearing, state.behavior?.distances)];
+  }
+
+  _drawArrow(ipp: LatLng | null, point: LatLng | null) {
+    if (!ipp || !point) {
+      this._arrow?.remove();
+      this._arrow = null;
+      return;
+    }
+    if (!this._arrow) {
+      const arrow = new DestinationMarker({});
+      arrow.el.setAttribute('aria-label', 'Direction of travel');
+      arrow.on('dragstart', () => {
+        this._dragging = 'arrow';
         this.emit('marker:dragstart');
-        updateStore();
-        this.statsLayer.clearRings();
-        this.statsLayer.clearDirection();
+        this.statsLayer.clear();
       });
-      ipp.on('drag', () => {
-        if (this.markers.destination && dragStartIpp && dragStartDest) {
-          const ippPos = ipp.getLngLat();
-          this.markers.destination.setLngLat({
-            lng: dragStartDest.lng + (ippPos.lng - dragStartIpp.lng),
-            lat: dragStartDest.lat + (ippPos.lat - dragStartIpp.lat),
-          });
-        }
-        this._updateDirectionRotation();
-        updateStore();
+      arrow.on('drag', () => {
+        const ippNow = getIppPoint(useAppStore.getState());
+        if (ippNow) arrow.setRotation(bearingBetween(ippNow, arrow.getLngLat()));
       });
-      ipp.on('dragend', () => {
-        if (this.behavior) this.statsLayer.drawRings(ipp, this.behavior);
-        if (this.markers.destination && this.behavior) {
-          this.statsLayer.drawDirection(ipp, this.markers.destination, this.behavior);
-        }
-        if (this.markers.destination) {
-          useAppStore.getState().setDirectionMarker([{ _id: 'direction', lngLat: this.markers.destination.getLngLat() }]);
-        }
-        dragStartIpp = null;
-        dragStartDest = null;
-        updateStore();
+      arrow.on('dragend', () => {
+        this._dragging = null;
+        this.setTravelToward(arrow.getLngLat());
+        // The store may not change (same bearing): put the arrow back on the ring.
+        this._sync();
         this.emit('marker:dragend');
       });
+      this._arrow = arrow;
+      arrow.setLngLat(point);
+      if (this.map) arrow.addTo(this.map);
     }
-    if (this.behavior) this.statsLayer.drawRings(this.markers.ipp, this.behavior);
-    if (this.markers.destination && this.behavior) {
-      this.statsLayer.drawDirection(this.markers.ipp, this.markers.destination, this.behavior);
+    if (this._dragging !== 'arrow') this._arrow.setLngLat(point);
+    this._arrow.setRotation(bearingBetween(ipp, point));
+  }
+
+  _drawRings() {
+    const state = useAppStore.getState();
+    const ipp = getIppPoint(state);
+    const direction = getTravelPoint(state, state.behavior?.distances);
+    this.statsLayer.render(ipp, direction, state.behavior);
+  }
+
+  setSelectedObject(id: string | null) {
+    this._selectedId = id;
+    for (const [markerId, drawn] of this._markers) {
+      drawn.marker.el.classList.toggle('is-selected', markerId === id);
     }
-    this._updateDirectionRotation();
-    updateStore();
+  }
+
+  // Changing the search setup. These write to the store, which redraws.
+
+  /** Moves the IPP marker to a point, adding one if there's none. */
+  setIPPMarker = (lngLat: LngLatInput) => {
+    useAppStore.getState().placeIpp(new LngLat(lngLat).toJSON());
   };
+  /** Removes the IPP marker, and with it the rings and the direction of travel. */
   clearIPPMarker = () => {
-    if (this.markers.ipp) this.markers.ipp.remove();
-    this.markers.ipp = null;
-    this.statsLayer.clearRings();
-    this.statsLayer.clearDirection();
-    useAppStore.getState().clearIppMarker();
+    const { ippId, removeObject } = useAppStore.getState();
+    if (ippId) removeObject(ippId);
+  };
+  /** Sets the direction of travel to the bearing from the IPP to a point. */
+  setTravelToward = (lngLat: LngLatInput) => {
+    const ipp = getIppPoint(useAppStore.getState());
+    if (!ipp) return;
+    useAppStore.getState().setTravel({ kind: 'bearing', bearing: bearingBetween(ipp, new LngLat(lngLat).toJSON()) });
+  };
+  clearTravel = () => {
+    useAppStore.getState().setTravel(null);
   };
   flyTo = (lngLat: LngLatInput) => {
     const next = new LngLat(lngLat);
@@ -215,66 +329,19 @@ export default class SearchMap extends EventEmitter {
   getLngLat() {
     if (this.map) return this.map.getCenter();
   }
-  setDestinationMarker(lngLat: LngLatInput) {
-    const next = new LngLat(lngLat);
-    if (this.markers.destination) {
-      this.markers.destination.setLngLat(next.toJSON());
-    } else {
-      const destination = new DestinationMarker({
-        id: 'destination',
-        className: 'destination-marker',
-        draggable: true,
-      });
-      this.markers.destination = destination;
-      destination.setLngLat(next.toJSON());
-      if (this.map) destination.addTo(this.map);
-      destination.on('dragstart', () => {
-        this.statsLayer.clearDirection();
-        this.emit('marker:dragstart');
-      });
-      destination.on('drag', () => {
-        this._updateDirectionRotation();
-      });
-      destination.on('dragend', () => {
-        if (this.markers.ipp && this.behavior) {
-          this.statsLayer.drawDirection(this.markers.ipp, destination, this.behavior);
-        }
-        this._updateDirectionRotation();
-        useAppStore.getState().setDirectionMarker([{ _id: 'direction', lngLat: destination.getLngLat() }]);
-        this.emit('marker:dragend');
-      });
-    }
-    this._updateDirectionRotation();
-    useAppStore.getState().setDirectionMarker([{ _id: 'direction', lngLat: this.markers.destination.getLngLat() }]);
-    if (this.markers.ipp && this.behavior) {
-      this.statsLayer.drawDirection(this.markers.ipp, this.markers.destination, this.behavior);
-    }
-  }
-  clearDestinationMarker() {
-    if (this.markers.destination) {
-      this.markers.destination.remove();
-    }
-    this.markers.destination = null;
-    this.statsLayer.clearDirection();
-    useAppStore.getState().clearDirectionMarker();
-  }
   setBehavior(behavior: StatisticalBehavior) {
     this.behavior = behavior;
+    // The store change redraws the rings and moves the arrow to the new 50% ring.
     useAppStore.getState().setBehavior(behavior.toJSON());
-    if (this.markers.ipp && this.markers.destination) {
-      this.statsLayer.drawDirection(this.markers.ipp, this.markers.destination, this.behavior);
-    }
-    if (this.markers.ipp) this.statsLayer.drawRings(this.markers.ipp, this.behavior);
   }
   setMapStyle = (styleUrl: string) => {
     if (!this.map) return;
     this.map.once('style.load', () => {
-      if (this.markers.ipp && this.behavior) this.statsLayer.drawRings(this.markers.ipp, this.behavior);
-      if (this.markers.ipp && this.markers.destination && this.behavior) {
-        this.statsLayer.drawDirection(this.markers.ipp, this.markers.destination, this.behavior);
-      }
+      this._drawRings();
       this.simulationLayer.render();
     });
     this.map.setStyle(styleUrl);
   };
 }
+
+const plain = (p: { lng: number; lat: number }): LatLng => ({ lng: p.lng, lat: p.lat });

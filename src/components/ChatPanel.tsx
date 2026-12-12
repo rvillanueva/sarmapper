@@ -155,7 +155,7 @@ export default function ChatPanel() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const busy = status !== "idle";
-  const hasIpp = useAppStore((s) => Boolean(s.markers.byId.ipp));
+  const hasIpp = useAppStore((s) => s.ippId !== null);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -225,8 +225,9 @@ export default function ChatPanel() {
                     <li>Find the area with the Search box on the map.</li>
                     <li>
                       Right-click the map (long-press on a phone) and choose{" "}
-                      <strong className="font-medium text-ink">Place planning point here</strong>{" "}
-                      where the subject was last seen.
+                      <strong className="font-medium text-ink">Place IPP / LKP here</strong>{" "}
+                      where the subject was last seen. Any marker under{" "}
+                      <strong className="font-medium text-ink">Map objects</strong> can be made the IPP too.
                     </li>
                     <li>
                       Do the same with{" "}

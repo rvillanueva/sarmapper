@@ -8,12 +8,14 @@ import Legend from "./Legend";
 import BehaviorBadge from "./BehaviorBadge";
 import MapContextMenu from "./MapContextMenu";
 import SimulationPanel from "./SimulationPanel";
+import ObjectsPanel from "./ObjectsPanel";
 import SimulationDetails from "./simulation/SimulationDetails";
 import ChatPanel, { START_SUGGESTIONS } from "./ChatPanel";
 import StartDialog from "./StartDialog";
 import { MIN_CHAT_WIDTH, useResizableWidth } from "./useResizableWidth";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { useAppStore } from "../store/appStore";
+import { getIppPoint, loadMapObjects, saveMapObjects } from "../services/mapObjects";
 import { useUiStore } from "../store/uiStore";
 import { useChatStore } from "../store/chatStore";
 import searchMap from "../store/searchMap";
@@ -62,8 +64,7 @@ function snapshot(project: Project): Project {
     history: chat.history,
     items: chat.items,
     map: {
-      ipp: plain(app.markers.byId.ipp?.lngLat),
-      direction: plain(app.markers.byId.direction?.lngLat),
+      ...saveMapObjects(app),
       behaviorHierarchy: app.behavior?.hierarchy,
       center: plain(searchMap.getLngLat()) ?? project.map.center,
     },
@@ -87,7 +88,7 @@ function nameSearch(prompt: string) {
 function placeDefaultPoint() {
   searchMap.whenLoaded(() => {
     const center = searchMap.getLngLat();
-    if (center && !useAppStore.getState().markers.byId.ipp) searchMap.setIPPMarker(center);
+    if (center && !useAppStore.getState().ippId) searchMap.setIPPMarker(center);
   });
 }
 
@@ -99,8 +100,8 @@ function placeDefaultPoint() {
  */
 export default function App({ projectId, intro = false }: { projectId: string | null; intro?: boolean }) {
   const setMapCenter = useAppStore((s) => s.setMapCenter);
-  const ipp = useAppStore((s) => s.markers.byId.ipp);
-  const direction = useAppStore((s) => s.markers.byId.direction);
+  const hasIpp = useAppStore((s) => s.ippId !== null);
+  const hasTravel = useAppStore((s) => s.travel !== null);
   const behavior = useAppStore((s) => s.behavior);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const activeModal = useUiStore((s) => s.activeModal);
@@ -148,18 +149,17 @@ export default function App({ projectId, intro = false }: { projectId: string | 
     const { map: saved, pendingPrompt } = loaded;
     // A search started without a description is set up by hand: on phones,
     // open it on the map.
-    if (!pendingPrompt && loaded.items.length === 0 && !saved.ipp) setMobileView("map");
+    const mapObjects = loadMapObjects(saved);
+    if (!pendingPrompt && loaded.items.length === 0 && !mapObjects.ippId) setMobileView("map");
     useChatStore.getState().hydrate(loaded.history, loaded.items);
     useProjectStore.getState().setTitle(loaded.title);
 
     const behaviorKeys = saved.behaviorHierarchy ?? DEFAULT_BEHAVIOR_KEYS;
-    const startPoint = saved.center ?? saved.ipp ?? DEFAULT_START_POINT;
+    const startPoint = saved.center ?? getIppPoint(mapObjects) ?? DEFAULT_START_POINT;
     setMapCenter(startPoint);
     searchMap.setBehavior(profiles.getClosestBehaviorByHierarchy(behaviorKeys));
-    searchMap.on("load", () => {
-      if (saved.ipp) searchMap.setIPPMarker(saved.ipp);
-      if (saved.direction) searchMap.setDestinationMarker(saved.direction);
-    });
+    // The map draws the objects once it loads.
+    useAppStore.getState().loadMapObjects(mapObjects);
     searchMap.on("move", () => setMapCenter(searchMap.getLngLat()));
     searchMap.load("map", startPoint);
 
@@ -195,7 +195,14 @@ export default function App({ projectId, intro = false }: { projectId: string | 
     });
     searchMap.on("load", () => searchMap.map?.on("moveend", () => schedule(false)));
     useAppStore.subscribe((state, prev) => {
-      if (state.markers !== prev.markers || state.behavior !== prev.behavior) schedule(true);
+      if (
+        state.objects !== prev.objects ||
+        state.ippId !== prev.ippId ||
+        state.travel !== prev.travel ||
+        state.behavior !== prev.behavior
+      ) {
+        schedule(true);
+      }
     });
     useChatStore.subscribe((state, prev) => {
       if (state.items !== prev.items || state.history !== prev.history) schedule(true);
@@ -267,8 +274,16 @@ export default function App({ projectId, intro = false }: { projectId: string | 
       });
     };
     searchMap.on("contextmenu", handler);
+    // Clicking a marker on the map opens it in the objects panel.
+    const onObjectClick = (id: string) => useUiStore.getState().selectObject(id);
+    searchMap.on("object:click", onObjectClick);
+    const unsubscribe = useUiStore.subscribe((state, prev) => {
+      if (state.selectedObjectId !== prev.selectedObjectId) searchMap.setSelectedObject(state.selectedObjectId);
+    });
     return () => {
       searchMap.off("contextmenu", handler);
+      searchMap.off("object:click", onObjectClick);
+      unsubscribe();
     };
   }, []);
 
@@ -354,7 +369,8 @@ export default function App({ projectId, intro = false }: { projectId: string | 
         >
           <div id="map" />
           <MapSwitcher />
-          <div className="absolute top-[158px] left-[10px] bottom-8 z-10 pointer-events-none flex flex-col items-start [&>*]:pointer-events-auto">
+          <div className="absolute top-[158px] left-[10px] bottom-8 z-10 pointer-events-none flex flex-col items-start gap-1.5 [&>*]:pointer-events-auto">
+            <ObjectsPanel />
             <SimulationPanel />
           </div>
           <SimulationDetails />
@@ -369,12 +385,14 @@ export default function App({ projectId, intro = false }: { projectId: string | 
             <MapContextMenu
               x={contextMenu.x}
               y={contextMenu.y}
-              hasIpp={Boolean(ipp)}
-              hasDirection={Boolean(direction)}
+              hasIpp={hasIpp}
+              hasDirection={hasTravel}
+              onAddMarker={() => {
+                const id = useAppStore.getState().addMarker({ lngLat: contextMenu.lngLat });
+                useUiStore.getState().selectObject(id);
+              }}
               onPlaceIpp={() => searchMap.setIPPMarker(contextMenu.lngLat)}
-              onPlaceDirection={() =>
-                searchMap.setDestinationMarker(contextMenu.lngLat)
-              }
+              onPlaceDirection={() => searchMap.setTravelToward(contextMenu.lngLat)}
               onClose={() => setContextMenu(null)}
             />
           )}
