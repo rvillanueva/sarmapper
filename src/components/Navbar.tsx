@@ -117,7 +117,7 @@ export default function Navbar({
           <a
             href="/"
             aria-label="SARMapper"
-            className="flex items-center gap-2 min-w-0 cursor-pointer font-display text-[18px] font-bold text-ink tracking-[-0.01em] no-underline"
+            className="flex items-center gap-2 min-w-0 cursor-pointer no-underline"
           >
             <img
               src="/sarmapper-logo-compact.svg"
@@ -125,7 +125,12 @@ export default function Navbar({
               aria-hidden="true"
               className="h-6 w-auto"
             />
-            <span className="truncate" aria-hidden="true">sarmapper</span>
+            <img
+              src="/sarmapper-wordmark.svg"
+              alt=""
+              aria-hidden="true"
+              className="h-[15px] w-auto"
+            />
           </a>
         </h1>
         <Tooltip.Provider delay={300}>

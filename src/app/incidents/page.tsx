@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import IncidentsPage from "@/components/incidents/IncidentsPage";
 
 export const metadata: Metadata = {
-  title: "Incidents · SAR Mapper",
+  title: "Incidents · SARMapper",
   description:
     "Publicly documented search and rescue missions, mapped from last known point to where the subject was found.",
 };
