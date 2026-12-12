@@ -67,7 +67,13 @@ export default function Legend() {
               <span aria-hidden className={swatchClass}>
                 <span className="h-3 w-3 rounded-full bg-orange-brand border-2 border-white shadow-[0_0_0_1px_rgba(0,0,0,0.15)]" />
               </span>
-              Initial planning point
+              Initial planning point (IPP / LKP)
+            </li>
+            <li className={itemClass}>
+              <span aria-hidden className={swatchClass}>
+                <span className="h-2.5 w-2.5 rounded-full bg-ink border-2 border-white shadow-[0_0_0_1px_rgba(0,0,0,0.15)]" />
+              </span>
+              Marker
             </li>
             <li className={itemClass}>
               <span aria-hidden className={swatchClass}>
@@ -125,7 +131,7 @@ export default function Legend() {
             )}
           </ul>
           <p className="mt-3 mb-0 pt-2.5 border-t border-rule text-[12px] text-slate-warm leading-snug">
-            {isMobile ? "Long-press" : "Right-click"} the map to place markers.
+            {isMobile ? "Long-press" : "Right-click"} the map to add markers or place the IPP.
           </p>
         </div>
       )}

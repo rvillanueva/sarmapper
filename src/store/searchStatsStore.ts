@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { useAppStore } from "./appStore";
+import { selectIpp, useAppStore } from "./appStore";
 import { useSimulationStore } from "./simulationStore";
 import { fetchWeather, type WeatherReport } from "../services/weather/openMeteo";
 import { getCachedWeather, putCachedWeather } from "../services/weather/cache";
@@ -42,10 +42,7 @@ interface SearchStatsState {
   refreshWeather: (force?: boolean) => Promise<void>;
 }
 
-function currentIpp(): { lat: number; lng: number } | null {
-  const p = useAppStore.getState().markers.byId.ipp?.lngLat;
-  return p ? { lat: p.lat, lng: p.lng } : null;
-}
+const currentIpp = (): { lat: number; lng: number } | null => selectIpp(useAppStore.getState());
 
 /**
  * The UTC offset at the LKP when the subject was last seen: from its time
@@ -187,7 +184,8 @@ export const useSearchStatsStore = create<SearchStatsState>((set, get) => ({
 // Weather follows the last known point.
 let ippTimer: ReturnType<typeof setTimeout> | null = null;
 useAppStore.subscribe((state, prev) => {
-  if (state.markers.byId.ipp?.lngLat === prev.markers.byId.ipp?.lngLat) return;
+  const [now, before] = [selectIpp(state), selectIpp(prev)];
+  if (now?.lat === before?.lat && now?.lng === before?.lng) return;
   if (!useSearchStatsStore.getState().missingSince) return;
   if (ippTimer) clearTimeout(ippTimer);
   ippTimer = setTimeout(() => void useSearchStatsStore.getState().refreshWeather(), 600);

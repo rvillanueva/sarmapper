@@ -29,20 +29,51 @@ body, html, #root {
   width: 100%;
 }
 
-/* Map marker styles (rendered by Mapbox GL) */
-.ipp-marker {
-  height: 18px;
-  width: 18px;
-  background-color: var(--plk-orange);
+/* Map marker styles (rendered by Mapbox GL). Markers are map objects; the
+   one designated the IPP is drawn larger and orange. */
+.object-marker {
+  height: 14px;
+  width: 14px;
+  background-color: var(--plk-black);
   border: 2px solid var(--plk-white);
   border-radius: 50%;
   box-shadow: 0 2px 6px rgba(26, 24, 22, 0.25);
-  transition: background-color 0.15s var(--plk-ease), transform 0.15s var(--plk-ease);
-}
-.ipp-marker:hover {
   cursor: pointer;
+  transition: background-color 0.15s var(--plk-ease);
+}
+.object-marker:hover {
+  background-color: var(--plk-charcoal);
+}
+.object-marker.ipp-marker {
+  height: 18px;
+  width: 18px;
+  background-color: var(--plk-orange);
+}
+.object-marker.ipp-marker:hover {
   background-color: var(--plk-orange-soft);
-  transform: scale(1.08);
+}
+/* The place the subject was heading toward. */
+.object-marker.travel-target {
+  box-shadow: 0 0 0 2px var(--plk-orange), 0 2px 6px rgba(26, 24, 22, 0.25);
+}
+.object-marker.is-selected {
+  box-shadow: 0 0 0 3px rgba(26, 24, 22, 0.35), 0 2px 6px rgba(26, 24, 22, 0.25);
+}
+.object-marker-label {
+  position: absolute;
+  left: calc(100% + 5px);
+  top: 50%;
+  transform: translateY(-50%);
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--plk-black);
+  text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff;
+  pointer-events: none;
 }
 .destination-marker {
   display: flex;

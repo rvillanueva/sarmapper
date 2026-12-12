@@ -1,10 +1,7 @@
-import { useCallback } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { Tooltip } from "@base-ui/react/tooltip";
 import Link from "next/link";
 import {
-  MapPin,
-  BarChart3,
   Database,
   Download,
   Info,
@@ -18,8 +15,6 @@ import type { ModalType } from "../store/uiStore";
 import { useProjectStore } from "../store/projectStore";
 import BehaviorProfiles from "../services/statistics/StatisticalBehaviorProfiles";
 import { downloadGPX, downloadKML } from "../actions/downloadActions";
-import searchMap from "../store/searchMap";
-import MarkerManager from "./MarkerManager";
 import Subscribe from "./Subscribe";
 import ProfileSelector from "./ProfileSelector";
 import BehaviorStats from "./BehaviorStats";
@@ -46,8 +41,6 @@ interface NavbarProps {
 }
 
 const navItems = [
-  { id: "markers" as const, label: "Markers", icon: MapPin },
-  { id: "behavior" as const, label: "Behavior", icon: BarChart3 },
   { id: "export" as const, label: "Export", icon: Download },
   { id: "about" as const, label: "About", icon: Info },
 ];
@@ -89,37 +82,11 @@ export default function Navbar({
   activeModal,
   setActiveModal,
 }: NavbarProps) {
-  const mapCenter = useAppStore((s) => s.mapCenter);
-  const ipp = useAppStore((s) => s.markers.byId.ipp);
-  const direction = useAppStore((s) => s.markers.byId.direction);
   const behavior = useAppStore((s) => s.behavior);
   const title = useProjectStore((s) => s.title);
 
-  const setMarkerLngLat = useCallback((markerId: string, lngLat: any) => {
-    switch (markerId) {
-      case "ipp":
-        return searchMap.setIPPMarker(lngLat);
-      case "direction":
-        return searchMap.setDestinationMarker(lngLat);
-      default:
-        throw new Error(`Marker id ${markerId} is not recognized.`);
-    }
-  }, []);
-
-  const removeMarker = useCallback((markerId: string) => {
-    switch (markerId) {
-      case "ipp":
-        return searchMap.clearIPPMarker();
-      case "direction":
-        return searchMap.clearDestinationMarker();
-      default:
-        throw new Error(`Marker id ${markerId} is not recognized.`);
-    }
-  }, []);
-
   const profiles = new BehaviorProfiles().getProfiles();
 
-  const openModal = (id: ModalType) => setActiveModal(id);
   const closeModal = () => setActiveModal(null);
 
   function handleOpenChange(open: boolean) {
@@ -187,7 +154,7 @@ export default function Navbar({
               return (
                 <Tooltip.Root key={id}>
                   <Tooltip.Trigger
-                    onClick={() => openModal(id)}
+                    onClick={() => setActiveModal(id)}
                     className={`flex items-center justify-center h-8 w-8 rounded-md transition-colors duration-150 cursor-pointer ${
                       active
                         ? "bg-silver-light text-ink"
@@ -236,34 +203,6 @@ export default function Navbar({
         </Tooltip.Provider>
       </nav>
 
-      {/* Markers Modal */}
-      <Dialog.Root open={activeModal === "markers"} onOpenChange={handleOpenChange}>
-        <Dialog.Portal>
-          <Dialog.Backdrop className={backdropClass} />
-          <Dialog.Popup className={modalPanelClass}>
-            <ModalHeader title="Markers" description="Drag markers on the map, or enter coordinates as lat, lng." />
-            <div className="space-y-3">
-              <MarkerManager
-                name="Initial Planning Point"
-                lngLat={ipp ? ipp.lngLat : null}
-                setLngLat={(lngLat) => setMarkerLngLat("ipp", lngLat)}
-                remove={() => removeMarker("ipp")}
-                flyTo={(lngLat) => searchMap.flyTo(lngLat)}
-                mapLngLat={mapCenter}
-              />
-              <MarkerManager
-                name="Direction of Travel"
-                lngLat={direction ? direction.lngLat : null}
-                setLngLat={(lngLat) => setMarkerLngLat("direction", lngLat)}
-                remove={() => removeMarker("direction")}
-                flyTo={searchMap.flyTo}
-                mapLngLat={mapCenter}
-              />
-            </div>
-          </Dialog.Popup>
-        </Dialog.Portal>
-      </Dialog.Root>
-
       {/* Statistical Behavior Modal */}
       <Dialog.Root open={activeModal === "behavior"} onOpenChange={handleOpenChange}>
         <Dialog.Portal>
@@ -299,7 +238,7 @@ export default function Navbar({
         <Dialog.Portal>
           <Dialog.Backdrop className={backdropClass} />
           <Dialog.Popup className={`${modalPanelBase} max-w-sm`}>
-            <ModalHeader title="Export" description="Download range rings and markers for GPS units and mapping tools." />
+            <ModalHeader title="Export" description="Download markers, range rings and the direction of travel for GPS units and mapping tools." />
             <div className="grid grid-cols-2 gap-2">
               <button
                 onClick={downloadGPX}

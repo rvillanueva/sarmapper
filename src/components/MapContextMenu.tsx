@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Crosshair, Navigation } from "lucide-react";
+import { Crosshair, MapPin, Navigation } from "lucide-react";
 
 interface Props {
   x: number;
   y: number;
   hasIpp: boolean;
   hasDirection: boolean;
+  onAddMarker: () => void;
   onPlaceIpp: () => void;
   onPlaceDirection: () => void;
   onClose: () => void;
@@ -13,11 +14,15 @@ interface Props {
 
 const MENU_OFFSET = 4;
 
+const itemClass =
+  "flex items-center gap-2.5 w-full text-left px-2.5 py-2.5 sm:py-1.5 rounded-md text-[13px] text-ink hover:bg-silver-light cursor-pointer";
+
 export default function MapContextMenu({
   x,
   y,
   hasIpp,
   hasDirection,
+  onAddMarker,
   onPlaceIpp,
   onPlaceDirection,
   onClose,
@@ -63,7 +68,7 @@ export default function MapContextMenu({
     <div
       ref={ref}
       role="menu"
-      aria-label="Place marker"
+      aria-label="Map actions"
       className="sar-map-context-menu absolute z-20 min-w-[210px] bg-white rounded-lg p-1 shadow-[0_12px_32px_-8px_rgba(26,24,22,0.25),0_0_0_1px_var(--plk-rule-med)]"
       style={{ left: pos.left, top: pos.top }}
       onContextMenu={(e) => e.preventDefault()}
@@ -71,25 +76,38 @@ export default function MapContextMenu({
       <button
         role="menuitem"
         onClick={() => {
-          onPlaceIpp();
+          onAddMarker();
           onClose();
         }}
-        className="flex items-center gap-2.5 w-full text-left px-2.5 py-2.5 sm:py-1.5 rounded-md text-[13px] text-ink hover:bg-silver-light cursor-pointer"
+        className={itemClass}
       >
-        <Crosshair size={15} strokeWidth={1.75} className="text-orange-brand" />
-        {hasIpp ? "Move planning point here" : "Place planning point here"}
+        <MapPin size={15} strokeWidth={1.75} className="text-ink" />
+        Add marker here
       </button>
       <button
         role="menuitem"
         onClick={() => {
-          onPlaceDirection();
+          onPlaceIpp();
           onClose();
         }}
-        className="flex items-center gap-2.5 w-full text-left px-2.5 py-2.5 sm:py-1.5 rounded-md text-[13px] text-ink hover:bg-silver-light cursor-pointer"
+        className={itemClass}
       >
-        <Navigation size={15} strokeWidth={1.75} className="text-slate-warm" />
-        {hasDirection ? "Move direction of travel here" : "Set direction of travel here"}
+        <Crosshair size={15} strokeWidth={1.75} className="text-orange-brand" />
+        {hasIpp ? "Move IPP / LKP here" : "Place IPP / LKP here"}
       </button>
+      {hasIpp && (
+        <button
+          role="menuitem"
+          onClick={() => {
+            onPlaceDirection();
+            onClose();
+          }}
+          className={itemClass}
+        >
+          <Navigation size={15} strokeWidth={1.75} className="text-slate-warm" />
+          {hasDirection ? "Move direction of travel here" : "Set direction of travel here"}
+        </button>
+      )}
     </div>
   );
 }

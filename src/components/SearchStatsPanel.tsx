@@ -183,7 +183,7 @@ export default function SearchStatsPanel() {
   const open = useUiStore((u) => u.statsPanelOpen);
   const setOpen = useUiStore((u) => u.setStatsPanelOpen);
   const stats = useSearchStatsStore();
-  const hasIpp = useAppStore((s) => Boolean(s.markers.byId.ipp));
+  const hasIpp = useAppStore((s) => s.ippId !== null);
   const hours = hoursMissing(stats);
 
   // Weather is fetched when it's shown or asked for, and refreshed hourly.

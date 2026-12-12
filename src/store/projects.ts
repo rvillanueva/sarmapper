@@ -2,15 +2,14 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { v4 as uuid } from "uuid";
 import type { ChatItem } from "./chatStore";
 import type { UrlLngLat } from "../utils/urlState";
+import type { SavedMapObjects } from "../services/mapObjects";
 
 /**
  * A project is one search: its conversation with the assistant and the map
  * state the assistant (or the user) set up. Projects live in this browser's
  * localStorage; nothing is sent to a server.
  */
-export interface ProjectMapState {
-  ipp?: UrlLngLat;
-  direction?: UrlLngLat;
+export interface ProjectMapState extends SavedMapObjects {
   behaviorHierarchy?: string[];
   center?: UrlLngLat;
 }
@@ -124,11 +123,12 @@ export function newProject(options: NewProjectOptions = {}): Project {
   return project;
 }
 
-/** Whether a project has anything worth keeping: a conversation or a planning point. */
+/** Whether a project has anything worth keeping: a conversation or something on the map. */
 export function hasContent(project: Project): boolean {
   return (
     project.items.length > 0 ||
     Boolean(project.pendingPrompt) ||
+    Boolean(project.map.objects?.length) ||
     Boolean(project.map.ipp) ||
     Boolean(project.stats?.missingSince)
   );

@@ -59,9 +59,6 @@ importers:
       global-mercator:
         specifier: ^3.1.0
         version: 3.1.0
-      immutable:
-        specifier: ^5.2.1
-        version: 5.2.1
       js-file-download:
         specifier: ^0.4.12
         version: 0.4.12
@@ -2327,9 +2324,6 @@ packages:
 
   immer@11.1.4:
     resolution: {integrity: sha512-XREFCPo6ksxVzP4E0ekD5aMdf8WMwmdNaz6vuvxgI40UaEiu6q3p8X52aU6GdyvLY3XXX/8R7JOTXStz/nBbRw==}
-
-  immutable@5.2.1:
-    resolution: {integrity: sha512-CgXNM1BhKqpMjFHTyqQSk09OWqzHNJ/U4BdeBgXoBdR2DdgBdOSv131cO1/YMgzopqnka3B/i949UaMLEKUxOA==}
 
   indent-string@4.0.0:
     resolution: {integrity: sha512-EdDDZu4A2OyIK7Lr/2zG+w5jmbuk1DVBnEwREQvBzspBJkCEbRa8GxU1lghYcaGJCnRWibjDXlq779X1/y5xwg==}
@@ -5073,8 +5067,6 @@ snapshots:
 
   immer@11.1.4:
     optional: true
-
-  immutable@5.2.1: {}
 
   indent-string@4.0.0: {}
 

@@ -2,22 +2,18 @@ import { names } from "../data/behaviors";
 import { lookupPlaces } from "../server/lookupPlaces";
 import LngLat from "../services/LngLat";
 import BehaviorProfiles from "../services/statistics/StatisticalBehaviorProfiles";
-import { useAppStore } from "../store/appStore";
+import { selectIpp, useAppStore } from "../store/appStore";
+import { getMarker, getTravelPoint } from "../services/mapObjects";
 import searchMap from "../store/searchMap";
 import { useSimulationStore } from "../store/simulationStore";
 import { useUiStore } from "../store/uiStore";
 import { hoursMissing, useSearchStatsStore } from "../store/searchStatsStore";
 import { formatDuration, isLocalTime } from "../services/weather/summary";
-import {
-  bearingBetween,
-  getDirectionPoint,
-  mergeBehaviorKeys,
-  normalizeBearing,
-  type LatLng,
-} from "../utils/initialSetup";
+import { bearingBetween, mergeBehaviorKeys, normalizeBearing, type LatLng } from "../utils/initialSetup";
 import {
   describeBehavior,
   describeSearchStats,
+  describeSetup,
   describeSimulation,
   getAppSnapshot,
   relativeTo,
@@ -48,9 +44,12 @@ const fmt = (p: LatLng) => `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`;
 const cardinal = (deg: number) =>
   ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][Math.round(normalizeBearing(deg) / 45) % 8];
 
-function currentIpp(): LatLng | null {
-  const p = useAppStore.getState().markers.byId.ipp?.lngLat;
-  return p ? { lat: p.lat, lng: p.lng } : null;
+const currentIpp = (): LatLng | null => selectIpp(useAppStore.getState());
+
+function requireMarker(id: string) {
+  const marker = getMarker(useAppStore.getState(), id);
+  if (!marker) throw new ToolError(`There is no marker with id ${id}. Read map_objects in the app state for ids.`);
+  return marker;
 }
 
 function requireIpp(): LatLng {
@@ -107,43 +106,89 @@ const handlers: Handlers = {
     };
   },
 
-  async set_last_known_point({ lat, lng, fly_to }) {
-    searchMap.setIPPMarker({ lat, lng });
-    if (fly_to !== false) searchMap.flyTo({ lat, lng });
-    return ok(fmt({ lat, lng }), {
-      last_known_point: { lat, lng },
-      direction_of_travel: getAppSnapshot().direction_of_travel,
-    });
-  },
-
-  async set_direction_of_travel({ bearing_degrees, toward_lat, toward_lng }) {
-    const ipp = requireIpp();
-    const bearing =
-      bearing_degrees !== undefined
-        ? normalizeBearing(bearing_degrees)
-        : bearingBetween(ipp, { lat: toward_lat!, lng: toward_lng! });
-    const distances = useAppStore.getState().behavior?.distances;
-    const marker = getDirectionPoint(ipp, bearing, distances);
-    searchMap.setDestinationMarker(marker);
-    const rounded = Math.round(bearing);
-    return ok(`${rounded}° ${cardinal(rounded)}`, {
-      bearing_degrees: rounded,
-      marker,
-      ...(toward_lat !== undefined && toward_lng !== undefined
-        ? { target: relativeTo(ipp, { lat: toward_lat, lng: toward_lng }) }
-        : {}),
-    });
-  },
-
-  async clear_markers({ which }) {
-    if (which === "direction_of_travel" || which === "both") searchMap.clearDestinationMarker();
-    if (which === "last_known_point" || which === "both") searchMap.clearIPPMarker();
-    if (which === "last_known_point") {
-      // The direction is relative to the IPP, so it goes too.
-      searchMap.clearDestinationMarker();
+  async set_last_known_point({ lat, lng, marker_id, name, fly_to }) {
+    const store = useAppStore.getState();
+    let point: LatLng;
+    if (marker_id !== undefined) {
+      const marker = requireMarker(marker_id);
+      store.designateIpp(marker.id);
+      point = marker.lngLat;
+      if (lat !== undefined && lng !== undefined) {
+        point = { lat, lng };
+        store.updateObject(marker.id, { lngLat: point });
+      }
+    } else {
+      point = { lat: lat!, lng: lng! };
+      store.placeIpp(point);
     }
-    const label = which === "both" ? "All markers" : which.replace(/_/g, " ");
+    const ippId = useAppStore.getState().ippId!;
+    if (name !== undefined) useAppStore.getState().updateObject(ippId, { name });
+    if (fly_to !== false) searchMap.flyTo(point);
+    const setup = describeSetup();
+    const marker = getMarker(useAppStore.getState(), ippId)!;
+    return ok(`${marker.name}: ${fmt(point)}`, setup);
+  },
+
+  async set_direction_of_travel({ bearing_degrees, toward_lat, toward_lng, toward_marker_id }) {
+    const ipp = requireIpp();
+    const store = useAppStore.getState();
+    let target: LatLng | null = null;
+    if (toward_marker_id !== undefined) {
+      const marker = requireMarker(toward_marker_id);
+      if (marker.id === store.ippId) throw new ToolError("That marker is the IPP; the subject can't head toward it.");
+      store.setTravel({ kind: "toward", markerId: marker.id });
+      target = marker.lngLat;
+    } else if (bearing_degrees !== undefined) {
+      store.setTravel({ kind: "bearing", bearing: bearing_degrees });
+    } else {
+      target = { lat: toward_lat!, lng: toward_lng! };
+      store.setTravel({ kind: "bearing", bearing: bearingBetween(ipp, target) });
+    }
+    const state = useAppStore.getState();
+    const bearing = Math.round(bearingBetween(ipp, getTravelPoint(state, state.behavior?.distances)!));
+    return ok(`${bearing}° ${cardinal(bearing)}`, {
+      ...describeSetup().direction_of_travel,
+      ...(target ? { target: relativeTo(ipp, target) } : {}),
+    });
+  },
+
+  async clear_search_setup({ which }) {
+    if (which === "direction_of_travel") searchMap.clearTravel();
+    // The direction is relative to the IPP, so removing the IPP clears it too.
+    else searchMap.clearIPPMarker();
+    const label = which === "both" ? "IPP and direction" : which.replace(/_/g, " ");
     return ok(`${label[0].toUpperCase()}${label.slice(1)} cleared`, { cleared: which });
+  },
+
+  async add_marker({ lat, lng, name, notes }) {
+    const id = useAppStore.getState().addMarker({ lngLat: { lat, lng }, name, notes });
+    const ipp = currentIpp();
+    return ok(name, {
+      id,
+      name,
+      lat,
+      lng,
+      ...(ipp ? { from_lkp: relativeTo(ipp, { lat, lng }) } : {}),
+    });
+  },
+
+  async update_marker({ marker_id, name, notes, lat, lng }) {
+    const marker = requireMarker(marker_id);
+    if ((lat === undefined) !== (lng === undefined)) throw new ToolError("Give both lat and lng to move a marker.");
+    useAppStore.getState().updateObject(marker.id, {
+      ...(name !== undefined ? { name } : {}),
+      ...(notes !== undefined ? { notes } : {}),
+      ...(lat !== undefined && lng !== undefined ? { lngLat: { lat, lng } } : {}),
+    });
+    const updated = requireMarker(marker.id);
+    return ok(updated.name, { id: updated.id, name: updated.name, ...updated.lngLat, notes: updated.notes ?? null });
+  },
+
+  async remove_map_object({ id }) {
+    const object = requireMarker(id);
+    useAppStore.getState().removeObject(id);
+    if (useUiStore.getState().selectedObjectId === id) useUiStore.getState().selectObject(null);
+    return ok(`${object.name} removed`, { removed: id, ...describeSetup() });
   },
 
   async set_subject_profile({ profile, environment, terrain }) {
@@ -152,15 +197,8 @@ const handlers: Handlers = {
     // Levels the assistant leaves out keep their current value.
     const requested = mergeBehaviorKeys(base, [profile, environment, terrain]);
     const behavior = profiles.getClosestBehaviorByHierarchy(requested);
+    // The direction arrow moves to the new 50% ring by itself.
     searchMap.setBehavior(behavior);
-    // Keep the direction arrow on the new 50% ring.
-    const ipp = currentIpp();
-    const dir = useAppStore.getState().markers.byId.direction?.lngLat;
-    if (ipp && dir) {
-      searchMap.setDestinationMarker(
-        getDirectionPoint(ipp, bearingBetween(ipp, dir), behavior.distances),
-      );
-    }
     const applied = describeBehavior();
     const labels = behavior.hierarchy.map((k, i) => LEVEL_NAMES[i]?.[k] ?? k);
     const requestedLevels = [profile, environment, terrain];
@@ -307,6 +345,7 @@ const handlers: Handlers = {
   async show_panel({ panel }) {
     const ui = useUiStore.getState();
     if (panel === "simulation") ui.setSimulationPanelOpen(true);
+    else if (panel === "map_objects") ui.setObjectsPanelOpen(true);
     else if (panel === "search_stats") ui.setStatsPanelOpen(true);
     else ui.setActiveModal(panel === "behavior_details" ? "behavior" : panel);
     return ok(panel.replace(/_/g, " "), { opened: panel });
