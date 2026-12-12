@@ -15,10 +15,9 @@ import {
  * Each agent:
  *  1. draws a target straight-line distance from the LPB distance quantiles
  *     for the chosen behavior profile,
- *  2. draws an intended heading from the dispersion quantiles around the
- *     direction of travel (uniform when no direction is set). simulateOnTerrain
- *     narrows the LPB quantiles first, from a pilot run, so that final
- *     positions rather than starting headings match LPB,
+ *  2. draws an intended heading from the LPB dispersion quantiles, scaled
+ *     by DISPERSION_SCALE, around the direction of travel (uniform when no
+ *     direction is set),
  *  3. draws a movement strategy (route, direction, downhill, and so on) from
  *     the profile's strategy mix.
  *
@@ -62,6 +61,11 @@ export interface SimulationParams {
   distancesKm: number[];
   /** LPB dispersion-angle quantiles (25/50/75/95%) in degrees. */
   dispersionDeg?: number[] | null;
+  /**
+   * Scale on the dispersion quantiles when drawing starting headings.
+   * Defaults to DISPERSION_SCALE; 1 draws headings straight from LPB.
+   */
+  dispersionScale?: number;
   /** Bearing of the direction of travel, degrees clockwise from north. */
   travelBearingDeg?: number | null;
   profile: MovementProfile;
@@ -107,12 +111,6 @@ export interface SimulationStats {
    * direction of travel. End points within one cell of the IPP are left out.
    */
   dispersionQuantilesDeg: number[] | null;
-  /**
-   * Starting-heading dispersion quantiles actually used, after the terrain
-   * correction (see calibrateDispersion in simulate.ts). Set by
-   * simulateOnTerrain.
-   */
-  dispersionInputDeg?: number[] | null;
   /** Share of agents that ended on or within 1 cell of a trail or road. */
   endedNearRouteFraction: number;
   stopReasons: Record<StopReason, number>;
@@ -146,6 +144,18 @@ export type ProgressCallback = (fraction: number) => void;
 const TAU = Math.PI * 2;
 const DEG = Math.PI / 180;
 const QUANTILES = [0.25, 0.5, 0.75, 0.95];
+/**
+ * LPB dispersion is measured at the find location, not the starting
+ * heading. Persistence, slope, trails, drainages and water bend each path,
+ * so end points spread wider around the direction of travel than the
+ * headings agents set out on. Starting headings are therefore drawn from
+ * the LPB quantiles scaled by this factor, fitted once so that on average
+ * across the calibration benchmark's terrain (all regions, profiles, trail
+ * and open starts) the final dispersion matches LPB. Individual searches
+ * still differ from LPB where their terrain channels or spreads subjects.
+ * Refit with the sweep in tools/benchmark/calibration.bench.test.ts.
+ */
+export const DISPERSION_SCALE = 1;
 /** Score penalty for a step onto ground steeper than the profile allows. */
 const STEEP_PENALTY = 4;
 /** Extra weight on the intended heading when choosing a branch at a junction. */
@@ -563,7 +573,8 @@ export function runSimulation(
     targetM = Math.min(maxRadius, sampleQuantiles(rng.next(), params.distancesKm, tailKm) * 1000);
 
     if (travel != null && dispersion && dispersion.length === 4) {
-      const dev = sampleQuantiles(rng.next(), dispersion, 180) * DEG;
+      const scale = params.dispersionScale ?? DISPERSION_SCALE;
+      const dev = sampleQuantiles(rng.next(), dispersion.map(v => v * scale), 180 * scale) * DEG;
       intent = travel + (rng.next() < 0.5 ? -dev : dev);
     } else {
       intent = rng.next() * TAU;

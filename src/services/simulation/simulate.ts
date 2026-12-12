@@ -1,5 +1,5 @@
 import TerrainGrid, { Land } from './TerrainGrid';
-import { distanceTail, runSimulation, type SimulationParams, type SimulationStats } from './engine';
+import { distanceTail, runSimulation, type SimulationStats } from './engine';
 import { containmentThresholds, findHotspots, gaussianBlur } from './hotspots';
 import { traceLabels, traceLevels, type Polygon } from './contours';
 import { getMovementProfile, withOverrides, type ProfileOverrides, type StrategyId } from './strategies';
@@ -25,12 +25,8 @@ export interface SimulationRequest {
   profile?: ProfileOverrides;
   /** Start subjects on the trail network and walk it (experimental). */
   walkTrails?: boolean;
-  /**
-   * Pilot runs used to narrow the starting headings so the final dispersion
-   * matches LPB (see calibrateDispersion). 0 turns the correction off.
-   * Default 2.
-   */
-  dispersionPilots?: number;
+  /** Override the engine's DISPERSION_SCALE (for calibration). */
+  dispersionScale?: number;
 }
 
 export interface SimulationHotspot {
@@ -106,57 +102,6 @@ export interface GeoFeatureCollection<P> {
   }[];
 }
 
-/** Pilot runs for the dispersion correction, and agents in each. */
-const DISPERSION_PILOTS = 2;
-const PILOT_AGENTS = 800;
-
-/**
- * Starting-heading dispersion (degrees, 25/50/75/95%) that makes the final
- * dispersion on this terrain match the LPB table.
- *
- * Each agent draws its intended heading from the LPB dispersion quantiles,
- * but persistence, slope, trails, drainages and water then bend its path,
- * so end points spread wider around the direction of travel than LPB
- * says. A short pilot run on the actual terrain measures that spread; each
- * starting quantile is then narrowed by the excess at that quantile, and
- * the pilot repeated. Starting quantiles are only ever narrowed (never
- * widened past LPB), kept between 0 and 180° and in increasing order.
- *
- * Narrowing can't fix everything: where terrain alone spreads subjects
- * wider than LPB (often from trail starts), headings bottom out at 0°.
- *
- * Returns the LPB angles unchanged when there is no direction of travel,
- * no dispersion data, or `pilots` is 0.
- */
-export function calibrateDispersion(
-  terrain: TerrainGrid,
-  params: SimulationParams,
-  pilots = DISPERSION_PILOTS,
-  pilotAgents = PILOT_AGENTS,
-): number[] | null {
-  const lpb = params.dispersionDeg;
-  if (!lpb || lpb.length !== 4 || params.travelBearingDeg == null || pilots <= 0) return lpb ?? null;
-  let input = [...lpb];
-  for (let i = 0; i < pilots; i++) {
-    const pilot = runSimulation(terrain, {
-      ...params,
-      agents: Math.min(pilotAgents, params.agents),
-      // Pilot seeds are apart from the main run's, so its noise isn't baked in.
-      seed: (params.seed ?? 1) * 7919 + 104729 * (i + 1),
-      dispersionDeg: input,
-      trackCount: 0,
-    });
-    const sim = pilot.stats.dispersionQuantilesDeg;
-    if (!sim) break;
-    const next = input.map((v, q) => Math.max(0, Math.min(lpb[q], 180, v + lpb[q] - sim[q])));
-    // Keep quantiles in order by lowering earlier ones, so a quantile that
-    // needs narrowing is never held up by the one before it.
-    for (let q = next.length - 2; q >= 0; q--) next[q] = Math.min(next[q], next[q + 1]);
-    input = next;
-  }
-  return input;
-}
-
 /** Radius (m) of terrain needed to contain the simulation for this behavior. */
 export function requiredRadius(distancesKm: number[]): number {
   return distanceTail(distancesKm) * 1000 * 1.1 + 500;
@@ -183,21 +128,22 @@ export function simulateOnTerrain(
   const profile = withOverrides(getMovementProfile(request.behavior.hierarchy), request.profile);
   const travelBearingDeg = request.direction ? bearingDeg(request.ipp, request.direction) : null;
 
-  const params: SimulationParams = {
-    agents: request.agents ?? 5000,
-    seed: request.seed,
-    distancesKm: request.behavior.distances,
-    dispersionDeg: request.behavior.dispersionAngles ?? null,
-    travelBearingDeg,
-    profile,
-    hoursElapsed: request.hoursElapsed ?? null,
-    trackCount: request.trackCount ?? 60,
-    walkTrails: request.walkTrails ?? false,
-  };
-  const pilots = request.dispersionPilots ?? DISPERSION_PILOTS;
-  const dispersionInputDeg = calibrateDispersion(terrain, params, pilots);
-  const result = runSimulation(terrain, { ...params, dispersionDeg: dispersionInputDeg }, onProgress);
-  result.stats.dispersionInputDeg = dispersionInputDeg;
+  const result = runSimulation(
+    terrain,
+    {
+      agents: request.agents ?? 5000,
+      seed: request.seed,
+      distancesKm: request.behavior.distances,
+      dispersionDeg: request.behavior.dispersionAngles ?? null,
+      travelBearingDeg,
+      profile,
+      hoursElapsed: request.hoursElapsed ?? null,
+      trackCount: request.trackCount ?? 60,
+      walkTrails: request.walkTrails ?? false,
+      dispersionScale: request.dispersionScale,
+    },
+    onProgress,
+  );
 
   // Smooth according to sample size: fewer agents need more smoothing.
   const sigma = Math.max(1.5, Math.min(4, 120 / Math.sqrt(result.stats.agents)));

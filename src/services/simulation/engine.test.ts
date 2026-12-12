@@ -4,7 +4,7 @@ import TerrainGrid, { Land } from './TerrainGrid';
 import { runSimulation, sampleQuantiles, toblerFactor } from './engine';
 import { MOVEMENT_PROFILES, type MovementProfile } from './strategies';
 import { findHotspots } from './hotspots';
-import { calibrateDispersion, requiredRadius, simulateOnTerrain, bearingDeg } from './simulate';
+import { requiredRadius, simulateOnTerrain, bearingDeg } from './simulate';
 
 const ORIGIN = { lng: -119.35, lat: 37.77 };
 const DISTANCES = [1.0, 2.0, 3.5, 6.0];
@@ -259,39 +259,6 @@ describe('simulateOnTerrain', () => {
     const [lng, lat] = out.containmentPolygons.features[0].geometry.coordinates[0][0][0];
     expect(Math.abs(lng - ORIGIN.lng)).toBeLessThan(0.2);
     expect(Math.abs(lat - ORIGIN.lat)).toBeLessThan(0.2);
-  });
-
-  it('narrows starting headings so the final dispersion matches LPB', () => {
-    const grid = flatGrid();
-    // Random walkers drift off their intended heading, so end points
-    // spread wider than the headings they started on.
-    const lpb = [10, 30, 60, 120];
-    const params = {
-      agents: 3000,
-      seed: 3,
-      distancesKm: DISTANCES,
-      dispersionDeg: lpb,
-      travelBearingDeg: 90,
-      profile: profile({ strategies: { random: 1 } }),
-    };
-    const raw = runSimulation(grid, params).stats.dispersionQuantilesDeg!;
-    const input = calibrateDispersion(grid, params)!;
-    const corrected = runSimulation(grid, { ...params, dispersionDeg: input }).stats.dispersionQuantilesDeg!;
-    expect(raw[1] - lpb[1]).toBeGreaterThan(5);
-    input.forEach((v, i) => {
-      expect(v).toBeGreaterThanOrEqual(0);
-      expect(v).toBeLessThanOrEqual(lpb[i]);
-      if (i > 0) expect(v).toBeGreaterThanOrEqual(input[i - 1]);
-    });
-    const error = (q: number[]) => q.reduce((sum, v, i) => sum + Math.abs(v - lpb[i]), 0);
-    expect(error(corrected)).toBeLessThan(error(raw) * 0.6);
-  });
-
-  it('leaves dispersion alone without a direction of travel or when turned off', () => {
-    const grid = flatGrid();
-    const params = { agents: 200, seed: 1, distancesKm: DISTANCES, dispersionDeg: [10, 30, 60, 120], profile: profile() };
-    expect(calibrateDispersion(grid, params)).toEqual([10, 30, 60, 120]);
-    expect(calibrateDispersion(grid, { ...params, travelBearingDeg: 90 }, 0)).toEqual([10, 30, 60, 120]);
   });
 
   it('computes bearings', () => {

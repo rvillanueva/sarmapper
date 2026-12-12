@@ -4,8 +4,7 @@
  * Values are 25/50/75/95% quantiles in degrees, from Koester's LPB data.
  *
  * The map no longer draws these. The simulation uses them only to spread
- * each agent's intended heading around the direction-of-travel marker,
- * after narrowing them for the terrain (calibrateDispersion in simulate.ts).
+ * each agent's intended heading around the direction-of-travel marker.
  */
 
 interface DispersionRecord {
