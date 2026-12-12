@@ -2,8 +2,9 @@
  * Last known points for the calibration backtest: seeded samples across
  * representative backcountry, with the terrain around each one.
  *
- * Used live (fetching from Mapbox) and by the snapshot taker, which freezes
- * the same samples into a terrain generation.
+ * Used live and by the snapshot taker, which freezes the samples into a
+ * terrain generation. Terrain comes from open data (USGS 3DEP and
+ * OpenStreetMap) or from Mapbox.
  */
 import config from '../../src/config/env';
 import MapboxTerrainProvider from '../../src/services/simulation/MapboxTerrainProvider';
@@ -12,8 +13,9 @@ import TerrainGrid, { Land } from '../../src/services/simulation/TerrainGrid';
 import { RouteKind } from '../../src/services/simulation/TrailNetwork';
 import { requiredRadius } from '../../src/services/simulation/simulate';
 import BehaviorProfiles from '../../src/services/statistics/StatisticalBehaviorProfiles';
+import OpenDataTerrainProvider from './OpenDataTerrainProvider';
 import { decodePng } from './png';
-import type { TerrainPoint } from './terrainStore';
+import { SNAPSHOT_EXTENSION, type TerrainPoint } from './terrainStore';
 
 export interface Region {
   name: string;
@@ -47,12 +49,35 @@ export function regionBehaviors(region: Region, profiles: string[]) {
     .filter(b => b.distances?.[3] > 0);
 }
 
-export function createProvider() {
-  return new MapboxTerrainProvider({
+export type TerrainSourceName = 'open' | 'mapbox';
+
+/** Where terrain comes from: a name, a description for manifests, and a loader. */
+export interface TerrainSource {
+  name: TerrainSourceName;
+  description: string;
+  /** `probe`: a quick look around the point (elevation not needed). */
+  load(origin: { lng: number; lat: number }, radius: number, probe?: boolean): Promise<{ grid: TerrainGrid; warnings: string[] }>;
+}
+
+export function createSource(name: TerrainSourceName, log: (m: string) => void = () => {}): TerrainSource {
+  if (name === 'open') return new OpenDataTerrainProvider({ log });
+  const mapbox = new MapboxTerrainProvider({
     accessToken: process.env.MAPBOX_ACCESS_TOKEN || config.mapboxPublicKey,
     decodeImage: async blob => decodePng(Buffer.from(await blob.arrayBuffer())),
   });
+  return {
+    name: 'mapbox',
+    description: 'Mapbox Terrain-RGB and Streets v8 (z14) tiles, via MapboxTerrainProvider',
+    load: (origin, radius) => mapbox.load(origin, radius),
+  };
 }
+
+/** Radius of the quick look used to reject points by water and find a trail. */
+const PROBE_RADIUS = 3500;
+/** Points with open water this close are redrawn (metres). */
+const WATER_CLEARANCE = 250;
+/** How far to look for a trail to move a trailhead start onto (metres). */
+const TRAIL_SEARCH = 3000;
 
 export interface SampledPoint {
   point: TerrainPoint;
@@ -61,12 +86,12 @@ export interface SampledPoint {
 
 /**
  * Sample `pointsPerRegion` points in every region, each with terrain out to
- * the largest radius the profiles need there. Points with open water next
- * to them are redrawn; half are moved onto the nearest trail within 3 km.
- * Same seed, same points (given the same map data).
+ * the largest radius the profiles need there. Points with open water within
+ * 250 m are redrawn; half are moved onto the nearest trail within 3 km.
+ * Same seed and source, same points (given the same map data).
  */
-export async function* samplePoints(options: { seed: number; pointsPerRegion: number; profiles: string[] }) {
-  const provider = createProvider();
+export async function* samplePoints(options: { seed: number; pointsPerRegion: number; profiles: string[]; source: TerrainSource }) {
+  const provider = options.source;
   const rng = new Random(options.seed);
   for (const region of REGIONS) {
     const usable = regionBehaviors(region, options.profiles);
@@ -75,27 +100,27 @@ export async function* samplePoints(options: { seed: number; pointsPerRegion: nu
     for (let k = 0; k < options.pointsPerRegion; k++) {
       const [w, s, e, n] = region.bbox;
       let lkp = { lng: 0, lat: 0 };
-      let loaded: Awaited<ReturnType<MapboxTerrainProvider['load']>> | null = null;
+      let probe: TerrainGrid | null = null;
       let onTrail = false;
-      for (let attempt = 0; attempt < 8 && !loaded; attempt++) {
+      for (let attempt = 0; attempt < 8 && !probe; attempt++) {
         lkp = { lng: w + rng.next() * (e - w), lat: s + rng.next() * (n - s) };
-        const candidate = await provider.load(lkp, radius);
+        const candidate = await provider.load(lkp, PROBE_RADIUS, true);
         if (nearWater(candidate.grid)) continue;
-        loaded = candidate;
+        probe = candidate.grid;
       }
-      if (!loaded) continue;
-      if (rng.next() < 0.5 && loaded.grid.network) {
-        const hit = loaded.grid.network.nearest(0, 0, 3000, RouteKind.TRAIL);
+      if (!probe) continue;
+      if (rng.next() < 0.5 && probe.network) {
+        const hit = probe.network.nearest(0, 0, TRAIL_SEARCH, RouteKind.TRAIL);
         if (hit) {
-          lkp = loaded.grid.projection.toLngLat(hit.x, hit.y);
-          loaded = await provider.load(lkp, radius);
+          lkp = probe.projection.toLngLat(hit.x, hit.y);
           onTrail = true;
         }
       }
+      const loaded = await provider.load(lkp, radius);
       const travelBearingDeg = rng.next() * 360;
       const point: TerrainPoint = {
         id: `${slug(region.name)}-${k + 1}`,
-        file: `${slug(region.name)}-${k + 1}.terrain.gz`,
+        file: `${slug(region.name)}-${k + 1}${SNAPSHOT_EXTENSION}`,
         region: region.name,
         environment: region.environment,
         terrain: region.terrain,
@@ -110,12 +135,13 @@ export async function* samplePoints(options: { seed: number; pointsPerRegion: nu
   }
 }
 
-/** Whether open water is within two cells of the IPP. */
+/** Whether open water is within WATER_CLEARANCE of the IPP. */
 function nearWater(grid: TerrainGrid) {
   const step = grid.cellSize;
-  for (let dx = -2; dx <= 2; dx++) {
-    for (let dy = -2; dy <= 2; dy++) {
-      if (grid.landAt(dx * step, dy * step) === Land.WATER) return true;
+  const k = Math.ceil(WATER_CLEARANCE / step);
+  for (let dx = -k; dx <= k; dx++) {
+    for (let dy = -k; dy <= k; dy++) {
+      if (Math.hypot(dx, dy) * step <= WATER_CLEARANCE && grid.landAt(dx * step, dy * step) === Land.WATER) return true;
     }
   }
   return false;

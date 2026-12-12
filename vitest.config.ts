@@ -18,7 +18,8 @@ export default defineConfig({
       "**/.{idea,git,cache,output,temp}/**",
       "**/e2e/**",
       "**/build/**",
-      "tools/benchmark/**",
+      // Benchmarks need the network: `npm run benchmark`. Plain unit tests there still run.
+      "tools/benchmark/**/*.bench.test.ts",
     ],
   },
 });

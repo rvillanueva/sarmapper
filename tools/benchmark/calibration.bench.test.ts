@@ -32,8 +32,9 @@
  *
  * Runs on the newest stored terrain generation (see snapshot.bench.test.ts
  * and terrainStore.ts), or the one named in BENCH_TERRAIN; with
- * BENCH_TERRAIN=live, or no generation stored, it samples and fetches from
- * Mapbox instead, which takes several minutes. Run one benchmark at a time.
+ * BENCH_TERRAIN=live, or no generation stored, it samples and fetches the
+ * terrain instead (BENCH_SOURCE=open, the default, or mapbox), which takes
+ * several minutes. Run one benchmark at a time.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -41,7 +42,7 @@ import { it } from 'vitest';
 import { getDispersionAngles } from '../../src/services/simulation/dispersion';
 import { requiredRadius, simulateOnTerrain } from '../../src/services/simulation/simulate';
 import type { StopReason } from '../../src/services/simulation/engine';
-import { DEFAULT_PROFILES, REGIONS, regionBehaviors, round, samplePoints, type SampledPoint } from './sampling';
+import { DEFAULT_PROFILES, REGIONS, createSource, regionBehaviors, round, samplePoints, type SampledPoint, type TerrainSourceName } from './sampling';
 import { loadSnapshot, readManifest, resolveGeneration, listGenerations } from './terrainStore';
 
 /** Within these, a quantile counts as matching the LPB table. */
@@ -75,13 +76,15 @@ it('backtests the simulation against the LPB distance and dispersion tables', as
   const profileOverrides = process.env.BENCH_PROFILE ? JSON.parse(process.env.BENCH_PROFILE) : undefined;
   const profiles = process.env.BENCH_PROFILES?.split(',') ?? DEFAULT_PROFILES;
 
-  // Stored terrain by default; BENCH_TERRAIN=live fetches from Mapbox.
-  const terrain = process.env.BENCH_TERRAIN ?? (listGenerations().length ? 'latest' : 'live');
-  const generation = terrain === 'live' ? null : resolveGeneration(terrain);
+  // Stored terrain by default; BENCH_TERRAIN=live fetches it (BENCH_SOURCE
+  // open or mapbox).
+  const sourceName = (process.env.BENCH_SOURCE ?? 'open') as TerrainSourceName;
+  const terrain = process.env.BENCH_TERRAIN ?? (listGenerations(sourceName).length ? 'latest' : 'live');
+  const generation = terrain === 'live' ? null : resolveGeneration(terrain, sourceName);
   const points = generation
     ? storedPoints(generation, pointsPerRegion)
-    : samplePoints({ seed, pointsPerRegion, profiles });
-  console.log(`Terrain: ${generation ? `generation ${generation}` : 'live from Mapbox'}`);
+    : samplePoints({ seed, pointsPerRegion, profiles, source: createSource(sourceName) });
+  console.log(`Terrain: ${generation ? `generation ${generation}` : `live from ${sourceName}`}`);
   const runs: Run[] = [];
   let skipped = 0;
 
@@ -141,7 +144,7 @@ it('backtests the simulation against the LPB distance and dispersion tables', as
 
   if (skipped) console.log(`Skipped ${skipped} profile runs whose distance rings reach past the stored terrain.`);
   const summary = summarize(runs, {
-    terrain: generation ?? 'live',
+    terrain: generation ?? `live-${sourceName}`,
     walkTrails,
     profileOverrides: profileOverrides ?? null,
     pointsPerRegion,

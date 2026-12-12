@@ -313,7 +313,7 @@ function sampleDem(tiles: Map<string, Float32Array>, tx: number, ty: number, siz
 }
 
 /** Iterate a vector-tile layer's features as rings/lines in local metres. */
-function forEachGeometry(
+export function forEachGeometry(
   vt: VectorTile,
   layerName: string,
   t: TileCoord,
