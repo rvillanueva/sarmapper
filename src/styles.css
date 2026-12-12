@@ -85,6 +85,10 @@ code,
   outline: 2px solid var(--plk-orange);
   outline-offset: 2px;
 }
+/* The message box shows focus on its whole frame instead. */
+.composer-input:focus-visible {
+  outline: none;
+}
 
 /* Shared surface for floating map controls */
 @utility map-surface {
@@ -93,4 +97,121 @@ code,
   border-radius: 8px;
   box-shadow: 0 1px 2px rgba(26, 24, 22, 0.08), 0 2px 8px rgba(26, 24, 22, 0.08),
     0 0 0 1px var(--plk-rule-med);
+}
+
+/* Assistant replies rendered from Markdown */
+.chat-md {
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--plk-black);
+  overflow-wrap: anywhere;
+}
+.chat-md > :first-child { margin-top: 0; }
+.chat-md > :last-child { margin-bottom: 0; }
+.chat-md p,
+.chat-md ul,
+.chat-md ol,
+.chat-md pre,
+.chat-md blockquote,
+.chat-md .chat-md-table { margin: 0 0 0.75em; }
+.chat-md h1,
+.chat-md h2,
+.chat-md h3,
+.chat-md h4 {
+  margin: 1.1em 0 0.4em;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+.chat-md h1 { font-size: 1.25em; }
+.chat-md h2 { font-size: 1.15em; }
+.chat-md h3,
+.chat-md h4 { font-size: 1em; }
+.chat-md strong { font-weight: 600; }
+.chat-md ul,
+.chat-md ol { padding-left: 1.4em; }
+.chat-md ul { list-style: disc; }
+.chat-md ol { list-style: decimal; }
+.chat-md li { margin: 0.2em 0; }
+.chat-md li::marker { color: var(--plk-slate); }
+.chat-md a {
+  color: var(--plk-black);
+  text-decoration: underline;
+  text-decoration-color: var(--plk-aluminum);
+  text-underline-offset: 3px;
+}
+.chat-md a:hover { text-decoration-color: var(--plk-orange); }
+.chat-md code {
+  font-family: var(--plk-font-mono);
+  font-size: 0.85em;
+  background: var(--plk-silver-light);
+  border-radius: 4px;
+  padding: 0.1em 0.35em;
+}
+.chat-md pre {
+  background: var(--plk-snow);
+  border: 1px solid var(--plk-rule-med);
+  border-radius: 8px;
+  padding: 0.75em 1em;
+  overflow-x: auto;
+}
+.chat-md pre code { background: none; padding: 0; }
+.chat-md blockquote {
+  border-left: 2px solid var(--plk-aluminum);
+  padding-left: 0.9em;
+  color: var(--plk-charcoal);
+}
+.chat-md hr { border: 0; border-top: 1px solid var(--plk-rule-med); margin: 1em 0; }
+.chat-md-table { overflow-x: auto; }
+.chat-md table { border-collapse: collapse; font-size: 0.9em; }
+.chat-md th,
+.chat-md td {
+  border-bottom: 1px solid var(--plk-rule-med);
+  padding: 0.35em 0.9em 0.35em 0;
+  text-align: left;
+  vertical-align: top;
+}
+.chat-md th { font-weight: 600; border-bottom-color: var(--plk-rule-strong); }
+
+/* Tool activity: shimmering label while a step runs, soft entrances */
+@keyframes text-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+.text-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--plk-slate) 0%,
+    var(--plk-slate) 40%,
+    var(--plk-black) 50%,
+    var(--plk-slate) 60%,
+    var(--plk-slate) 100%
+  );
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: text-shimmer 1.8s linear infinite;
+}
+@keyframes step-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.step-in { animation: step-in 0.24s var(--plk-ease-out) both; }
+@keyframes pop-in {
+  0% { opacity: 0; transform: scale(0.4); }
+  70% { transform: scale(1.15); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.pop-in { animation: pop-in 0.28s var(--plk-ease-out) both; }
+@keyframes soft-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.8); }
+}
+.soft-pulse { animation: soft-pulse 1.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .text-shimmer { animation: none; color: var(--plk-slate); background: none; }
+  .step-in,
+  .pop-in,
+  .soft-pulse { animation: none; }
 }
