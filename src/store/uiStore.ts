@@ -14,6 +14,7 @@ interface UiState {
   objectsPanelOpen: boolean;
   /** The map object expanded in the panel. */
   selectedObjectId: string | null;
+  statsPanelOpen: boolean;
   mapStyleId: MapStyleId;
   setObjectsPanelOpen: (open: boolean) => void;
   /** Selects an object (null clears) and opens the panel to it. */
@@ -21,6 +22,7 @@ interface UiState {
   setActiveModal: (modal: ModalType) => void;
   setSimulationPanelOpen: (open: boolean) => void;
   setSimulationDetailsOpen: (open: boolean) => void;
+  setStatsPanelOpen: (open: boolean) => void;
   setMapStyle: (id: MapStyleId) => void;
 }
 
@@ -30,6 +32,7 @@ export const useUiStore = create<UiState>((set) => ({
   simulationDetailsOpen: false,
   objectsPanelOpen: false,
   selectedObjectId: null,
+  statsPanelOpen: false,
   mapStyleId: DEFAULT_MAP_STYLE.id,
   setObjectsPanelOpen: (objectsPanelOpen) => set({ objectsPanelOpen }),
   selectObject: (selectedObjectId) =>
@@ -39,6 +42,7 @@ export const useUiStore = create<UiState>((set) => ({
     set(simulationPanelOpen ? { simulationPanelOpen } : { simulationPanelOpen, simulationDetailsOpen: false }),
   setSimulationDetailsOpen: (simulationDetailsOpen) =>
     set(simulationDetailsOpen ? { simulationDetailsOpen, simulationPanelOpen: true } : { simulationDetailsOpen }),
+  setStatsPanelOpen: (statsPanelOpen) => set({ statsPanelOpen }),
   setMapStyle: (id) => {
     const style = MAP_STYLES.find((s) => s.id === id);
     if (!style) return;

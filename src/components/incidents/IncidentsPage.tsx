@@ -97,10 +97,10 @@ export default function IncidentsPage() {
               className="h-6 w-auto"
             />
             <img
-              src="/sarmapper-wordmark-caps.svg"
+              src="/sarmapper-wordmark.svg"
               alt=""
               aria-hidden="true"
-              className="h-[16px] w-auto"
+              className="hidden sm:block h-[16px] w-auto"
             />
           </Link>
         </h1>

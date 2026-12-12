@@ -9,6 +9,7 @@ import BehaviorBadge from "./BehaviorBadge";
 import MapContextMenu from "./MapContextMenu";
 import SimulationPanel from "./SimulationPanel";
 import ObjectsPanel from "./ObjectsPanel";
+import SearchStatsPanel from "./SearchStatsPanel";
 import SimulationDetails from "./simulation/SimulationDetails";
 import ChatPanel, { START_SUGGESTIONS } from "./ChatPanel";
 import StartDialog from "./StartDialog";
@@ -18,6 +19,7 @@ import { useAppStore } from "../store/appStore";
 import { getIppPoint, loadMapObjects, saveMapObjects } from "../services/mapObjects";
 import { useUiStore } from "../store/uiStore";
 import { useChatStore } from "../store/chatStore";
+import { useSearchStatsStore } from "../store/searchStatsStore";
 import searchMap from "../store/searchMap";
 import BehaviorProfiles from "../services/statistics/StatisticalBehaviorProfiles";
 import {
@@ -67,6 +69,10 @@ function snapshot(project: Project): Project {
       ...saveMapObjects(app),
       behaviorHierarchy: app.behavior?.hierarchy,
       center: plain(searchMap.getLngLat()) ?? project.map.center,
+    },
+    stats: {
+      missingSince: useSearchStatsStore.getState().missingSince ?? undefined,
+      timeZone: useSearchStatsStore.getState().timeZone ?? undefined,
     },
   };
 }
@@ -153,6 +159,9 @@ export default function App({ projectId, intro = false }: { projectId: string | 
     if (!pendingPrompt && loaded.items.length === 0 && !mapObjects.ippId) setMobileView("map");
     useChatStore.getState().hydrate(loaded.history, loaded.items);
     useProjectStore.getState().setTitle(loaded.title);
+    useSearchStatsStore
+      .getState()
+      .hydrate(loaded.stats?.missingSince ?? null, loaded.stats?.timeZone ?? null);
 
     const behaviorKeys = saved.behaviorHierarchy ?? DEFAULT_BEHAVIOR_KEYS;
     const startPoint = saved.center ?? getIppPoint(mapObjects) ?? DEFAULT_START_POINT;
@@ -209,6 +218,11 @@ export default function App({ projectId, intro = false }: { projectId: string | 
     });
     useProjectStore.subscribe((state, prev) => {
       if (state.title !== prev.title) schedule(true);
+    });
+    useSearchStatsStore.subscribe((state, prev) => {
+      if (state.missingSince !== prev.missingSince || state.timeZone !== prev.timeZone) {
+        schedule(true);
+      }
     });
 
     window.addEventListener("pagehide", flush);
@@ -369,9 +383,10 @@ export default function App({ projectId, intro = false }: { projectId: string | 
         >
           <div id="map" />
           <MapSwitcher />
-          <div className="absolute top-[158px] left-[10px] bottom-8 z-10 pointer-events-none flex flex-col items-start gap-1.5 [&>*]:pointer-events-auto">
+          <div className="absolute top-[158px] left-[10px] bottom-8 z-10 pointer-events-none flex flex-col items-start gap-2 [&>*]:pointer-events-auto [&>*]:min-h-0">
             <ObjectsPanel />
             <SimulationPanel />
+            <SearchStatsPanel />
           </div>
           <SimulationDetails />
           <div className="absolute bottom-8 right-2.5 z-10 flex items-end gap-2">
