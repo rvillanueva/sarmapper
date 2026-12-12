@@ -12,7 +12,7 @@ export type SimulationStatus = 'idle' | 'running' | 'done' | 'error';
 /** A ranked trail segment without its geometry (that stays in the map layer). */
 export type TrailSegmentSummary = Omit<SimulationOutput['trailSegments'][number], 'coordinates'>;
 
-type SimulationSummary = Pick<SimulationOutput, 'hotspots' | 'stats' | 'warnings' | 'terrain'> & {
+type SimulationSummary = Pick<SimulationOutput, 'contours' | 'stats' | 'warnings' | 'terrain'> & {
   trailSegments: TrailSegmentSummary[];
   /** Inputs the result was computed for, used to flag stale results. */
   inputKey: string;
@@ -33,8 +33,8 @@ interface SimulationState {
   walkTrails: boolean;
   mode: SimulationDisplayMode;
   showTracks: boolean;
-  /** Hotspot highlighted on the map and in the list. */
-  selectedRank: number | null;
+  /** Outline the core and extent over the found-location shading. */
+  showContours: boolean;
   /** Trail segment highlighted on the map and in the list. */
   selectedSegment: number | null;
 
@@ -43,8 +43,10 @@ interface SimulationState {
   setWalkTrails: (walk: boolean) => void;
   setMode: (mode: SimulationDisplayMode) => void;
   setShowTracks: (show: boolean) => void;
-  selectHotspot: (rank: number | null, fly?: boolean) => void;
+  setShowContours: (show: boolean) => void;
   selectSegment: (rank: number | null, fly?: boolean) => void;
+  /** Frame one of the drawn contours (0 = core, 1 = extent) on the map. */
+  fitContour: (index: number) => void;
   run: () => Promise<void>;
   cancel: () => void;
   clear: () => void;
@@ -81,7 +83,7 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
   walkTrails: false,
   mode: 'final',
   showTracks: false,
-  selectedRank: null,
+  showContours: false,
   selectedSegment: null,
 
   setAgents: agents => set({ agents }),
@@ -95,13 +97,9 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
     set({ showTracks });
     searchMap.simulationLayer.setOptions({ showTracks });
   },
-
-  selectHotspot: (rank, fly = false) => {
-    const next = get().selectedRank === rank ? null : rank;
-    set({ selectedRank: next });
-    searchMap.simulationLayer.setOptions({ selectedRank: next });
-    const h = next != null ? get().result?.hotspots.find(x => x.rank === next) : null;
-    if (h && fly) searchMap.flyTo({ lng: h.lng, lat: h.lat });
+  setShowContours: showContours => {
+    set({ showContours });
+    searchMap.simulationLayer.setOptions({ showContours });
   },
 
   selectSegment: (rank, fly = false) => {
@@ -110,6 +108,12 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
     searchMap.simulationLayer.setOptions({ selectedSegment: next });
     const sg = next != null ? get().result?.trailSegments.find(x => x.rank === next) : null;
     if (sg && fly) searchMap.flyTo({ lng: sg.lng, lat: sg.lat });
+  },
+
+  fitContour: index => {
+    const b = get().result?.contours[index]?.bounds;
+    if (!b || !searchMap.map) return;
+    searchMap.map.fitBounds([[b.west, b.south], [b.east, b.north]], { padding: 60, maxZoom: 15, duration: 800 });
   },
 
   run: async () => {
@@ -142,12 +146,11 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
       set({
         status: 'done',
         progress: 1,
-        selectedRank: null,
-        selectedSegment: null,
+              selectedSegment: null,
         message: '',
         stale: false,
         result: {
-          hotspots: output.hotspots,
+          contours: output.contours,
           trailSegments: output.trailSegments.map(({ coordinates: _coordinates, ...rest }) => rest),
           stats: output.stats,
           warnings: output.warnings,
@@ -170,12 +173,11 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
   clear: () => {
     client?.cancel();
     searchMap.simulationLayer.clear();
-    set({ status: 'idle', result: null, stale: false, progress: 0, message: '', error: null, selectedRank: null, selectedSegment: null });
+    set({ status: 'idle', result: null, stale: false, progress: 0, message: '', error: null, selectedSegment: null });
   },
 }));
 
-// Clicking a hotspot badge on the map selects it in the panel too.
-searchMap.simulationLayer.setOnSelect(rank => useSimulationStore.getState().selectHotspot(rank));
+// Clicking a trail segment on the map selects it in the panel too.
 searchMap.simulationLayer.setOnSelectSegment(rank => useSimulationStore.getState().selectSegment(rank));
 
 // Flag the result as stale when the IPP, direction or behavior changes.

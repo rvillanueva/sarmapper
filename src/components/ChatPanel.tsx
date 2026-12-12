@@ -11,7 +11,7 @@ import Markdown from "./Markdown";
 const SUGGESTIONS = [
   "Fit the map to the search area.",
   "Run the simulation and tell me where subjects clustered.",
-  "Show satellite imagery and zoom in on the top hotspot.",
+  "Show satellite imagery and zoom in on the simulated core area.",
 ];
 
 /** Offered beside a map set up by hand, before the assistant is used. */

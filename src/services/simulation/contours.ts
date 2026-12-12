@@ -1,9 +1,8 @@
 import { contours } from 'd3-contour';
-import { gaussianBlur } from './hotspots';
 
 /**
  * Vector outlines traced from the simulation grid, so the map can draw
- * smooth containment lines and hotspot boundaries instead of stretched
+ * smooth containment lines instead of stretched
  * pixels.
  *
  * Coordinates are fractional grid units (column, row), where cell centres
@@ -162,22 +161,4 @@ export function traceLevels(
     if (minMass > 0) polys = polys.filter(p => p.length && massInside(p, density, width, height, total) >= minMass);
     return tidy(polys, minArea);
   });
-}
-
-/**
- * Smooth outlines for each labelled region (e.g. hotspot basins).
- * The binary mask is softened before tracing so boundaries follow curves
- * rather than cell edges.
- */
-export function traceLabels(labels: Int32Array, width: number, height: number, count: number): Polygon[][] {
-  const gen = contours().size([width, height]).smooth(true).thresholds([0.5]);
-  const mask = new Float32Array(width * height);
-  const out: Polygon[][] = [];
-  for (let l = 0; l < count; l++) {
-    for (let i = 0; i < mask.length; i++) mask[i] = labels[i] === l ? 1 : 0;
-    const soft = gaussianBlur(mask, width, height, 0.8);
-    const [mp] = gen(Array.from(soft));
-    out.push(tidy(mp.coordinates as Polygon[], 2));
-  }
-  return out;
 }

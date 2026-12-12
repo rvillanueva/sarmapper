@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+import { forwardRef, useCallback, useImperativeHandle, useLayoutEffect, useRef } from "react";
 import { ArrowUp, Square } from "lucide-react";
 
 interface Props {
@@ -38,13 +38,36 @@ const Composer = forwardRef<HTMLTextAreaElement, Props>(function Composer(
   const inputRef = useRef<HTMLTextAreaElement>(null);
   useImperativeHandle(ref, () => inputRef.current as HTMLTextAreaElement);
 
-  // Grow with the text, up to the max height set in CSS.
-  useEffect(() => {
+  // Grow with the text up to the max height set in CSS, and only scroll
+  // once that height is reached. Without hiding overflow below the max, a
+  // fractional line height can leave a sliver to scroll, which shows a
+  // scrollbar on an empty box.
+  const fit = useCallback(() => {
     const el = inputRef.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${el.scrollHeight}px`;
-  }, [value]);
+    const max = parseFloat(getComputedStyle(el).maxHeight) || Infinity;
+    const needed = el.scrollHeight;
+    el.style.height = `${Math.min(needed, max)}px`;
+    el.style.overflowY = needed > max ? "auto" : "hidden";
+  }, []);
+
+  useLayoutEffect(fit, [value, fit]);
+
+  // Rewrapping changes the height needed, so refit when the width changes
+  // (the chat column can be resized).
+  useLayoutEffect(() => {
+    const el = inputRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    let width = el.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (el.clientWidth === width) return;
+      width = el.clientWidth;
+      fit();
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [fit]);
 
   return (
     <form
@@ -72,7 +95,7 @@ const Composer = forwardRef<HTMLTextAreaElement, Props>(function Composer(
           }
         }}
         placeholder={placeholder}
-        className="composer-input block w-full resize-none bg-transparent px-4 pt-3.5 pb-1 text-[15px] leading-relaxed text-ink outline-none focus-visible:outline-none placeholder:text-warm-gray max-h-60 overflow-y-auto"
+        className="composer-input block w-full resize-none bg-transparent px-4 pt-3.5 pb-1 text-[15px] leading-relaxed text-ink outline-none focus-visible:outline-none placeholder:text-warm-gray max-h-60 overflow-y-hidden"
       />
       <div className="flex items-center justify-end gap-2 px-3 pb-3 pt-1">
         {busy && onStop ? (

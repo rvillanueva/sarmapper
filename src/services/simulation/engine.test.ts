@@ -3,7 +3,6 @@ import Random from './random';
 import TerrainGrid, { Land } from './TerrainGrid';
 import { DISPERSION_SCALE, runSimulation, sampleQuantiles, toblerFactor } from './engine';
 import { MOVEMENT_PROFILES, type MovementProfile } from './strategies';
-import { findHotspots } from './hotspots';
 import { requiredRadius, simulateOnTerrain, bearingDeg } from './simulate';
 
 const ORIGIN = { lng: -119.35, lat: 37.77 };
@@ -237,26 +236,8 @@ describe('runSimulation', () => {
   });
 });
 
-describe('findHotspots', () => {
-  it('separates two clusters and assigns their probability', () => {
-    const w = 60;
-    const h = 60;
-    const d = new Float32Array(w * h);
-    const blob = (cx: number, cy: number, mass: number) => {
-      for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) d[(cy + y) * w + cx + x] += mass / 49;
-    };
-    blob(15, 15, 0.7);
-    blob(45, 45, 0.3);
-    const { hotspots } = findHotspots(d, w, h, { sigma: 1.5, containment: 0.99 });
-    expect(hotspots).toHaveLength(2);
-    expect(hotspots[0].probability).toBeCloseTo(0.7, 1);
-    expect(hotspots[1].probability).toBeCloseTo(0.3, 1);
-    expect(Math.abs(hotspots[0].centroidCol - 15.5)).toBeLessThan(1.5);
-  });
-});
-
 describe('simulateOnTerrain', () => {
-  it('returns geographic hotspots and containment levels', () => {
+  it('returns geographic contours and containment levels', () => {
     const grid = flatGrid();
     const out = simulateOnTerrain(grid, {
       ipp: ORIGIN,
@@ -266,14 +247,17 @@ describe('simulateOnTerrain', () => {
       seed: 1,
       trackCount: 5,
     });
-    expect(out.hotspots.length).toBeGreaterThan(0);
-    expect(out.hotspots[0].lat).toBeGreaterThan(ORIGIN.lat); // travel was north
     expect(out.tracks).toHaveLength(5);
     expect(out.containment.thresholds[0]).toBeGreaterThan(out.containment.thresholds[3]);
     expect(out.grid.corners[0][1]).toBeGreaterThan(ORIGIN.lat);
     // Vector outlines for the map.
-    expect(out.containmentPolygons.features.map(f => f.properties.level)).toEqual([50, 75, 95]);
-    expect(out.hotspotPolygons.features.length).toBe(out.hotspots.length);
+    expect(out.containmentPolygons.features.map(f => f.properties.level)).toEqual([50, 95]);
+    // The core sits inside the extent, and north of the IPP (travel was north).
+    const [core, extent] = out.contours;
+    expect(core.areaKm2).toBeGreaterThan(0);
+    expect(extent.areaKm2).toBeGreaterThan(core.areaKm2);
+    const coreLats = out.containmentPolygons.features[0].geometry.coordinates.flat(2).map(([, lat]) => lat);
+    expect(coreLats.reduce((a, b) => a + b, 0) / coreLats.length).toBeGreaterThan(ORIGIN.lat);
     const [lng, lat] = out.containmentPolygons.features[0].geometry.coordinates[0][0][0];
     expect(Math.abs(lng - ORIGIN.lng)).toBeLessThan(0.2);
     expect(Math.abs(lat - ORIGIN.lat)).toBeLessThan(0.2);

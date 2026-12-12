@@ -9,8 +9,10 @@ import BehaviorBadge from "./BehaviorBadge";
 import MapContextMenu from "./MapContextMenu";
 import SimulationPanel from "./SimulationPanel";
 import SearchStatsPanel from "./SearchStatsPanel";
+import SimulationDetails from "./simulation/SimulationDetails";
 import ChatPanel, { START_SUGGESTIONS } from "./ChatPanel";
 import StartDialog from "./StartDialog";
+import { MIN_CHAT_WIDTH, useResizableWidth } from "./useResizableWidth";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { useAppStore } from "../store/appStore";
 import { useUiStore } from "../store/uiStore";
@@ -113,6 +115,7 @@ export default function App({ projectId, intro = false }: { projectId: string | 
   const [mobileView, setMobileView] = useState<MobileView>("chat");
   const [startOpen, setStartOpen] = useState(false);
   const chatUsed = useChatStore((s) => s.items.length > 0);
+  const chatResize = useResizableWidth();
 
   // Projects live in localStorage, so they're read after hydration.
   useEffect(() => {
@@ -323,13 +326,39 @@ export default function App({ projectId, intro = false }: { projectId: string | 
         {/* The assistant starts as a slim column beside the map and widens
             into the main view once it's used. */}
         <div
-          className={`min-w-0 flex-1 md:flex-none ${
-            chatUsed ? "md:w-[54%] lg:w-[52%]" : "md:w-[340px] lg:w-[360px]"
-          } md:transition-[width] md:duration-300 md:ease-out ${
-            mobileView === "chat" ? "flex" : "hidden"
-          } md:flex flex-col`}
+          ref={chatResize.columnRef}
+          style={chatResize.style}
+          className={`relative min-w-0 flex-1 md:flex-none ${
+            chatResize.width !== null
+              ? "md:w-(--chat-w)"
+              : chatUsed
+                ? "md:w-[54%] lg:w-[52%]"
+                : "md:w-[340px] lg:w-[360px]"
+          } ${
+            chatResize.dragging ? "" : "md:transition-[width] md:duration-300 md:ease-out"
+          } ${mobileView === "chat" ? "flex" : "hidden"} md:flex flex-col`}
         >
           <ChatPanel />
+          {/* Drag to resize the chat; double-click to restore its default. */}
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize assistant panel"
+            aria-valuemin={MIN_CHAT_WIDTH}
+            aria-valuenow={chatResize.width ?? undefined}
+            tabIndex={0}
+            title="Drag to resize. Double-click to reset."
+            {...chatResize.handleProps}
+            className={`group absolute inset-y-0 -right-1 z-20 hidden w-2 cursor-col-resize touch-none md:block focus-visible:outline-none`}
+          >
+            <span
+              className={`absolute inset-y-0 left-1/2 w-[2px] -translate-x-1/2 transition-colors ${
+                chatResize.dragging
+                  ? "bg-orange-brand"
+                  : "bg-transparent group-hover:bg-aluminum group-focus-visible:bg-orange-brand"
+              }`}
+            />
+          </div>
         </div>
         <div
           className={`map-container md:flex-1 md:min-w-0 md:border-l md:border-rule ${
@@ -343,6 +372,7 @@ export default function App({ projectId, intro = false }: { projectId: string | 
             <SimulationPanel />
             <SearchStatsPanel />
           </div>
+          <SimulationDetails />
           <div className="absolute bottom-8 right-2.5 z-10 flex items-end gap-2">
             <BehaviorBadge
               behavior={behavior}

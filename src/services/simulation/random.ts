@@ -1,6 +1,6 @@
 /**
  * Small, fast, seedable PRNG (sfc32) so simulations are reproducible:
- * the same seed + inputs always yields the same hotspots.
+ * the same seed + inputs always yields the same result.
  */
 export default class Random {
   private a: number;

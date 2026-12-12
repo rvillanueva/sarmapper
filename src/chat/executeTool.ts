@@ -183,14 +183,12 @@ const handlers: Handlers = {
       fitTo([ipp], outerRingKm());
       return ok("Fit to search area", { fit, outer_ring_km: outerRingKm() });
     }
-    if (fit === "hotspots") {
-      const result = useSimulationStore.getState().result;
-      if (!result?.hotspots.length) throw new ToolError("There are no simulation hotspots to show.");
-      const pts: LatLng[] = result.hotspots.map((h) => ({ lat: h.lat, lng: h.lng }));
-      const ipp = currentIpp();
-      if (ipp) pts.push(ipp);
-      fitTo(pts, 0.5);
-      return ok("Fit to hotspots", { fit, hotspots: pts.length });
+    if (fit === "simulation_core" || fit === "simulation_extent") {
+      const index = fit === "simulation_core" ? 0 : 1;
+      const sim = useSimulationStore.getState();
+      if (!sim.result?.contours[index]?.bounds) throw new ToolError("There is no simulation result to show.");
+      sim.fitContour(index);
+      return ok(index === 0 ? "Fit to simulated core" : "Fit to simulated extent", { fit });
     }
     if (lat === undefined || lng === undefined) {
       if (zoom === undefined) throw new ToolError("Give lat and lng, a zoom, or fit.");
@@ -207,7 +205,7 @@ const handlers: Handlers = {
     return ok(style[0].toUpperCase() + style.slice(1), { style });
   },
 
-  async configure_simulation({ subjects, hours_missing, display_mode, show_tracks, walk_trails }) {
+  async configure_simulation({ subjects, hours_missing, display_mode, show_tracks, show_outlines, walk_trails }) {
     const sim = useSimulationStore.getState();
     if (sim.status === "running" && (subjects !== undefined || hours_missing !== undefined || walk_trails !== undefined)) {
       throw new ToolError("A simulation is running; wait for it to finish before changing its inputs.");
@@ -232,6 +230,10 @@ const handlers: Handlers = {
     if (show_tracks !== undefined) {
       sim.setShowTracks(show_tracks);
       changes.push(show_tracks ? "tracks on" : "tracks off");
+    }
+    if (show_outlines !== undefined) {
+      sim.setShowContours(show_outlines);
+      changes.push(show_outlines ? "outlines on" : "outlines off");
     }
     useUiStore.getState().setSimulationPanelOpen(true);
     return ok(changes.join(", ") || "No changes", { settings: describeSimulation().settings });
@@ -278,8 +280,8 @@ const handlers: Handlers = {
     const after = store.getState();
     if (after.status === "error") throw new ToolError(after.error ?? "The simulation failed.");
     if (after.result === before) throw new ToolError("The simulation was cancelled.");
-    const n = after.result?.hotspots.length ?? 0;
-    return ok(`${n} hotspot${n === 1 ? "" : "s"}`, describeSimulation());
+    const n = after.result?.trailSegments.length ?? 0;
+    return ok(n ? `${n} trail segment${n === 1 ? "" : "s"} ranked` : "Done", describeSimulation());
   },
 
   async clear_simulation() {
@@ -287,19 +289,19 @@ const handlers: Handlers = {
     return ok("Cleared", { cleared: true });
   },
 
-  async select_hotspot({ rank }) {
+  async select_trail_segment({ rank }) {
     const sim = useSimulationStore.getState();
     if (rank === null) {
-      if (sim.selectedRank !== null) sim.selectHotspot(sim.selectedRank);
-      return ok("Selection cleared", { selected_hotspot: null });
+      if (sim.selectedSegment !== null) sim.selectSegment(sim.selectedSegment);
+      return ok("Selection cleared", { selected_trail_segment: null });
     }
-    const h = sim.result?.hotspots.find((x) => x.rank === rank);
-    if (!h) throw new ToolError(`There is no hotspot ranked ${rank}.`);
-    // selectHotspot toggles, so only call it when the selection changes.
-    if (sim.selectedRank !== rank) sim.selectHotspot(rank, true);
-    else searchMap.flyTo({ lat: h.lat, lng: h.lng });
+    const sg = sim.result?.trailSegments.find((x) => x.rank === rank);
+    if (!sg) throw new ToolError(`There is no trail segment ranked T${rank}.`);
+    // selectSegment toggles, so only call it when the selection changes.
+    if (sim.selectedSegment !== rank) sim.selectSegment(rank, true);
+    else searchMap.flyTo({ lat: sg.lat, lng: sg.lng });
     useUiStore.getState().setSimulationPanelOpen(true);
-    return ok(`Hotspot ${rank}`, { selected_hotspot: rank });
+    return ok(`Trail segment T${rank}`, { selected_trail_segment: rank });
   },
 
   async show_panel({ panel }) {
