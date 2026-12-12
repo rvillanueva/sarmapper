@@ -15,7 +15,7 @@ import SearchStatsPanel from "./SearchStatsPanel";
 import SimulationDetails from "./simulation/SimulationDetails";
 import ChatPanel, { START_SUGGESTIONS } from "./ChatPanel";
 import StartDialog from "./StartDialog";
-import { MIN_CHAT_WIDTH, useResizableWidth } from "./useResizableWidth";
+import { MAX_CHAT_WIDTH, MIN_CHAT_WIDTH, useResizableWidth } from "./useResizableWidth";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { useAppStore } from "../store/appStore";
 import { getIppPoint, loadMapObjects, saveMapObjects } from "../services/mapObjects";
@@ -360,7 +360,7 @@ export default function App({ projectId, intro = false }: { projectId: string | 
             chatResize.width !== null
               ? "md:w-(--chat-w)"
               : chatUsed
-                ? "md:w-[54%] lg:w-[52%]"
+                ? "md:w-[min(54%,760px)] lg:w-[min(52%,760px)]"
                 : "md:w-[340px] lg:w-[360px]"
           } ${
             chatResize.dragging ? "" : "md:transition-[width] md:duration-300 md:ease-out"
@@ -373,6 +373,7 @@ export default function App({ projectId, intro = false }: { projectId: string | 
             aria-orientation="vertical"
             aria-label="Resize assistant panel"
             aria-valuemin={MIN_CHAT_WIDTH}
+            aria-valuemax={MAX_CHAT_WIDTH}
             aria-valuenow={chatResize.width ?? undefined}
             tabIndex={0}
             title="Drag to resize. Double-click to reset."
