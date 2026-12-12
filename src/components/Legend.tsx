@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Info, X } from "lucide-react";
 import { useSimulationStore } from "../store/simulationStore";
 import { CONTAINMENT_COLOR, CONTAINMENT_COLOR_DARK, SEGMENT_COLOR } from "../services/simulation/SimulationLayer";
+import { SHADING_GRADIENT } from "./simulation/shared";
 
 const MOBILE_QUERY = "(max-width: 720px)";
 
@@ -15,6 +16,7 @@ export default function Legend() {
   const ref = useRef<HTMLDivElement>(null);
   const simulationShown = useSimulationStore((s) => s.result != null);
   const simulationMode = useSimulationStore((s) => s.mode);
+  const showContours = useSimulationStore((s) => s.showContours);
 
   useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return;
@@ -87,7 +89,17 @@ export default function Legend() {
               </span>
               Range ring (25/50/75/95%)
             </li>
-            {!simulationShown ? null : simulationMode === "final" ? (
+            {simulationShown && (
+              <li className="flex flex-col gap-1.5 pt-1">
+                <span aria-hidden className="block h-2 w-full rounded-full" style={{ background: SHADING_GRADIENT }} />
+                <span className="text-[11px] text-slate-warm">
+                  {simulationMode === "final"
+                    ? "Where simulated subjects ended up (darker = more)"
+                    : "Where simulated subjects travelled (darker = more)"}
+                </span>
+              </li>
+            )}
+            {simulationShown && simulationMode === "final" && showContours && (
               <>
                 <li className={itemClass}>
                   <span aria-hidden className={swatchClass}>
@@ -101,21 +113,14 @@ export default function Legend() {
                   </span>
                   Simulated extent
                 </li>
-                <li className={itemClass}>
-                  <span aria-hidden className={swatchClass}>
-                    <span className="w-full rounded-full" style={{ borderTop: `3px solid ${SEGMENT_COLOR}` }} />
-                  </span>
-                  Ranked trail segment
-                </li>
               </>
-            ) : (
-              <li className="flex flex-col gap-1.5 pt-1">
-                <span
-                  aria-hidden
-                  className="block h-2 w-full rounded-full"
-                  style={{ background: "linear-gradient(to right, rgba(178,92,232,0.2), rgba(150,70,200,0.7), rgba(74,14,128,0.95))" }}
-                />
-                <span className="text-[11px] text-slate-warm">Simulated travel corridors</span>
+            )}
+            {simulationShown && simulationMode === "final" && (
+              <li className={itemClass}>
+                <span aria-hidden className={swatchClass}>
+                  <span className="w-full rounded-full" style={{ borderTop: `3px solid ${SEGMENT_COLOR}` }} />
+                </span>
+                Ranked trail segment
               </li>
             )}
           </ul>

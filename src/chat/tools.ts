@@ -64,6 +64,7 @@ export const toolInputSchemas = {
     hours_missing: z.number().min(0).max(24 * 60).nullable().optional(),
     display_mode: z.enum(["final", "paths"]).optional(),
     show_tracks: z.boolean().optional(),
+    show_outlines: z.boolean().optional(),
     walk_trails: z.boolean().optional(),
   }),
   run_simulation: z.object({}),
@@ -198,7 +199,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "configure_simulation",
     description:
-      "Change movement simulation settings. Omitted settings keep their value. Changing subjects or hours_missing needs a new run to take effect; display_mode and show_tracks apply to the current result immediately.",
+      "Change movement simulation settings. Omitted settings keep their value. Changing subjects or hours_missing needs a new run to take effect; display_mode, show_tracks and show_outlines apply to the current result immediately.",
     input_schema: obj({
       subjects: {
         type: "integer",
@@ -212,9 +213,13 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       display_mode: {
         type: "string",
         enum: ["final", "paths"],
-        description: "'final' shows where simulated subjects ended up; 'paths' shows travel corridors.",
+        description: "'final' shades where simulated subjects ended up; 'paths' shades travel corridors.",
       },
       show_tracks: { type: "boolean", description: "Draw a sample of individual simulated tracks." },
+      show_outlines: {
+        type: "boolean",
+        description: "Outline the simulated core and extent over the found-location shading (off by default).",
+      },
       walk_trails: {
         type: "boolean",
         description:

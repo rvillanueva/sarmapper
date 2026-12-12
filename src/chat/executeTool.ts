@@ -197,7 +197,7 @@ const handlers: Handlers = {
     return ok(style[0].toUpperCase() + style.slice(1), { style });
   },
 
-  async configure_simulation({ subjects, hours_missing, display_mode, show_tracks, walk_trails }) {
+  async configure_simulation({ subjects, hours_missing, display_mode, show_tracks, show_outlines, walk_trails }) {
     const sim = useSimulationStore.getState();
     if (sim.status === "running" && (subjects !== undefined || hours_missing !== undefined || walk_trails !== undefined)) {
       throw new ToolError("A simulation is running; wait for it to finish before changing its inputs.");
@@ -222,6 +222,10 @@ const handlers: Handlers = {
     if (show_tracks !== undefined) {
       sim.setShowTracks(show_tracks);
       changes.push(show_tracks ? "tracks on" : "tracks off");
+    }
+    if (show_outlines !== undefined) {
+      sim.setShowContours(show_outlines);
+      changes.push(show_outlines ? "outlines on" : "outlines off");
     }
     useUiStore.getState().setSimulationPanelOpen(true);
     return ok(changes.join(", ") || "No changes", { settings: describeSimulation().settings });

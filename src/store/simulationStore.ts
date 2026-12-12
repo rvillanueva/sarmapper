@@ -33,6 +33,8 @@ interface SimulationState {
   walkTrails: boolean;
   mode: SimulationDisplayMode;
   showTracks: boolean;
+  /** Outline the core and extent over the found-location shading. */
+  showContours: boolean;
   /** Trail segment highlighted on the map and in the list. */
   selectedSegment: number | null;
 
@@ -41,6 +43,7 @@ interface SimulationState {
   setWalkTrails: (walk: boolean) => void;
   setMode: (mode: SimulationDisplayMode) => void;
   setShowTracks: (show: boolean) => void;
+  setShowContours: (show: boolean) => void;
   selectSegment: (rank: number | null, fly?: boolean) => void;
   /** Frame one of the drawn contours (0 = core, 1 = extent) on the map. */
   fitContour: (index: number) => void;
@@ -80,6 +83,7 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
   walkTrails: false,
   mode: 'final',
   showTracks: false,
+  showContours: false,
   selectedSegment: null,
 
   setAgents: agents => set({ agents }),
@@ -92,6 +96,10 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
   setShowTracks: showTracks => {
     set({ showTracks });
     searchMap.simulationLayer.setOptions({ showTracks });
+  },
+  setShowContours: showContours => {
+    set({ showContours });
+    searchMap.simulationLayer.setOptions({ showContours });
   },
 
   selectSegment: (rank, fly = false) => {

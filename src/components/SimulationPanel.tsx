@@ -4,11 +4,10 @@ import { useSimulationStore } from "../store/simulationStore";
 import { useUiStore } from "../store/uiStore";
 import { SEGMENT_COLOR } from "../services/simulation/SimulationLayer";
 import {
-  CONTOURS,
-  ContourSwatch,
   ModeToggle,
   RunControls,
   SegmentBadge,
+  ShadingKey,
   fieldLabelClass,
   pct,
   segmentName,
@@ -19,8 +18,8 @@ const iconButtonClass =
 
 /**
  * The simulation's overlay on the map: what's needed to read the result at a
- * glance (status, view, the simulated core and extent, the lead trail
- * segment) and to run it.
+ * glance (status, view, a key to the shading, the lead trail segment) and
+ * to run it.
  * Settings, the full ranked lists and calibration live in the details sheet.
  */
 export default function SimulationPanel() {
@@ -103,7 +102,7 @@ export default function SimulationPanel() {
         {result && (
           <>
             <ModeToggle />
-            <ContourKey />
+            <ShadingKey />
             <TopSegment />
             <button
               onClick={() => setDetailsOpen(true)}
@@ -146,32 +145,6 @@ function SettingsSummary({ onEdit }: { onEdit: () => void }) {
       <button onClick={onEdit} className="shrink-0 font-medium text-slate-warm hover:text-ink underline-offset-2 hover:underline cursor-pointer">
         Edit
       </button>
-    </div>
-  );
-}
-
-/** Key for the two contours, with their areas; clicking one frames it. */
-function ContourKey() {
-  const contours = useSimulationStore((s) => s.result?.contours ?? []);
-  const mode = useSimulationStore((s) => s.mode);
-  const fitContour = useSimulationStore((s) => s.fitContour);
-  if (mode !== "final" || contours.length === 0) return null;
-  return (
-    <div className="grid grid-cols-2 gap-1">
-      {contours.map((c, i) => (
-        <button
-          key={c.level}
-          onClick={() => fitContour(i)}
-          title={`${CONTOURS[i]?.description}. Click to frame it on the map.`}
-          className="flex items-center gap-1.5 px-1.5 py-1 rounded-md hover:bg-snow cursor-pointer text-left min-w-0"
-        >
-          <ContourSwatch index={i} />
-          <span className="text-[12px] text-charcoal">{CONTOURS[i]?.name}</span>
-          <span className="ml-auto text-[12px] text-warm-gray tabular-nums whitespace-nowrap">
-            {c.areaKm2 < 10 ? c.areaKm2.toFixed(1) : Math.round(c.areaKm2)} km²
-          </span>
-        </button>
-      ))}
     </div>
   );
 }

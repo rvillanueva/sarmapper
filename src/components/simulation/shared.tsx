@@ -24,6 +24,27 @@ export const CONTOURS = [
   { name: "Extent", description: "Where nearly all simulated subjects ended" },
 ] as const;
 
+/** CSS gradient matching the density shading drawn on the map. */
+export const SHADING_GRADIENT =
+  "linear-gradient(to right, rgba(178,92,232,0.2), rgba(150,70,200,0.7), rgba(74,14,128,0.95))";
+
+/** Key for the density shading of the current view. */
+export function ShadingKey() {
+  const mode = useSimulationStore((s) => s.mode);
+  return (
+    <div>
+      <div className="text-[12px] text-charcoal mb-1">
+        {mode === "final" ? "Where simulated subjects ended up" : "Where simulated subjects travelled"}
+      </div>
+      <span aria-hidden className="block h-2 w-full rounded-full" style={{ background: SHADING_GRADIENT }} />
+      <div className="mt-0.5 flex justify-between text-[11px] text-warm-gray">
+        <span>Fewer</span>
+        <span>More</span>
+      </div>
+    </div>
+  );
+}
+
 /** Line sample matching how each contour is drawn on the map. */
 export function ContourSwatch({ index }: { index: number }) {
   return (

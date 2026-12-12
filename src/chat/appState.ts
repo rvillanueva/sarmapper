@@ -49,6 +49,7 @@ export function describeSimulation() {
       walk_trails: sim.walkTrails,
       display_mode: sim.mode,
       show_tracks: sim.showTracks,
+      show_outlines: sim.showContours,
     },
     result: r
       ? {

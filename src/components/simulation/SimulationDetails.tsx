@@ -161,6 +161,18 @@ export default function SimulationDetails() {
                 />
                 Show sample tracks
               </label>
+              <label
+                className={`flex items-center gap-2 text-[12px] cursor-pointer ${s.mode === "final" ? "text-charcoal" : "text-warm-gray"}`}
+              >
+                <input
+                  type="checkbox"
+                  className="accent-ink"
+                  checked={s.showContours}
+                  disabled={s.mode !== "final"}
+                  onChange={(e) => s.setShowContours(e.target.checked)}
+                />
+                Outline the core and extent
+              </label>
             </div>
           </Section>
         )}

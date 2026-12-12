@@ -2,16 +2,19 @@ import type * as MapboxGL from 'mapbox-gl';
 import mapboxgl from '../mapboxgl';
 import type { SimulationOutput } from './simulate';
 import { STRATEGIES, type StrategyId } from './strategies';
+import { gaussianBlur } from './density';
 
 export type SimulationDisplayMode = 'final' | 'paths';
 
 export interface SimulationDisplayOptions {
   mode: SimulationDisplayMode;
   showTracks: boolean;
+  /** Outline the core and extent contours over the found-location shading. */
+  showContours: boolean;
   /** Rank of the trail segment that is highlighted. */
   selectedSegment: number | null;
   /**
-   * Fade a pale basemap under the travel corridors so they stand out. Off
+   * Fade a pale basemap under the density shading so it stands out. Off
    * for dark and satellite maps, where a white wash would just turn them grey.
    */
   washBasemap: boolean;
@@ -76,6 +79,8 @@ export function renderDensityPixels(
   low: [number, number, number] = CORRIDOR_LOW,
   high: [number, number, number] = CORRIDOR_HIGH,
   cutoff = 0.95,
+  /** Opacity at the edge of the cutoff region; 0 lets sparse tails fade out. */
+  edgeAlpha = 0.12,
 ): Uint8ClampedArray {
   const rank = containmentRank(density);
   const px = new Uint8ClampedArray(width * height * 4);
@@ -90,16 +95,16 @@ export function renderDensityPixels(
     px[i * 4 + 1] = Math.round(low[1] + (high[1] - low[1]) * c);
     px[i * 4 + 2] = Math.round(low[2] + (high[2] - low[2]) * c);
     // Opacity rises early, so mid-traffic corridors read clearly too.
-    px[i * 4 + 3] = Math.round(255 * (0.12 + 0.8 * Math.pow(t, 0.55)));
+    px[i * 4 + 3] = Math.round(255 * (edgeAlpha + (0.92 - edgeAlpha) * Math.pow(t, 0.55)));
   }
   return px;
 }
 
 const IDS = {
   corridors: 'sim-corridors',
+  found: 'sim-found',
   corridorVeil: 'sim-corridor-veil',
   containment: 'sim-containment',
-  containmentFill: 'sim-containment-fill',
   containmentCasing: 'sim-containment-casing',
   containmentLine: 'sim-containment-line',
   containmentLineOuter: 'sim-containment-line-outer',
@@ -113,9 +118,9 @@ const IDS = {
 const LAYER_IDS = [
   IDS.segmentLabels, IDS.segmentSelected, IDS.segmentLine, IDS.segmentCasing,
   IDS.tracks,
-  IDS.containmentLineOuter, IDS.containmentLine, IDS.containmentCasing, IDS.containmentFill, IDS.corridors, IDS.corridorVeil,
+  IDS.containmentLineOuter, IDS.containmentLine, IDS.containmentCasing, IDS.corridors, IDS.found, IDS.corridorVeil,
 ];
-const SOURCE_IDS = [IDS.segments, IDS.tracks, IDS.containment, IDS.corridors];
+const SOURCE_IDS = [IDS.segments, IDS.tracks, IDS.containment, IDS.corridors, IDS.found];
 
 /**
  * The basemap layer to insert data layers beneath: the first road/trail
@@ -134,8 +139,9 @@ function findBeforeId(map: MapboxGL.Map): string | undefined {
 export default class SimulationLayer {
   private map: MapboxGL.Map | null = null;
   private output: SimulationOutput | null = null;
-  private options: SimulationDisplayOptions = { mode: 'final', showTracks: false, selectedSegment: null, washBasemap: true };
-  private corridorUrl: string | null = null;
+  private options: SimulationDisplayOptions = { mode: 'final', showTracks: false, showContours: false, selectedSegment: null, washBasemap: true };
+  /** Rendered density images, by display mode. */
+  private imageUrls: Partial<Record<SimulationDisplayMode, string>> = {};
   private waitingForStyle = false;
   private popup: MapboxGL.Popup | null = null;
   private onSelectSegment: ((rank: number) => void) | null = null;
@@ -156,7 +162,7 @@ export default class SimulationLayer {
 
   setOutput(output: SimulationOutput | null) {
     this.output = output;
-    this.corridorUrl = null;
+    this.imageUrls = {};
     this.options.selectedSegment = null;
     this.render();
   }
@@ -193,21 +199,24 @@ export default class SimulationLayer {
     const add = (layer: Parameters<MapboxGL.Map['addLayer']>[0], onTop = false) =>
       map.addLayer(layer, onTop ? undefined : before);
 
-    if (this.options.mode === 'paths') {
-      // Wash out the basemap's colour (not its roads, trails or labels,
-      // which sit above) so the corridors carry the contrast.
-      if (this.options.washBasemap) {
-        add({ id: IDS.corridorVeil, type: 'background', paint: { 'background-color': '#ffffff', 'background-opacity': 0.45 } });
-      }
-      map.addSource(IDS.corridors, { type: 'image', url: this.corridorImageUrl(out), coordinates: out.grid.corners });
-      add({
-        id: IDS.corridors,
-        type: 'raster',
-        source: IDS.corridors,
-        paint: { 'raster-opacity': 1, 'raster-fade-duration': 0, 'raster-resampling': 'linear' },
-      });
-    } else {
-      this.addContainment(out, add);
+    // Both views are a density shading: where simulated subjects ended up
+    // ('final') or every cell they passed through ('paths').
+    // Wash out the basemap's colour (not its roads, trails or labels, which
+    // sit above) so the shading carries the contrast.
+    if (this.options.washBasemap) {
+      add({ id: IDS.corridorVeil, type: 'background', paint: { 'background-color': '#ffffff', 'background-opacity': 0.45 } });
+    }
+    const mode = this.options.mode;
+    const id = mode === 'paths' ? IDS.corridors : IDS.found;
+    map.addSource(id, { type: 'image', url: this.densityImageUrl(out, mode), coordinates: out.grid.corners });
+    add({
+      id,
+      type: 'raster',
+      source: id,
+      paint: { 'raster-opacity': 1, 'raster-fade-duration': 0, 'raster-resampling': 'linear' },
+    });
+    if (mode === 'final') {
+      if (this.options.showContours) this.addContainment(out, add);
       this.addTrailSegments(out, add);
     }
 
@@ -238,19 +247,7 @@ export default class SimulationLayer {
   private addContainment(out: SimulationOutput, add: (l: Parameters<MapboxGL.Map['addLayer']>[0], top?: boolean) => void) {
     const map = this.map!;
     map.addSource(IDS.containment, { type: 'geojson', data: out.containmentPolygons as GeoJSON.FeatureCollection });
-    // Nested regions stack, so the fill deepens toward the most likely area.
-    // It stays faint when zoomed out, where the lines carry the information.
-    const levelOpacity = (scale: number): MapboxGL.ExpressionSpecification =>
-      ['match', ['get', 'level'], 50, 0.14 * scale, 0.06 * scale];
-    add({
-      id: IDS.containmentFill,
-      type: 'fill',
-      source: IDS.containment,
-      paint: {
-        'fill-color': CONTAINMENT_COLOR,
-        'fill-opacity': ['interpolate', ['linear'], ['zoom'], 9, levelOpacity(0.5), 12, levelOpacity(1)],
-      },
-    });
+    // Lines only: the shading underneath already shows density.
     add({
       id: IDS.containmentCasing,
       type: 'line',
@@ -393,10 +390,15 @@ export default class SimulationLayer {
     this.popup = null;
   }
 
-  private corridorImageUrl(out: SimulationOutput): string {
-    if (this.corridorUrl) return this.corridorUrl;
+  private densityImageUrl(out: SimulationOutput, mode: SimulationDisplayMode): string {
+    const cached = this.imageUrls[mode];
+    if (cached) return cached;
     const { width, height } = out.grid;
-    const pixels = renderDensityPixels(out.pathDensity, width, height);
+    // End points are far sparser than steps: smooth them further and let the
+    // tail fade out, or scattered single endpoints read as specks.
+    const pixels = mode === 'paths'
+      ? renderDensityPixels(out.pathDensity, width, height)
+      : renderDensityPixels(gaussianBlur(out.density, width, height, 2), width, height, undefined, undefined, 0.9, 0);
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
@@ -404,8 +406,9 @@ export default class SimulationLayer {
     const image = ctx.createImageData(width, height);
     image.data.set(pixels);
     ctx.putImageData(image, 0, 0);
-    this.corridorUrl = canvas.toDataURL('image/png');
-    return this.corridorUrl;
+    const url = canvas.toDataURL('image/png');
+    this.imageUrls[mode] = url;
+    return url;
   }
 }
 
