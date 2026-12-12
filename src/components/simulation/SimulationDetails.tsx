@@ -116,22 +116,6 @@ export default function SimulationDetails() {
                 />
               </label>
             </div>
-            <label
-              className="flex items-start gap-2 text-[12px] text-charcoal cursor-pointer"
-              title="Subjects who start on a trail follow the trail network and may leave it along the way, at junctions, at summits and where a trail ends. On the incident benchmark this does not yet beat plain cross-country movement."
-            >
-              <input
-                type="checkbox"
-                className="accent-ink mt-0.5"
-                checked={s.walkTrails}
-                disabled={running}
-                onChange={(e) => s.setWalkTrails(e.target.checked)}
-              />
-              <span>
-                Walk the trail network first{" "}
-                <span className="text-warm-gray">(experimental, less accurate in testing)</span>
-              </span>
-            </label>
             {s.status === "error" && s.error && (
               <div className="text-[12px] text-orange-brand leading-snug">{s.error}</div>
             )}
@@ -254,7 +238,7 @@ export default function SimulationDetails() {
           </Section>
         )}
 
-        {result && result.stats.trail.startedOnRoute > 0 && (
+        {result && (result.stats.trail.startedOnRoute > 0 || result.stats.trail.rejoinedRoute > 0) && (
           <Section title="On the trail network">
             <ul className="m-0 p-0 list-none space-y-0.5 text-[12px] text-charcoal">
               <StatRow label="Started on a trail or road" value={result.stats.trail.startedOnRoute} />
@@ -265,6 +249,7 @@ export default function SimulationDetails() {
                   value={result.stats.trail.departures[cause]}
                 />
               ))}
+              <StatRow label="Found a trail or road again and took it" value={result.stats.trail.rejoinedRoute} />
               <StatRow label="Ended on or beside a trail or road" value={result.stats.trail.endedOnRoute} />
             </ul>
           </Section>

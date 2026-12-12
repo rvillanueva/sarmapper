@@ -121,11 +121,9 @@ export default function SimulationPanel() {
 function SettingsSummary({ onEdit }: { onEdit: () => void }) {
   const agents = useSimulationStore((s) => s.agents);
   const hours = useSimulationStore((s) => s.hoursElapsed);
-  const walkTrails = useSimulationStore((s) => s.walkTrails);
   const parts = [
     `${agents.toLocaleString()} subjects`,
     hours == null ? "any time missing" : `${hours} h missing`,
-    ...(walkTrails ? ["trails first"] : []),
   ];
   return (
     <div className="flex items-baseline justify-between gap-2 text-[12px]">

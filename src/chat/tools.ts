@@ -88,7 +88,6 @@ export const toolInputSchemas = {
     display_mode: z.enum(["final", "paths"]).optional(),
     show_tracks: z.boolean().optional(),
     show_outlines: z.boolean().optional(),
-    walk_trails: z.boolean().optional(),
   }),
   set_time_last_seen: z.object({
     last_seen: z
@@ -289,11 +288,6 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       show_outlines: {
         type: "boolean",
         description: "Outline the simulated core and extent over the found-location shading (off by default).",
-      },
-      walk_trails: {
-        type: "boolean",
-        description:
-          "Experimental, off by default: subjects who start on a trail walk the trail network first and may leave it at junctions, summits and trail ends. On the incident benchmark it was less accurate than plain movement; use it only when the planner asks. Needs a new run.",
       },
     }),
   },

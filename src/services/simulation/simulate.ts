@@ -23,8 +23,6 @@ export interface SimulationRequest {
   trackCount?: number;
   /** Override the movement profile chosen from the hierarchy. */
   profile?: ProfileOverrides;
-  /** Start subjects on the trail network and walk it (experimental). */
-  walkTrails?: boolean;
   /** Override the engine's DISPERSION_SCALE (for calibration). */
   dispersionScale?: number;
 }
@@ -148,7 +146,6 @@ export function simulateOnTerrain(
       profile,
       hoursElapsed: request.hoursElapsed ?? null,
       trackCount: request.trackCount ?? 60,
-      walkTrails: request.walkTrails ?? false,
       dispersionScale: request.dispersionScale,
     },
     onProgress,

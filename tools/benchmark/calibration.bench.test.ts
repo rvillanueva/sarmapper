@@ -21,11 +21,13 @@
  * that they keep the statistics intact.
  *
  * Half the points are moved onto a nearby trail, like a trailhead start.
+ * Their direction of travel runs along that trail (whichever way is nearer
+ * the point's random bearing), as a planner would set it for a subject
+ * last seen on a trail; open points keep the random bearing.
  * Points are seeded, so live runs are reproducible as long as the map data
  * doesn't change; stored generations are reproducible exactly.
  *
  *   npm run benchmark -- calibration
- *   BENCH_WALK_TRAILS=1 npm run benchmark -- calibration
  *   BENCH_DISPERSION_SCALE=0.6 npm run benchmark -- calibration
  *   BENCH_POINTS=2 BENCH_PROFILES=hiker,dementia npm run benchmark -- calibration
  *   BENCH_TERRAIN=2026-12-11 npm run benchmark -- calibration
@@ -43,6 +45,7 @@ import { it } from 'vitest';
 import { getDispersionAngles } from '../../src/services/simulation/dispersion';
 import { requiredRadius, simulateOnTerrain } from '../../src/services/simulation/simulate';
 import { DISPERSION_SCALE, type StopReason } from '../../src/services/simulation/engine';
+import type TerrainGrid from '../../src/services/simulation/TerrainGrid';
 import { DEFAULT_PROFILES, REGIONS, createSource, regionBehaviors, round, samplePoints, type SampledPoint, type TerrainSourceName } from './sampling';
 import { loadSnapshot, readManifest, resolveGeneration, listGenerations } from './terrainStore';
 
@@ -73,7 +76,6 @@ it('backtests the simulation against the LPB distance and dispersion tables', as
   const pointsPerRegion = Number(process.env.BENCH_POINTS ?? 2);
   const seed = Number(process.env.BENCH_SEED ?? 1);
   const agents = Number(process.env.BENCH_AGENTS ?? 3000);
-  const walkTrails = process.env.BENCH_WALK_TRAILS === '1';
   const dispersionScale = process.env.BENCH_DISPERSION_SCALE ? Number(process.env.BENCH_DISPERSION_SCALE) : undefined;
   const profileOverrides = process.env.BENCH_PROFILE ? JSON.parse(process.env.BENCH_PROFILE) : undefined;
   const profiles = process.env.BENCH_PROFILES?.split(',') ?? DEFAULT_PROFILES;
@@ -94,7 +96,7 @@ it('backtests the simulation against the LPB distance and dispersion tables', as
     const region = REGIONS.find(r => r.name === point.region)!;
     const lkp = point.lkp;
     const onTrail = point.onTrail;
-    const travelBearingDeg = point.travelBearingDeg;
+    const travelBearingDeg = onTrail ? alongTrail(grid, point.travelBearingDeg) : point.travelBearingDeg;
     // A direction marker 1 km along the bearing.
     const direction = grid.projection.toLngLat(
       Math.sin((travelBearingDeg * Math.PI) / 180) * 1000,
@@ -115,7 +117,6 @@ it('backtests the simulation against the LPB distance and dispersion tables', as
         agents,
         seed: seed + runs.length,
         trackCount: 0,
-        walkTrails,
         profile: profileOverrides,
         dispersionScale,
       });
@@ -148,7 +149,6 @@ it('backtests the simulation against the LPB distance and dispersion tables', as
   if (skipped) console.log(`Skipped ${skipped} profile runs whose distance rings reach past the stored terrain.`);
   const summary = summarize(runs, {
     terrain: generation ?? `live-${sourceName}`,
-    walkTrails,
     dispersionScale: dispersionScale ?? DISPERSION_SCALE,
     profileOverrides: profileOverrides ?? null,
     pointsPerRegion,
@@ -221,4 +221,21 @@ function summarize(runs: Run[], settings: Record<string, unknown>) {
     byStart: by(r => (r.lkp.onTrail ? 'trail' : 'open')),
     byTerrain: by(r => r.stratum),
   };
+}
+
+/**
+ * Bearing (degrees) along the trail or road nearest the IPP, in whichever of
+ * its two directions is nearer `bearingDeg`; `bearingDeg` itself when there
+ * is no route within 150 m.
+ */
+function alongTrail(grid: TerrainGrid, bearingDeg: number): number {
+  const net = grid.network;
+  const hit = net?.nearest(0, 0, 150);
+  if (!net || !hit) return bearingDeg;
+  const a = net.edgeA[hit.edge];
+  const b = net.edgeB[hit.edge];
+  const along = (Math.atan2(net.nodeX[b] - net.nodeX[a], net.nodeY[b] - net.nodeY[a]) * 180) / Math.PI;
+  const diff = (d: number) => Math.abs((((d - bearingDeg) % 360) + 540) % 360 - 180);
+  const pick = diff(along) <= diff(along + 180) ? along : along + 180;
+  return ((pick % 360) + 360) % 360;
 }

@@ -1,6 +1,6 @@
 import Random from './random';
 import TerrainGrid, { Land } from './TerrainGrid';
-import { RouteKind } from './TrailNetwork';
+import { RouteKind, type NearestEdge } from './TrailNetwork';
 import {
   STRATEGIES,
   type MovementProfile,
@@ -23,15 +23,17 @@ import {
  *
  * Then it moves in up to two phases:
  *
- *  - **On the route network** (when `walkTrails` is set). When the IPP is on or near a trail or road,
+ *  - **On the route network.** When the IPP is on or near a trail or road,
  *    most agents (the profile's `trail.start` share) start on it and walk
- *    the network graph: they keep going along the trail, choose branches at
- *    junctions by their intended heading and strategy, and turn back at
- *    dead ends. Along the way they may leave the network: at a steady rate
- *    per km walked, and with extra chances at junctions, at high points
- *    (summits, where hikers often descend the wrong side) and where a
- *    mapped trail ends. An agent that never leaves ends on the trail, which
- *    is where subjects stopped by injury, heat or cold are found.
+ *    the network graph: they set off in the direction that better matches
+ *    their intended heading (drawn around the direction of travel), keep
+ *    going along the trail, choose branches at junctions by intent and
+ *    strategy, and turn back at dead ends. Along the way they may leave the
+ *    network: at a steady rate per km walked, and with extra chances at
+ *    junctions, at high points (summits, where hikers often descend the
+ *    wrong side) and where a mapped trail ends. An agent that never leaves
+ *    ends on the trail, which is where subjects stopped by injury, heat or
+ *    cold are found.
  *  - **Off the network.** Agents that left the network, and those that
  *    never started on it, take fixed-length steps. At each step they pick a
  *    heading by sampling candidate directions weighted by persistence,
@@ -41,7 +43,10 @@ import {
  *    strategy mix (mostly downhill and drainage following). Open water is a
  *    barrier. Ground steeper than the profile allows is strongly avoided;
  *    an agent that steps onto it anyway may fall, and then ends at the foot
- *    of the steep ground.
+ *    of the steep ground. An agent that has been clear of the network and
+ *    then reaches a trail or road takes it again (the profile's
+ *    `trail.rejoin` chance) and walks the network as above, picking the
+ *    direction nearer its current intent.
  *
  * The agent stops when it reaches its target distance, runs out of time
  * (when a time since last seen is given), gets boxed in, falls, or wanders
@@ -75,12 +80,6 @@ export interface SimulationParams {
   trackCount?: number;
   /** Number of candidate headings evaluated per step. */
   headingSamples?: number;
-  /**
-   * Start subjects on the trail network and walk the graph (see the
-   * on-route phase above). Off by default: on the incident benchmark it does
-   * not yet beat plain cross-country movement.
-   */
-  walkTrails?: boolean;
 }
 
 export type StopReason = 'distance' | 'time' | 'stuck' | 'boundary' | 'wander' | 'fall';
@@ -95,6 +94,8 @@ export interface TrailStats {
   startedOnRoute: number;
   /** Agents that started on the network and left it. */
   leftRoute: number;
+  /** Agents that reached the network from cross-country and walked it again. */
+  rejoinedRoute: number;
   departures: Record<DepartureCause, number>;
   /** Agents (from any start) that ended on or beside the network. */
   endedOnRoute: number;
@@ -170,6 +171,14 @@ const JUNCTION_INTENT = 1.5;
 const MIN_DEAD_END_RUN = 100;
 /** A high point only offers one chance to leave per this much walking (m). */
 const HIGH_POINT_SPACING = 300;
+/**
+ * An agent off the network must get at least this far (m, and at least
+ * 1.5 cells) from any trail or road before reaching one counts as finding
+ * it again. Stops an agent that just stepped off from stepping straight back.
+ */
+const REJOIN_CLEARANCE_M = 75;
+/** Most times one agent walks the network (start plus rejoins). */
+const MAX_LEGS = 12;
 
 /** Tobler's hiking function, normalised to 1 at its optimum (-5% grade). */
 export function toblerFactor(grade: number): number {
@@ -246,11 +255,12 @@ export function runSimulation(
   const net = terrain.network && terrain.network.edgeCount > 0 ? terrain.network : null;
   const snapRadius = Math.max(150, step * 2);
   const preferredKind = trail.trailPreference > 0 ? RouteKind.TRAIL : trail.trailPreference < 0 ? RouteKind.ROAD : undefined;
-  const startPoint = net && params.walkTrails
+  const startPoint = net
     ? (preferredKind != null ? net.nearest(0, 0, snapRadius, preferredKind) : null) ?? net.nearest(0, 0, snapRadius)
     : null;
   const segmentCounts = net ? new Float32Array(net.segments.length) : null;
   const endBuffer = Math.max(50, step);
+  const rejoinClearance = Math.max(REJOIN_CLEARANCE_M, step * 1.5);
 
   const stopReasons: Record<StopReason, number> = { distance: 0, time: 0, stuck: 0, boundary: 0, wander: 0, fall: 0 };
   const strategyCounts: Partial<Record<StrategyId, number>> = {};
@@ -258,6 +268,7 @@ export function runSimulation(
     networkNearIpp: startPoint != null,
     startedOnRoute: 0,
     leftRoute: 0,
+    rejoinedRoute: 0,
     departures: { enRoute: 0, junction: 0, highPoint: 0, deadEnd: 0 },
     endedOnRoute: 0,
   };
@@ -330,13 +341,12 @@ export function runSimulation(
   };
 
   /**
-   * Walk the route network from the start point. Returns a stop reason, or
-   * the cause of leaving the network (the agent's heading is then set to
+   * Walk the route network from the point `sp` on it. Returns a stop reason,
+   * or the cause of leaving the network (the agent's heading is then set to
    * the direction it leaves in).
    */
-  const walkNetwork = (): { stop: StopReason } | { departed: DepartureCause } | { continued: true } => {
+  const walkNetwork = (sp: NearestEdge): { stop: StopReason } | { departed: DepartureCause } | { continued: true } => {
     const g = net!;
-    const sp = startPoint!;
     let edge = sp.edge;
     // Head toward whichever end of the start edge better matches the
     // intent; from the very end of a trail, the only way is along it.
@@ -350,6 +360,7 @@ export function runSimulation(
     x = sp.x;
     y = sp.y;
     let lastHighPoint = -Infinity;
+    let turnedBack = false;
 
     const depart = (cause: DepartureCause, sideways: boolean): { departed: DepartureCause } => {
       if (sideways) {
@@ -411,8 +422,11 @@ export function runSimulation(
         // Past the edge of the loaded data: carry on as if the trail went on.
         if (g.atCoverageEdge(node)) return { continued: true };
         const run = g.segments[g.edgeSegment[edge]]?.lengthM ?? 0;
-        if (run >= MIN_DEAD_END_RUN && rng.next() < trail.departAtDeadEnd) return depart('deadEnd', false);
+        // A second dead end means the subject is boxed in on the network:
+        // they strike out cross-country rather than pace back and forth.
+        if (turnedBack || (run >= MIN_DEAD_END_RUN && rng.next() < trail.departAtDeadEnd)) return depart('deadEnd', false);
         // Turn back, and from now on head back the way they came.
+        turnedBack = true;
         next = edge;
         intent = heading + Math.PI;
       } else {
@@ -449,19 +463,37 @@ export function runSimulation(
     }
   };
 
-  /** Step cross-country until a stop condition. */
-  const walkOffRoute = (): StopReason => {
+  /**
+   * Step cross-country until a stop condition, or until the agent finds the
+   * route network again and takes it (returns the point it joins at).
+   */
+  const walkOffRoute = (canRejoin: boolean): StopReason | { rejoin: NearestEdge } => {
+    // Armed once the agent has been clear of every trail and road.
+    let armed = false;
     for (;;) {
       const stop = stopBeforeStep();
       if (stop) return stop;
 
       const here = terrain.indexAt(x, y);
       if (here < 0) return 'boundary';
-      pathCounts[here] += 1;
-      const z0 = terrain.elevationAt(x, y);
       const landHere = terrain.land[here];
       const onTrail = landHere === Land.TRAIL;
       const onRoad = landHere === Land.ROAD;
+      if (net && canRejoin && trail.rejoin > 0) {
+        const routeDistance = Math.min(terrain.trailDistance[here], terrain.roadDistance[here]);
+        if (!armed) {
+          if (routeDistance > rejoinClearance) armed = true;
+        } else if (onTrail || onRoad) {
+          // Found a trail or road: take it, or cross it and carry on.
+          armed = false;
+          if (rng.next() < trail.rejoin) {
+            const hit = net.nearest(x, y, step * 1.5);
+            if (hit) return { rejoin: hit };
+          }
+        }
+      }
+      pathCounts[here] += 1;
+      const z0 = terrain.elevationAt(x, y);
 
       // Sense nearby linear features (distance + unit vector toward them).
       let tPull = 0, tgx = 0, tgy = 0;
@@ -600,23 +632,42 @@ export function runSimulation(
 
     let reason: StopReason | null = null;
     const startsOnRoute = startPoint != null && rng.next() < trail.start;
-    if (startsOnRoute) {
-      trailStats.startedOnRoute++;
-      if (track) track.push([startPoint.x, startPoint.y]);
-      const outcome = walkNetwork();
-      if ('stop' in outcome) {
-        reason = outcome.stop;
-      } else if ('departed' in outcome) {
-        trailStats.leftRoute++;
-        trailStats.departures[outcome.departed]++;
-        // Once off the trail the subject is lost: the intent is now the
-        // direction they left in, and they move by the off-trail mix.
-        strategyId = pickStrategy(rng, trail.offTrail);
-        s = lostStrategies[strategyId];
-        intent = heading;
+    if (startsOnRoute) trailStats.startedOnRoute++;
+    let joinAt: NearestEdge | null = startsOnRoute ? startPoint : null;
+    let firstDeparture = true;
+    let rejoined = false;
+    for (let leg = 0; reason == null; leg++) {
+      if (joinAt) {
+        if (track) track.push([joinAt.x, joinAt.y]);
+        const outcome = walkNetwork(joinAt);
+        joinAt = null;
+        if ('stop' in outcome) {
+          reason = outcome.stop;
+          break;
+        }
+        if ('departed' in outcome) {
+          if (startsOnRoute && firstDeparture) {
+            trailStats.leftRoute++;
+            trailStats.departures[outcome.departed]++;
+          }
+          firstDeparture = false;
+          // Off the trail the subject is lost: the intent is now the
+          // direction they left in, and they move by the off-trail mix.
+          strategyId = pickStrategy(rng, trail.offTrail);
+          s = lostStrategies[strategyId];
+          intent = heading;
+        }
+      }
+      // Past MAX_LEGS, no more rejoining (guards against endless loops).
+      const off = walkOffRoute(leg < MAX_LEGS);
+      if (typeof off === 'string') {
+        reason = off;
+      } else {
+        joinAt = off.rejoin;
+        if (!rejoined) trailStats.rejoinedRoute++;
+        rejoined = true;
       }
     }
-    if (reason == null) reason = walkOffRoute();
     strategyCounts[strategyId] = (strategyCounts[strategyId] ?? 0) + 1;
 
     const end = terrain.indexAt(x, y);
