@@ -49,7 +49,6 @@ export function describeSimulation() {
     settings: {
       subjects: sim.agents,
       hours_missing: sim.hoursElapsed,
-      walk_trails: sim.walkTrails,
       display_mode: sim.mode,
       show_tracks: sim.showTracks,
       show_outlines: sim.showContours,
@@ -83,6 +82,7 @@ export function describeSimulation() {
             near_lkp: r.stats.trail.networkNearIpp,
             started_on_route: r.stats.trail.startedOnRoute,
             left_route: r.stats.trail.departures,
+            rejoined_route: r.stats.trail.rejoinedRoute,
             ended_on_or_beside_route: r.stats.trail.endedOnRoute,
             falls: r.stats.stopReasons.fall,
           },

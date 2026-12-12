@@ -86,7 +86,7 @@ describe('trail behavior', () => {
 
   it('keeps subjects who never leave the trail on it', () => {
     const grid = straight();
-    const result = runSimulation(grid, { agents: 400, seed: 1, distancesKm: DISTANCES, walkTrails: true, profile: profile(STAY_ON) });
+    const result = runSimulation(grid, { agents: 400, seed: 1, distancesKm: DISTANCES, profile: profile(STAY_ON) });
     expect(result.stats.trail.startedOnRoute).toBe(400);
     expect(result.stats.trail.leftRoute).toBe(0);
     expect(result.stats.trail.endedOnRoute).toBe(400);
@@ -96,26 +96,46 @@ describe('trail behavior', () => {
     expect(result.stats.distanceQuantilesKm[1]).toBeCloseTo(2, 0);
   });
 
-  it('stays off the network unless asked to walk it', () => {
+  it('takes a trail it reaches cross-country', () => {
+    // No trail at the IPP; one 800 m east, across the direction of travel.
+    const grid = gridWithTrails([trailLine([[800, -9000], [800, 9000]])]);
+    const run = (rejoin: number) => runSimulation(grid, {
+      agents: 600, seed: 10, distancesKm: DISTANCES, travelBearingDeg: 90, dispersionDeg: [5, 10, 20, 40],
+      profile: profile({ ...STAY_ON, rejoin }),
+    });
+    const never = run(0);
+    expect(never.stats.trail.networkNearIpp).toBe(false);
+    expect(never.stats.trail.rejoinedRoute).toBe(0);
+    const always = run(1);
+    expect(always.stats.trail.rejoinedRoute / 600).toBeGreaterThan(0.3);
+    // Once on it they follow it, so far more end on the trail.
+    expect(always.stats.trail.endedOnRoute).toBeGreaterThan(never.stats.trail.endedOnRoute * 2);
+  });
+
+  it('can take the trail again after leaving it', () => {
     const grid = straight();
-    const result = runSimulation(grid, { agents: 200, seed: 1, distancesKm: DISTANCES, profile: profile() });
-    expect(result.stats.trail.startedOnRoute).toBe(0);
-    expect(result.stats.trail.networkNearIpp).toBe(false);
-    // Trail segments are still ranked from where agents ended.
-    expect(result.segmentDensity!.reduce((sum, v) => sum + v, 0)).toBeGreaterThan(0);
+    const run = (rejoin: number) => runSimulation(grid, {
+      agents: 600, seed: 11, distancesKm: DISTANCES, travelBearingDeg: 0, dispersionDeg: [5, 10, 20, 40],
+      profile: profile({ ...STAY_ON, departPerKm: 0.6, rejoin }),
+    });
+    const never = run(0);
+    const often = run(1);
+    expect(never.stats.trail.rejoinedRoute).toBe(0);
+    expect(often.stats.trail.rejoinedRoute).toBeGreaterThan(0);
+    expect(often.stats.trail.endedOnRoute).toBeGreaterThan(never.stats.trail.endedOnRoute);
   });
 
   it('starts only the profile share of subjects on the trail', () => {
     const grid = straight();
     const result = runSimulation(grid, {
-      agents: 1000, seed: 2, distancesKm: DISTANCES, walkTrails: true, profile: profile({ ...STAY_ON, start: 0.3 }),
+      agents: 1000, seed: 2, distancesKm: DISTANCES, profile: profile({ ...STAY_ON, start: 0.3 }),
     });
     expect(result.stats.trail.startedOnRoute / 1000).toBeCloseTo(0.3, 1);
   });
 
   it('ignores a network that is far from the IPP', () => {
     const grid = gridWithTrails([trailLine([[3000, -9000], [3000, 9000]])]);
-    const result = runSimulation(grid, { agents: 200, seed: 3, distancesKm: DISTANCES, walkTrails: true, profile: profile() });
+    const result = runSimulation(grid, { agents: 200, seed: 3, distancesKm: DISTANCES, profile: profile() });
     expect(result.stats.trail.networkNearIpp).toBe(false);
     expect(result.stats.trail.startedOnRoute).toBe(0);
   });
@@ -123,7 +143,7 @@ describe('trail behavior', () => {
   it('leaves the trail at a steady rate per km walked', () => {
     const grid = straight();
     const result = runSimulation(grid, {
-      agents: 800, seed: 4, distancesKm: DISTANCES, walkTrails: true, profile: profile({ ...STAY_ON, departPerKm: 0.5 }),
+      agents: 800, seed: 4, distancesKm: DISTANCES, profile: profile({ ...STAY_ON, departPerKm: 0.5 }),
     });
     const left = result.stats.trail.leftRoute / 800;
     // About 1 - e^(-0.5 × median 2 km) ≈ 0.6 of subjects leave.
@@ -140,7 +160,7 @@ describe('trail behavior', () => {
       trailLine([[0, 300], [3000, 9000]]),
     ]);
     const result = runSimulation(grid, {
-      agents: 400, seed: 5, distancesKm: DISTANCES, walkTrails: true, travelBearingDeg: 0, dispersionDeg: [5, 10, 20, 40],
+      agents: 400, seed: 5, distancesKm: DISTANCES, travelBearingDeg: 0, dispersionDeg: [5, 10, 20, 40],
       profile: profile({ ...STAY_ON, departAtJunction: 1 }),
     });
     expect(result.stats.trail.departures.junction).toBeGreaterThan(300);
@@ -154,7 +174,7 @@ describe('trail behavior', () => {
       trailLine([[0, 300], [6000, 6000]]),
     ]);
     const result = runSimulation(grid, {
-      agents: 600, seed: 6, distancesKm: DISTANCES, walkTrails: true, travelBearingDeg: 45, dispersionDeg: [5, 10, 20, 40],
+      agents: 600, seed: 6, distancesKm: DISTANCES, travelBearingDeg: 45, dispersionDeg: [5, 10, 20, 40],
       profile: profile(STAY_ON),
     });
     let east = 0;
@@ -171,7 +191,7 @@ describe('trail behavior', () => {
       (x, y) => 2000 - 0.25 * Math.hypot(x, y - 1000),
     );
     const result = runSimulation(grid, {
-      agents: 600, seed: 7, distancesKm: DISTANCES, walkTrails: true, travelBearingDeg: 0, dispersionDeg: [5, 10, 20, 40],
+      agents: 600, seed: 7, distancesKm: DISTANCES, travelBearingDeg: 0, dispersionDeg: [5, 10, 20, 40],
       profile: profile({ ...STAY_ON, departAtHighPoint: 1 }),
     });
     expect(result.stats.trail.departures.highPoint).toBeGreaterThan(200);
@@ -189,14 +209,19 @@ describe('trail behavior', () => {
     expect(beyond / offTrail).toBeGreaterThan(0.5);
   });
 
-  it('turns back at a dead end unless it continues cross-country', () => {
+  it('turns back at a dead end, and strikes out at the next', () => {
+    // A 1 km spur, shorter than most subjects' target distance.
     const lines = [trailLine([[0, -200], [0, 800]])];
     const back = runSimulation(gridWithTrails(lines), {
-      agents: 300, seed: 8, distancesKm: DISTANCES, walkTrails: true, profile: profile({ ...STAY_ON }),
+      agents: 300, seed: 8, distancesKm: DISTANCES, profile: profile({ ...STAY_ON, rejoin: 0 }),
     });
-    expect(back.stats.trail.leftRoute).toBe(0);
+    // Nobody paces the spur until they give up; the ones who need to go
+    // further leave it, and only at its ends.
+    expect(back.stats.stopReasons.wander).toBeLessThanOrEqual(3);
+    expect(back.stats.trail.leftRoute).toBe(back.stats.trail.departures.deadEnd);
+    expect(back.stats.trail.departures.deadEnd).toBeGreaterThan(150);
     const on = runSimulation(gridWithTrails(lines), {
-      agents: 300, seed: 8, distancesKm: DISTANCES, walkTrails: true, profile: profile({ ...STAY_ON, departAtDeadEnd: 1 }),
+      agents: 300, seed: 8, distancesKm: DISTANCES, profile: profile({ ...STAY_ON, departAtDeadEnd: 1, rejoin: 0 }),
     });
     expect(on.stats.trail.departures.deadEnd).toBeGreaterThan(250);
   });
@@ -211,7 +236,7 @@ describe('falls', () => {
     grid.fillElevation(x => cliff(x));
     grid.computeDistanceFields();
     const base = { ...MOVEMENT_PROFILES.default, strategies: { direction: 1 }, maxGrade: 0.8 };
-    const params = { agents: 600, seed: 9, distancesKm: DISTANCES, walkTrails: true, travelBearingDeg: 90, dispersionDeg: [5, 10, 20, 40] };
+    const params = { agents: 600, seed: 9, distancesKm: DISTANCES, travelBearingDeg: 90, dispersionDeg: [5, 10, 20, 40] };
     const falls = runSimulation(grid, { ...params, profile: { ...base, fallChance: 1 } });
     expect(falls.stats.stopReasons.fall).toBeGreaterThan(0);
     // Fallen subjects slide to the foot of the cliff rather than stopping on its face.
@@ -242,7 +267,6 @@ describe('simulateOnTerrain with trails', () => {
       agents: 1000,
       seed: 1,
       trackCount: 0,
-      walkTrails: true,
       profile: { trail: { start: 1, departPerKm: 0.05 } },
     });
     expect(out.trailSegments.length).toBeGreaterThan(0);

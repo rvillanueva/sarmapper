@@ -127,6 +127,12 @@ export interface TrailBehavior {
   /** Strategy mix once off the network. */
   offTrail: StrategyMix;
   /**
+   * Chance that a subject off the network who reaches a trail or road takes
+   * it and walks the network again (rather than crossing it), whether they
+   * left a trail earlier or set off cross-country.
+   */
+  rejoin: number;
+  /**
    * Scale on trail and road attraction once a subject has left the network.
    * Lost subjects who find a trail again mostly walk out and never become
    * SAR finds, so the ones a search is looking for rarely do.
@@ -142,6 +148,7 @@ const DEFAULT_TRAIL: TrailBehavior = {
   departAtHighPoint: 0.15,
   departAtDeadEnd: 0.3,
   offTrail: { downhill: 0.3, drainage: 0.25, random: 0.2, route: 0.15, direction: 0.1 },
+  rejoin: 0.6,
   offTrailRouteFactor: 1,
 };
 
@@ -177,38 +184,38 @@ export function withOverrides(base: MovementProfile, overrides?: ProfileOverride
  */
 export const MOVEMENT_PROFILES: Record<string, MovementProfile> = {
   default: DEFAULT_PROFILE,
-  hiker: p({ strategies: { route: 0.5, random: 0.15, direction: 0.12, downhill: 0.1, viewEnhancing: 0.08, drainage: 0.05 }, trail: { start: 0.9 } }),
-  hunter: p({ strategies: { random: 0.3, direction: 0.25, route: 0.2, downhill: 0.1, drainage: 0.1, viewEnhancing: 0.05 }, maxGrade: 1.2, trail: { start: 0.25, departPerKm: 0.4 } }),
-  angler: p({ strategies: { drainage: 0.45, route: 0.25, random: 0.2, downhill: 0.1 }, trail: { start: 0.5, departPerKm: 0.3, offTrail: { drainage: 0.6, downhill: 0.2, random: 0.1, route: 0.1 } } }),
-  gatherer: p({ strategies: { random: 0.55, route: 0.15, downhill: 0.15, drainage: 0.1, direction: 0.05 }, movingFraction: 0.35, trail: { start: 0.2, departPerKm: 0.6 } }),
+  hiker: p({ strategies: { route: 0.5, random: 0.15, direction: 0.12, downhill: 0.1, viewEnhancing: 0.08, drainage: 0.05 }, trail: { rejoin: 0.8, start: 0.9 } }),
+  hunter: p({ strategies: { random: 0.3, direction: 0.25, route: 0.2, downhill: 0.1, drainage: 0.1, viewEnhancing: 0.05 }, maxGrade: 1.2, trail: { rejoin: 0.4, start: 0.25, departPerKm: 0.4 } }),
+  angler: p({ strategies: { drainage: 0.45, route: 0.25, random: 0.2, downhill: 0.1 }, trail: { rejoin: 0.5, start: 0.5, departPerKm: 0.3, offTrail: { drainage: 0.6, downhill: 0.2, random: 0.1, route: 0.1 } } }),
+  gatherer: p({ strategies: { random: 0.55, route: 0.15, downhill: 0.15, drainage: 0.1, direction: 0.05 }, movingFraction: 0.35, trail: { rejoin: 0.3, start: 0.2, departPerKm: 0.6 } }),
   camper: p({ strategies: { route: 0.4, random: 0.3, downhill: 0.15, drainage: 0.1, viewEnhancing: 0.05 }, trail: { start: 0.6, departPerKm: 0.15 } }),
-  climber: p({ strategies: { viewEnhancing: 0.45, route: 0.3, random: 0.15, direction: 0.1 }, maxGrade: 1.6, trail: { start: 0.7, departAtHighPoint: 0.5, offTrail: { downhill: 0.35, viewEnhancing: 0.2, drainage: 0.2, random: 0.15, route: 0.1 } } }),
-  runner: p({ strategies: { route: 0.75, random: 0.1, direction: 0.1, downhill: 0.05 }, speedKmh: 6, movingFraction: 0.5, trail: { start: 0.95, departPerKm: 0.04 } }),
-  mountainbiker: p({ strategies: { route: 0.8, random: 0.1, downhill: 0.1 }, speedKmh: 8, trailSpeedFactor: 1.8, maxGrade: 0.6, trail: { start: 0.95, departPerKm: 0.02, departAtJunction: 0.02, departAtHighPoint: 0.05, departAtDeadEnd: 0.2, offTrail: { route: 0.5, downhill: 0.3, random: 0.2 } } }),
-  horsebackrider: p({ strategies: { route: 0.7, random: 0.15, direction: 0.15 }, speedKmh: 5, maxGrade: 0.7, trail: { start: 0.9, departPerKm: 0.03, departAtDeadEnd: 0.3 } }),
-  atv: p({ strategies: { route: 0.85, random: 0.1, direction: 0.05 }, speedKmh: 6, trailSpeedFactor: 3, maxGrade: 0.5, trail: { start: 0.95, trailPreference: 0, departPerKm: 0.02, departAtJunction: 0.01, departAtHighPoint: 0.02, departAtDeadEnd: 0.3, offTrail: { route: 0.6, downhill: 0.2, random: 0.2 } } }),
-  fourwd: p({ strategies: { route: 0.9, random: 0.1 }, speedKmh: 4, trailSpeedFactor: 5, maxGrade: 0.4, trail: { start: 0.95, trailPreference: -1, departPerKm: 0.01, departAtJunction: 0.01, departAtHighPoint: 0.02, departAtDeadEnd: 0.2, offTrail: { route: 0.7, downhill: 0.2, random: 0.1 } } }),
-  vehicle: p({ strategies: { route: 0.9, random: 0.1 }, speedKmh: 4, trailSpeedFactor: 5, maxGrade: 0.4, trail: { start: 0.95, trailPreference: -1, departPerKm: 0.01, departAtJunction: 0.01, departAtHighPoint: 0.02, departAtDeadEnd: 0.2, offTrail: { route: 0.7, downhill: 0.2, random: 0.1 } } }),
-  abandonedvehicle: p({ strategies: { route: 0.65, direction: 0.15, random: 0.1, downhill: 0.1 }, trail: { start: 0.8, trailPreference: -0.5, departPerKm: 0.1 } }),
-  snowmobiler: p({ strategies: { route: 0.6, random: 0.2, direction: 0.2 }, speedKmh: 3, trailSpeedFactor: 4, maxGrade: 0.7, trail: { start: 0.8, trailPreference: 0, departPerKm: 0.1 } }),
-  skieralpine: p({ strategies: { downhill: 0.5, drainage: 0.2, route: 0.2, random: 0.1 }, speedKmh: 3, trail: { start: 0.6, departPerKm: 0.3, offTrail: { downhill: 0.5, drainage: 0.3, random: 0.1, route: 0.1 } } }),
-  skiernordic: p({ strategies: { route: 0.55, downhill: 0.2, random: 0.15, direction: 0.1 }, speedKmh: 4, trail: { start: 0.85, departPerKm: 0.06 } }),
-  snowboarder: p({ strategies: { downhill: 0.55, drainage: 0.25, route: 0.1, random: 0.1 }, speedKmh: 2.5, trail: { start: 0.6, departPerKm: 0.35, offTrail: { downhill: 0.5, drainage: 0.35, random: 0.1, route: 0.05 } } }),
-  snowshoer: p({ strategies: { route: 0.45, random: 0.2, direction: 0.15, downhill: 0.15, drainage: 0.05 }, speedKmh: 2.5, trail: { start: 0.8, departPerKm: 0.1 } }),
-  caver: p({ strategies: { random: 0.6, route: 0.4 }, speedKmh: 1, movingFraction: 0.3, trail: { start: 0.3 } }),
-  child1to3: p({ strategies: { random: 0.7, downhill: 0.3 }, speedKmh: 1.5, movingFraction: 0.3, maxGrade: 0.5, senseRadius: 40, trail: { start: 0.3, departPerKm: 0.8, offTrail: { random: 0.6, downhill: 0.3, route: 0.1 } } }),
-  child4to6: p({ strategies: { random: 0.5, route: 0.2, downhill: 0.25, viewEnhancing: 0.05 }, speedKmh: 2, movingFraction: 0.35, maxGrade: 0.6, senseRadius: 60, trail: { start: 0.4, departPerKm: 0.5, offTrail: { random: 0.5, downhill: 0.3, route: 0.2 } } }),
-  child7to9: p({ strategies: { route: 0.35, random: 0.35, downhill: 0.15, viewEnhancing: 0.1, direction: 0.05 }, speedKmh: 2.5, movingFraction: 0.4, senseRadius: 100, trail: { start: 0.6, departPerKm: 0.25 } }),
+  climber: p({ strategies: { viewEnhancing: 0.45, route: 0.3, random: 0.15, direction: 0.1 }, maxGrade: 1.6, trail: { rejoin: 0.7, start: 0.7, departAtHighPoint: 0.5, offTrail: { downhill: 0.35, viewEnhancing: 0.2, drainage: 0.2, random: 0.15, route: 0.1 } } }),
+  runner: p({ strategies: { route: 0.75, random: 0.1, direction: 0.1, downhill: 0.05 }, speedKmh: 6, movingFraction: 0.5, trail: { rejoin: 0.85, start: 0.95, departPerKm: 0.04 } }),
+  mountainbiker: p({ strategies: { route: 0.8, random: 0.1, downhill: 0.1 }, speedKmh: 8, trailSpeedFactor: 1.8, maxGrade: 0.6, trail: { rejoin: 0.9, start: 0.95, departPerKm: 0.02, departAtJunction: 0.02, departAtHighPoint: 0.05, departAtDeadEnd: 0.2, offTrail: { route: 0.5, downhill: 0.3, random: 0.2 } } }),
+  horsebackrider: p({ strategies: { route: 0.7, random: 0.15, direction: 0.15 }, speedKmh: 5, maxGrade: 0.7, trail: { rejoin: 0.9, start: 0.9, departPerKm: 0.03, departAtDeadEnd: 0.3 } }),
+  atv: p({ strategies: { route: 0.85, random: 0.1, direction: 0.05 }, speedKmh: 6, trailSpeedFactor: 3, maxGrade: 0.5, trail: { rejoin: 0.9, start: 0.95, trailPreference: 0, departPerKm: 0.02, departAtJunction: 0.01, departAtHighPoint: 0.02, departAtDeadEnd: 0.3, offTrail: { route: 0.6, downhill: 0.2, random: 0.2 } } }),
+  fourwd: p({ strategies: { route: 0.9, random: 0.1 }, speedKmh: 4, trailSpeedFactor: 5, maxGrade: 0.4, trail: { rejoin: 0.9, start: 0.95, trailPreference: -1, departPerKm: 0.01, departAtJunction: 0.01, departAtHighPoint: 0.02, departAtDeadEnd: 0.2, offTrail: { route: 0.7, downhill: 0.2, random: 0.1 } } }),
+  vehicle: p({ strategies: { route: 0.9, random: 0.1 }, speedKmh: 4, trailSpeedFactor: 5, maxGrade: 0.4, trail: { rejoin: 0.9, start: 0.95, trailPreference: -1, departPerKm: 0.01, departAtJunction: 0.01, departAtHighPoint: 0.02, departAtDeadEnd: 0.2, offTrail: { route: 0.7, downhill: 0.2, random: 0.1 } } }),
+  abandonedvehicle: p({ strategies: { route: 0.65, direction: 0.15, random: 0.1, downhill: 0.1 }, trail: { rejoin: 0.8, start: 0.8, trailPreference: -0.5, departPerKm: 0.1 } }),
+  snowmobiler: p({ strategies: { route: 0.6, random: 0.2, direction: 0.2 }, speedKmh: 3, trailSpeedFactor: 4, maxGrade: 0.7, trail: { rejoin: 0.8, start: 0.8, trailPreference: 0, departPerKm: 0.1 } }),
+  skieralpine: p({ strategies: { downhill: 0.5, drainage: 0.2, route: 0.2, random: 0.1 }, speedKmh: 3, trail: { rejoin: 0.4, start: 0.6, departPerKm: 0.3, offTrail: { downhill: 0.5, drainage: 0.3, random: 0.1, route: 0.1 } } }),
+  skiernordic: p({ strategies: { route: 0.55, downhill: 0.2, random: 0.15, direction: 0.1 }, speedKmh: 4, trail: { rejoin: 0.8, start: 0.85, departPerKm: 0.06 } }),
+  snowboarder: p({ strategies: { downhill: 0.55, drainage: 0.25, route: 0.1, random: 0.1 }, speedKmh: 2.5, trail: { rejoin: 0.3, start: 0.6, departPerKm: 0.35, offTrail: { downhill: 0.5, drainage: 0.35, random: 0.1, route: 0.05 } } }),
+  snowshoer: p({ strategies: { route: 0.45, random: 0.2, direction: 0.15, downhill: 0.15, drainage: 0.05 }, speedKmh: 2.5, trail: { rejoin: 0.7, start: 0.8, departPerKm: 0.1 } }),
+  caver: p({ strategies: { random: 0.6, route: 0.4 }, speedKmh: 1, movingFraction: 0.3, trail: { rejoin: 0.3, start: 0.3 } }),
+  child1to3: p({ strategies: { random: 0.7, downhill: 0.3 }, speedKmh: 1.5, movingFraction: 0.3, maxGrade: 0.5, senseRadius: 40, trail: { rejoin: 0.15, start: 0.3, departPerKm: 0.8, offTrail: { random: 0.6, downhill: 0.3, route: 0.1 } } }),
+  child4to6: p({ strategies: { random: 0.5, route: 0.2, downhill: 0.25, viewEnhancing: 0.05 }, speedKmh: 2, movingFraction: 0.35, maxGrade: 0.6, senseRadius: 60, trail: { rejoin: 0.3, start: 0.4, departPerKm: 0.5, offTrail: { random: 0.5, downhill: 0.3, route: 0.2 } } }),
+  child7to9: p({ strategies: { route: 0.35, random: 0.35, downhill: 0.15, viewEnhancing: 0.1, direction: 0.05 }, speedKmh: 2.5, movingFraction: 0.4, senseRadius: 100, trail: { rejoin: 0.5, start: 0.6, departPerKm: 0.25 } }),
   child10to12: p({ strategies: { route: 0.4, random: 0.25, viewEnhancing: 0.15, direction: 0.1, downhill: 0.1 }, speedKmh: 3, movingFraction: 0.4, trail: { start: 0.7, departPerKm: 0.15 } }),
   child13to15: p({ strategies: { route: 0.45, random: 0.2, direction: 0.15, viewEnhancing: 0.1, downhill: 0.1 }, speedKmh: 3.5, trail: { start: 0.75, departPerKm: 0.12 } }),
-  dementia: p({ strategies: { direction: 0.5, route: 0.3, random: 0.15, downhill: 0.05 }, speedKmh: 2.5, movingFraction: 0.5, maxGrade: 0.6, senseRadius: 60, trail: { start: 0.6, trailPreference: 0, departPerKm: 0.3, offTrail: { direction: 0.45, random: 0.25, route: 0.2, downhill: 0.1 } } }),
-  autistic: p({ strategies: { random: 0.35, drainage: 0.3, route: 0.2, direction: 0.15 }, speedKmh: 3, senseRadius: 80, trail: { start: 0.4, departPerKm: 0.5, offTrail: { drainage: 0.4, random: 0.35, direction: 0.15, route: 0.1 } } }),
-  despondent: p({ strategies: { viewEnhancing: 0.35, route: 0.25, random: 0.25, direction: 0.15 }, movingFraction: 0.3, trail: { start: 0.6, departPerKm: 0.3, departAtHighPoint: 0.4, offTrail: { viewEnhancing: 0.35, random: 0.3, direction: 0.2, downhill: 0.15 } } }),
+  dementia: p({ strategies: { direction: 0.5, route: 0.3, random: 0.15, downhill: 0.05 }, speedKmh: 2.5, movingFraction: 0.5, maxGrade: 0.6, senseRadius: 60, trail: { rejoin: 0.5, start: 0.6, trailPreference: 0, departPerKm: 0.3, offTrail: { direction: 0.45, random: 0.25, route: 0.2, downhill: 0.1 } } }),
+  autistic: p({ strategies: { random: 0.35, drainage: 0.3, route: 0.2, direction: 0.15 }, speedKmh: 3, senseRadius: 80, trail: { rejoin: 0.3, start: 0.4, departPerKm: 0.5, offTrail: { drainage: 0.4, random: 0.35, direction: 0.15, route: 0.1 } } }),
+  despondent: p({ strategies: { viewEnhancing: 0.35, route: 0.25, random: 0.25, direction: 0.15 }, movingFraction: 0.3, trail: { rejoin: 0.3, start: 0.6, departPerKm: 0.3, departAtHighPoint: 0.4, offTrail: { viewEnhancing: 0.35, random: 0.3, direction: 0.2, downhill: 0.15 } } }),
   mentaldisability: p({ strategies: { route: 0.4, random: 0.35, direction: 0.15, downhill: 0.1 }, speedKmh: 2.5, senseRadius: 80, trail: { start: 0.6, departPerKm: 0.2 } }),
   mentalillness: p({ strategies: { random: 0.35, direction: 0.3, route: 0.25, downhill: 0.1 }, trail: { start: 0.5, departPerKm: 0.3 } }),
   substanceabuse: p({ strategies: { random: 0.4, route: 0.3, downhill: 0.2, direction: 0.1 }, speedKmh: 2.5, movingFraction: 0.35, maxGrade: 0.7, trail: { start: 0.5, departPerKm: 0.3 } }),
   worker: p({ strategies: { route: 0.5, random: 0.2, direction: 0.2, downhill: 0.1 }, trail: { start: 0.5, departPerKm: 0.2 } }),
-  abduction: p({ strategies: { route: 0.8, random: 0.2 }, speedKmh: 4, trailSpeedFactor: 5, trail: { start: 0.95, trailPreference: -1, departPerKm: 0.01, departAtJunction: 0, departAtHighPoint: 0, departAtDeadEnd: 0.1, offTrail: { route: 0.8, random: 0.2 } } }),
+  abduction: p({ strategies: { route: 0.8, random: 0.2 }, speedKmh: 4, trailSpeedFactor: 5, trail: { rejoin: 0.9, start: 0.95, trailPreference: -1, departPerKm: 0.01, departAtJunction: 0, departAtHighPoint: 0, departAtDeadEnd: 0.1, offTrail: { route: 0.8, random: 0.2 } } }),
 };
 
 export function getMovementProfile(hierarchy: string[] | undefined | null): MovementProfile {
