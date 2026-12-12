@@ -154,8 +154,14 @@ const QUANTILES = [0.25, 0.5, 0.75, 0.95];
  * and open starts) the final dispersion matches LPB. Individual searches
  * still differ from LPB where their terrain channels or spreads subjects.
  * Refit with the sweep in tools/benchmark/calibration.bench.test.ts.
+ *
+ * Fit on 2026-12-11-open (120 runs, 2000 agents), median sim − LPB at
+ * 25/50/75/95%: 1.0 → +10/+14/+14/+12°, 0.8 → +8/+8/0/−3°, 0.55 →
+ * +6/+3/−14/−15°. One factor can't fit every quantile: narrowing cuts the
+ * wide angles far more than the narrow ones, which terrain keeps ~8° too
+ * wide. 0.8 is the closest overall.
  */
-export const DISPERSION_SCALE = 1;
+export const DISPERSION_SCALE = 0.8;
 /** Score penalty for a step onto ground steeper than the profile allows. */
 const STEEP_PENALTY = 4;
 /** Extra weight on the intended heading when choosing a branch at a junction. */

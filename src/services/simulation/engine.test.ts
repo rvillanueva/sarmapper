@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import Random from './random';
 import TerrainGrid, { Land } from './TerrainGrid';
-import { runSimulation, sampleQuantiles, toblerFactor } from './engine';
+import { DISPERSION_SCALE, runSimulation, sampleQuantiles, toblerFactor } from './engine';
 import { MOVEMENT_PROFILES, type MovementProfile } from './strategies';
 import { findHotspots } from './hotspots';
 import { requiredRadius, simulateOnTerrain, bearingDeg } from './simulate';
@@ -152,10 +152,28 @@ describe('runSimulation', () => {
       dispersionDeg: dispersion,
       travelBearingDeg: 90,
       profile: profile({ strategies: { direction: 1 } }),
+      dispersionScale: 1,
     });
     const q = result.stats.dispersionQuantilesDeg!;
     q.forEach((v, i) => expect(Math.abs(v - dispersion[i])).toBeLessThan(Math.max(6, dispersion[i] * 0.25)));
     expect(runSimulation(grid, { agents: 50, seed: 1, distancesKm: DISTANCES, profile: profile() }).stats.dispersionQuantilesDeg).toBeNull();
+  });
+
+  it('draws starting headings narrower than LPB by DISPERSION_SCALE', () => {
+    const grid = flatGrid();
+    const params = {
+      agents: 3000,
+      seed: 12,
+      distancesKm: DISTANCES,
+      dispersionDeg: [10, 30, 60, 120],
+      travelBearingDeg: 90,
+      profile: profile({ strategies: { direction: 1 } }),
+    };
+    expect(DISPERSION_SCALE).toBeLessThan(1);
+    const scaled = runSimulation(grid, params).stats.dispersionQuantilesDeg!;
+    const unscaled = runSimulation(grid, { ...params, dispersionScale: 1 }).stats.dispersionQuantilesDeg!;
+    expect(scaled[2]).toBeLessThan(unscaled[2]);
+    expect(scaled[3]).toBeLessThan(unscaled[3]);
   });
 
   it('pulls route-travelers onto trails', () => {
