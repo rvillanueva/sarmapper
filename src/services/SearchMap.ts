@@ -50,6 +50,12 @@ export default class SearchMap extends EventEmitter {
   /** The object highlighted on the map, as selected in the objects panel. */
   _selectedId: string | null = null;
 
+  /**
+   * A map control left of the place search, for React to render into (the
+   * export button). Created when the map loads.
+   */
+  controlSlot: HTMLDivElement | null = null;
+
   constructor() {
     super();
     this.map = null;
@@ -64,6 +70,12 @@ export default class SearchMap extends EventEmitter {
       zoom: 10,
     });
     this.map.addControl(new mapboxgl.NavigationControl(), 'top-left');
+    // Top-right controls sit in a row (App.css), so this slot comes first,
+    // left of the place search.
+    const slot = document.createElement('div');
+    slot.className = 'mapboxgl-ctrl map-control-slot';
+    this.controlSlot = slot;
+    this.map.addControl({ onAdd: () => slot, onRemove: () => slot.remove() }, 'top-right');
     this.map.addControl(new MapboxGeocoder({
       accessToken: mapboxgl.accessToken,
       mapboxgl: mapboxgl,

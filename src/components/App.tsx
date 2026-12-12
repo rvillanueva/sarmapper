@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useCallback, useState } from "react";
+import { createPortal } from "react-dom";
 import "./App.css";
 import Navbar, { type MobileView } from "./Navbar";
 import MapSwitcher from "./MapSwitcher";
+import ExportMenu from "./ExportMenu";
 import Legend from "./Legend";
 import BehaviorBadge from "./BehaviorBadge";
 import MapContextMenu from "./MapContextMenu";
@@ -111,6 +113,7 @@ export default function App({ projectId, intro = false }: { projectId: string | 
   const hasTravel = useAppStore((s) => s.travel !== null);
   const behavior = useAppStore((s) => s.behavior);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
+  const [controlSlot, setControlSlot] = useState<HTMLDivElement | null>(null);
   const activeModal = useUiStore((s) => s.activeModal);
   const setActiveModal = useUiStore((s) => s.setActiveModal);
   const [project, setProject] = useState<Project | null | undefined>(undefined);
@@ -179,6 +182,7 @@ export default function App({ projectId, intro = false }: { projectId: string | 
     useAppStore.getState().loadMapObjects(mapObjects);
     searchMap.on("move", () => setMapCenter(searchMap.getLngLat()));
     searchMap.load("map", startPoint);
+    setControlSlot(searchMap.controlSlot);
 
     let timer: ReturnType<typeof setTimeout> | null = null;
     let isDragging = false;
@@ -392,6 +396,7 @@ export default function App({ projectId, intro = false }: { projectId: string | 
         >
           <div id="map" />
           <MapSwitcher />
+          {controlSlot && createPortal(<ExportMenu />, controlSlot)}
           <div className="absolute top-[158px] left-[10px] bottom-8 z-10 pointer-events-none flex flex-col items-start gap-2 [&>*]:pointer-events-auto [&>*]:min-h-0">
             <ObjectsPanel />
             <SimulationPanel />

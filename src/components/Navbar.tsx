@@ -1,9 +1,6 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { Tooltip } from "@base-ui/react/tooltip";
-import Link from "next/link";
 import {
-  Database,
-  Download,
   Info,
   X,
   Plus,
@@ -14,7 +11,6 @@ import { useAppStore } from "../store/appStore";
 import type { ModalType } from "../store/uiStore";
 import EditableTitle from "./EditableTitle";
 import BehaviorProfiles from "../services/statistics/StatisticalBehaviorProfiles";
-import { downloadGPX, downloadKML } from "../actions/downloadActions";
 import Subscribe from "./Subscribe";
 import ProfileSelector from "./ProfileSelector";
 import BehaviorStats from "./BehaviorStats";
@@ -24,8 +20,6 @@ import {
   modalDescriptionClass,
   modalPanelBase,
   modalTitleClass,
-  primaryButtonClass,
-  secondaryButtonClass,
 } from "./ui";
 
 export type { ModalType };
@@ -40,10 +34,7 @@ interface NavbarProps {
   setActiveModal: (modal: ModalType) => void;
 }
 
-const navItems = [
-  { id: "export" as const, label: "Export", icon: Download },
-  { id: "about" as const, label: "About", icon: Info },
-];
+const navItems = [{ id: "about" as const, label: "About", icon: Info }];
 
 const modalPanelClass = `${modalPanelBase} max-w-md`;
 
@@ -171,22 +162,6 @@ export default function Navbar({
                 </Tooltip.Root>
               );
             })}
-            <Tooltip.Root>
-              <Tooltip.Trigger
-                render={<Link href="/incidents" />}
-                className="flex items-center justify-center h-8 w-8 rounded-md transition-colors duration-150 cursor-pointer text-slate-warm hover:text-ink hover:bg-snow"
-                aria-label="Incidents"
-              >
-                <Database size={18} strokeWidth={1.75} />
-              </Tooltip.Trigger>
-              <Tooltip.Portal>
-                <Tooltip.Positioner side="bottom" sideOffset={6} className="z-60">
-                  <Tooltip.Popup className="rounded-md bg-ink px-2 py-1 text-[12px] font-medium text-white shadow-md transition-opacity duration-100 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0">
-                    Incidents
-                  </Tooltip.Popup>
-                </Tooltip.Positioner>
-              </Tooltip.Portal>
-            </Tooltip.Root>
             <div className="mx-1 h-5 w-px bg-rule" aria-hidden />
             <a
               href="/"
@@ -225,32 +200,6 @@ export default function Navbar({
                 </a>{" "}
                 (2011)
               </p>
-            </div>
-          </Dialog.Popup>
-        </Dialog.Portal>
-      </Dialog.Root>
-
-      {/* Export Modal */}
-      <Dialog.Root open={activeModal === "export"} onOpenChange={handleOpenChange}>
-        <Dialog.Portal>
-          <Dialog.Backdrop className={backdropClass} />
-          <Dialog.Popup className={`${modalPanelBase} max-w-sm`}>
-            <ModalHeader title="Export" description="Download markers, range rings and the direction of travel for GPS units and mapping tools." />
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                onClick={downloadGPX}
-                className={`${primaryButtonClass} py-2.5`}
-              >
-                <Download size={15} strokeWidth={1.75} />
-                GPX
-              </button>
-              <button
-                onClick={downloadKML}
-                className={`${secondaryButtonClass} py-2.5`}
-              >
-                <Download size={15} strokeWidth={1.75} />
-                KML
-              </button>
             </div>
           </Dialog.Popup>
         </Dialog.Portal>

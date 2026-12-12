@@ -331,7 +331,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "show_panel",
     description:
-      "Open part of the interface for the user: the simulation panel, the search stats panel (time missing and weather), the behavior details dialog (ring statistics), the map objects panel (markers, the IPP and direction of travel, with coordinates), or the export dialog (GPX/KML download).",
+      "Open part of the interface for the user: the simulation panel, the search stats panel (time missing and weather), the behavior details dialog (ring statistics), the map objects panel (markers, the IPP and direction of travel, with coordinates), or the export menu over the map (GPX/KML download).",
     input_schema: obj(
       {
         panel: {
