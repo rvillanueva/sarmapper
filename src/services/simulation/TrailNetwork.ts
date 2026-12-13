@@ -379,6 +379,62 @@ export default class TrailNetwork {
     return best;
   }
 
+  /**
+   * Follow the route from `node` along `edge` the way a walker sees it: on
+   * through plain bends (degree-2 nodes) until the next junction or dead
+   * end, or until `maxM` metres. Returns where that look ends, how far it
+   * is along the route, and the last edge taken.
+   */
+  lookahead(node: number, edge: number, maxM: number): { node: number; edge: number; lengthM: number } {
+    let length = 0;
+    let at = node;
+    let e = edge;
+    for (;;) {
+      length += this.edgeLength[e];
+      at = this.other(e, at);
+      if (length >= maxM || this.degree(at) !== 2) break;
+      const adj = this.adjacency[at];
+      const next = adj[0] === e ? adj[1] : adj[0];
+      if (next === edge) break; // closed loop
+      e = next;
+    }
+    return { node: at, edge: e, lengthM: length };
+  }
+
+  /**
+   * Shortest route lengths (metres) from a point on an edge to every node
+   * within `maxM` along the network (Dijkstra). `via[n]` is the edge a walker
+   * takes into node n on that route, or -1 for nodes out of reach and for the
+   * start edge's own ends. Nodes out of reach have distance Infinity.
+   */
+  shortestPaths(start: NearestEdge, maxM: number): { distance: Float64Array; via: Int32Array } {
+    const n = this.nodeCount;
+    const distance = new Float64Array(n).fill(Infinity);
+    const via = new Int32Array(n).fill(-1);
+    const heap = new MinHeap();
+    const len = this.edgeLength[start.edge];
+    const a = this.edgeA[start.edge];
+    const b = this.edgeB[start.edge];
+    distance[a] = start.t * len;
+    distance[b] = (1 - start.t) * len;
+    heap.push(a, distance[a]);
+    heap.push(b, distance[b]);
+    while (heap.size) {
+      const [node, d] = heap.pop();
+      if (d > distance[node]) continue;
+      for (const e of this.adjacency[node]) {
+        const other = this.other(e, node);
+        const nd = d + this.edgeLength[e];
+        if (nd < distance[other] && nd <= maxM) {
+          distance[other] = nd;
+          via[other] = e;
+          heap.push(other, nd);
+        }
+      }
+    }
+    return { distance, via };
+  }
+
   /** Polyline of a segment in local metres. */
   segmentPoints(s: number): [number, number][] {
     return this.segments[s].nodes.map(n => [this.nodeX[n], this.nodeY[n]]);
@@ -447,4 +503,56 @@ export function clipPolyline(
   }
   if (current.length > 1) out.push(current);
   return out;
+}
+
+/** Binary min-heap of (node, key) pairs for Dijkstra. */
+class MinHeap {
+  private nodes: number[] = [];
+  private keys: number[] = [];
+
+  get size() {
+    return this.nodes.length;
+  }
+
+  push(node: number, key: number) {
+    const nodes = this.nodes;
+    const keys = this.keys;
+    let i = nodes.length;
+    nodes.push(node);
+    keys.push(key);
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (keys[parent] <= key) break;
+      nodes[i] = nodes[parent];
+      keys[i] = keys[parent];
+      i = parent;
+    }
+    nodes[i] = node;
+    keys[i] = key;
+  }
+
+  pop(): [number, number] {
+    const nodes = this.nodes;
+    const keys = this.keys;
+    const top: [number, number] = [nodes[0], keys[0]];
+    const lastNode = nodes.pop()!;
+    const lastKey = keys.pop()!;
+    const n = nodes.length;
+    if (n > 0) {
+      let i = 0;
+      for (;;) {
+        const l = 2 * i + 1;
+        if (l >= n) break;
+        const r = l + 1;
+        const c = r < n && keys[r] < keys[l] ? r : l;
+        if (keys[c] >= lastKey) break;
+        nodes[i] = nodes[c];
+        keys[i] = keys[c];
+        i = c;
+      }
+      nodes[i] = lastNode;
+      keys[i] = lastKey;
+    }
+    return top;
+  }
 }

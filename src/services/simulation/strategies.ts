@@ -33,6 +33,14 @@ export interface StrategyWeights {
   downhill: number;
   /** How much steep ground (high Tobler cost) is avoided. */
   slopeAversion: number;
+  /**
+   * How a subject on the trail network picks its way (see the engine):
+   *  - `local`: decides each junction by what it sees down each branch.
+   *  - `destination`: picks a place on the network ahead, in its direction of
+   *    travel, and follows the shortest route there, with wrong turns.
+   *  - `summit`: as `destination`, heading for a nearby high point.
+   */
+  navigation: 'local' | 'destination' | 'summit';
 }
 
 export const STRATEGIES: Record<StrategyId, StrategyWeights & { label: string; description: string }> = {
@@ -40,37 +48,37 @@ export const STRATEGIES: Record<StrategyId, StrategyWeights & { label: string; d
     label: 'Random traveling',
     description: 'Wanders with little purpose. Uses trails when it comes across them.',
     persistence: 1.0, intent: 0.4, trailFollow: 0.8, trailAttract: 0.5,
-    roadFollow: 0.6, roadAttract: 0.3, streamAttract: 0, downhill: 0.4, slopeAversion: 1.0,
+    roadFollow: 0.6, roadAttract: 0.3, streamAttract: 0, downhill: 0.4, slopeAversion: 1.0, navigation: 'local',
   },
   route: {
     label: 'Route traveling',
     description: 'Seeks out and follows trails and roads.',
     persistence: 1.6, intent: 0.6, trailFollow: 3.0, trailAttract: 2.5,
-    roadFollow: 2.5, roadAttract: 2.0, streamAttract: 0, downhill: 0.2, slopeAversion: 1.2,
+    roadFollow: 2.5, roadAttract: 2.0, streamAttract: 0, downhill: 0.2, slopeAversion: 1.2, navigation: 'destination',
   },
   direction: {
     label: 'Direction traveling',
     description: 'Holds a bearing cross-country and mostly ignores trails.',
     persistence: 2.5, intent: 2.2, trailFollow: 0.3, trailAttract: 0,
-    roadFollow: 0.3, roadAttract: 0, streamAttract: 0, downhill: 0, slopeAversion: 0.6,
+    roadFollow: 0.3, roadAttract: 0, streamAttract: 0, downhill: 0, slopeAversion: 0.6, navigation: 'local',
   },
   viewEnhancing: {
     label: 'View enhancing',
     description: 'Climbs to high ground to get a view.',
     persistence: 1.4, intent: 0.5, trailFollow: 1.0, trailAttract: 0.6,
-    roadFollow: 0.5, roadAttract: 0.2, streamAttract: 0, downhill: -2.5, slopeAversion: 0.5,
+    roadFollow: 0.5, roadAttract: 0.2, streamAttract: 0, downhill: -2.5, slopeAversion: 0.5, navigation: 'summit',
   },
   downhill: {
     label: 'Downhill',
     description: 'Takes the path of least effort, which is usually downhill.',
     persistence: 1.0, intent: 0.3, trailFollow: 0.8, trailAttract: 0.4,
-    roadFollow: 0.6, roadAttract: 0.3, streamAttract: 0.5, downhill: 2.5, slopeAversion: 1.2,
+    roadFollow: 0.6, roadAttract: 0.3, streamAttract: 0.5, downhill: 2.5, slopeAversion: 1.2, navigation: 'local',
   },
   drainage: {
     label: 'Drainage following',
     description: 'Follows streams and drainages, usually downstream.',
     persistence: 1.3, intent: 0.3, trailFollow: 0.8, trailAttract: 0.3,
-    roadFollow: 0.6, roadAttract: 0.3, streamAttract: 2.5, downhill: 1.5, slopeAversion: 1.0,
+    roadFollow: 0.6, roadAttract: 0.3, streamAttract: 2.5, downhill: 1.5, slopeAversion: 1.0, navigation: 'local',
   },
 };
 
@@ -124,6 +132,13 @@ export interface TrailBehavior {
   departAtHighPoint: number;
   /** Chance of continuing cross-country where a mapped trail ends, rather than turning back. */
   departAtDeadEnd: number;
+  /**
+   * Chance of taking the wrong branch at each junction while following a
+   * planned route (`destination` and `summit` navigation). After a wrong
+   * turn the subject heads for the destination by what each branch looks
+   * like, and picks the route back up if it meets it again.
+   */
+  wrongTurn: number;
   /** Strategy mix once off the network. */
   offTrail: StrategyMix;
   /**
@@ -141,6 +156,7 @@ const DEFAULT_TRAIL: TrailBehavior = {
   departAtJunction: 0.04,
   departAtHighPoint: 0.15,
   departAtDeadEnd: 0.3,
+  wrongTurn: 0.1,
   offTrail: { downhill: 0.3, drainage: 0.25, random: 0.2, route: 0.15, direction: 0.1 },
   offTrailRouteFactor: 1,
 };

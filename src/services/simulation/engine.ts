@@ -25,9 +25,16 @@ import {
  *
  *  - **On the route network** (when `walkTrails` is set). When the IPP is on or near a trail or road,
  *    most agents (the profile's `trail.start` share) start on it and walk
- *    the network graph: they keep going along the trail, choose branches at
- *    junctions by their intended heading and strategy, and turn back at
- *    dead ends. Along the way they may leave the network: at a steady rate
+ *    the network graph. How they find their way depends on the strategy's
+ *    `navigation`. Route travelers pick a destination on the network ahead
+ *    of them and follow the shortest route there, taking a wrong branch at
+ *    a junction now and then (`trail.wrongTurn`); view enhancers do the
+ *    same toward a nearby summit. Everyone else, and anyone who has gone
+ *    astray, decides at each junction by what they see down each branch
+ *    (its direction and climb over the next few hundred metres), preferring
+ *    their intended heading and trail they haven't walked yet. They keep
+ *    going along the trail between junctions and turn back at dead ends.
+ *    Along the way they may leave the network: at a steady rate
  *    per km walked, and with extra chances at junctions, at high points
  *    (summits, where hikers often descend the wrong side) and where a
  *    mapped trail ends. An agent that never leaves ends on the trail, which
@@ -81,6 +88,12 @@ export interface SimulationParams {
    * not yet beat plain cross-country movement.
    */
   walkTrails?: boolean;
+  /**
+   * With `walkTrails`: let strategies with planned navigation (route
+   * traveling, view enhancing) follow a route to a destination. Default
+   * true; false makes every subject decide junction by junction.
+   */
+  planRoutes?: boolean;
 }
 
 export type StopReason = 'distance' | 'time' | 'stuck' | 'boundary' | 'wander' | 'fall';
@@ -170,6 +183,18 @@ const JUNCTION_INTENT = 1.5;
 const MIN_DEAD_END_RUN = 100;
 /** A high point only offers one chance to leave per this much walking (m). */
 const HIGH_POINT_SPACING = 300;
+/** How far down each branch a subject judges it at a junction (m). */
+const LOOKAHEAD_M = 250;
+/** Score penalty at a junction for a branch onto trail already walked. */
+const WALKED_PENALTY = 1.5;
+/** Planned routes reach at most this multiple of the distance tail along the network. */
+const PLAN_REACH = 2.5;
+/** Most destinations considered when planning a route. */
+const MAX_DESTINATIONS = 4000;
+/** Destinations are sought this multiple of the agent's target distance out. */
+const DESTINATION_BEYOND = 1.3;
+/** Score penalty for a destination nearer than the agent's target distance. */
+const NEARER_PENALTY = 6;
 
 /** Tobler's hiking function, normalised to 1 at its optimum (-5% grade). */
 export function toblerFactor(grade: number): number {
@@ -288,6 +313,92 @@ export function runSimulation(
     };
   }
 
+  // Route planning on the network (see `planRoute`). One shortest-path tree
+  // from the start point serves every agent: routes from the start to any
+  // node are read off it.
+  let agentStamp = 0;
+  const walkedStamp = new Int32Array(net ? net.segments.length : 0);
+  const planStamp = new Int32Array(net && startPoint ? net.nodeCount : 0);
+  const planNext = new Int32Array(planStamp.length);
+  let paths: { distance: Float64Array; via: Int32Array } | null = null;
+  let destinations: Int32Array | null = null;
+  let summits: Int32Array | null = null;
+  const prepareRoutes = () => {
+    const g = net!;
+    paths = g.shortestPaths(startPoint!, tailKm * 1000 * PLAN_REACH);
+    const dest: number[] = [];
+    const high: number[] = [];
+    for (let i = 0; i < g.nodeCount; i++) {
+      if (!Number.isFinite(paths.distance[i])) continue;
+      if (g.degree(i) !== 2) dest.push(i);
+      if (g.highPoint[i]) high.push(i);
+    }
+    // A sample of junctions and trail ends is plenty to choose among.
+    const stride = Math.max(1, Math.ceil(dest.length / MAX_DESTINATIONS));
+    destinations = Int32Array.from(dest.filter((_, i) => i % stride === 0));
+    summits = Int32Array.from(high);
+  };
+  const destWeights: number[] = [];
+
+  /**
+   * Pick a destination on the network and mark the shortest route to it
+   * from the start (planStamp/planNext). Returns the destination node, or
+   * -1 when there is nowhere suitable.
+   *
+   *  - `destination`: somewhere a little beyond the agent's target distance,
+   *    in its intended direction, by a route without a long detour. Nearer
+   *    places are only picked when nothing further suits.
+   *  - `summit`: a high point, the nearer and more ahead the likelier.
+   */
+  const planRoute = (nav: 'destination' | 'summit'): number => {
+    const g = net!;
+    if (!paths) prepareRoutes();
+    const { distance, via } = paths!;
+    const candidates = nav === 'summit' ? summits! : destinations!;
+    if (!candidates.length) return -1;
+    const sx = startPoint!.x;
+    const sy = startPoint!.y;
+    let max = -Infinity;
+    destWeights.length = candidates.length;
+    for (let i = 0; i < candidates.length; i++) {
+      const c = candidates[i];
+      const dx = g.nodeX[c] - sx;
+      const dy = g.nodeY[c] - sy;
+      const r = Math.max(1, Math.hypot(dx, dy));
+      const along = Math.cos(bearingOf(dx, dy) - intent);
+      let score: number;
+      if (nav === 'summit') {
+        score = along - 2 * distance[c] / Math.max(1, targetM);
+      } else {
+        // The agent stops at its target distance, so somewhere nearer is
+        // not where it is going.
+        const detour = distance[c] / r;
+        score = 3 * along - 2 * Math.abs(Math.log(r / (DESTINATION_BEYOND * Math.max(1, targetM)))) - (detour - 1);
+        if (r < targetM) score -= NEARER_PENALTY;
+      }
+      destWeights[i] = score;
+      if (score > max) max = score;
+    }
+    let total = 0;
+    for (let i = 0; i < candidates.length; i++) {
+      destWeights[i] = Math.exp(destWeights[i] - max);
+      total += destWeights[i];
+    }
+    const goal = candidates[Math.max(0, rng.weighted(destWeights, total))];
+    // Walk the tree back from the destination, marking the way forward.
+    let node = goal;
+    planStamp[node] = agentStamp;
+    planNext[node] = -1;
+    while (via[node] >= 0) {
+      const e = via[node];
+      const prev = g.other(e, node);
+      planStamp[prev] = agentStamp;
+      planNext[prev] = e;
+      node = prev;
+    }
+    return goal;
+  };
+
   // Per-agent state, shared by the phase functions below.
   let x = 0;
   let y = 0;
@@ -337,15 +448,25 @@ export function runSimulation(
   const walkNetwork = (): { stop: StopReason } | { departed: DepartureCause } | { continued: true } => {
     const g = net!;
     const sp = startPoint!;
+    agentStamp++;
+    const nav = params.planRoutes === false ? 'local' : s.navigation;
+    const destination = nav === 'local' ? -1 : planRoute(nav);
+    let goal = destination;
     let edge = sp.edge;
-    // Head toward whichever end of the start edge better matches the
-    // intent; from the very end of a trail, the only way is along it.
     const a = g.edgeA[edge];
     const b = g.edgeB[edge];
-    const alongAB = bearingOf(g.nodeX[b] - g.nodeX[a], g.nodeY[b] - g.nodeY[a]);
-    const toB = Math.cos(alongAB - intent);
-    const pA = sp.t < 0.01 && g.isDeadEnd(a) ? 0 : sp.t > 0.99 && g.isDeadEnd(b) ? 1 : 1 / (1 + Math.exp(4 * toB));
-    let to = rng.next() < pA ? a : b;
+    let to: number;
+    if (goal >= 0) {
+      // The planned route leaves the start edge through one of its ends.
+      to = planStamp[a] === agentStamp ? a : b;
+    } else {
+      // Head toward whichever end of the start edge better matches the
+      // intent; from the very end of a trail, the only way is along it.
+      const alongAB = bearingOf(g.nodeX[b] - g.nodeX[a], g.nodeY[b] - g.nodeY[a]);
+      const toB = Math.cos(alongAB - intent);
+      const pA = sp.t < 0.01 && g.isDeadEnd(a) ? 0 : sp.t > 0.99 && g.isDeadEnd(b) ? 1 : 1 / (1 + Math.exp(4 * toB));
+      to = rng.next() < pA ? a : b;
+    }
     let from = to === a ? b : a;
     x = sp.x;
     y = sp.y;
@@ -367,7 +488,44 @@ export function runSimulation(
       return { departed: cause };
     };
 
+    /**
+     * Choose a branch at a junction by what lies down each one: keep going
+     * straight, toward `aim`, up or downhill by strategy, on the preferred
+     * kind of route, and not back the way they came or along trail already
+     * walked. Each branch is judged over its next LOOKAHEAD_M, not its first
+     * few metres of line. `skip` is a branch to leave out (-1 for none).
+     */
+    const chooseBranch = (node: number, aim: number, skip: number): number => {
+      const options = g.adjacency[node];
+      let max = -Infinity;
+      branchScores.length = options.length;
+      for (let i = 0; i < options.length; i++) {
+        const e = options[i];
+        if (e === skip) { branchScores[i] = -Infinity; continue; }
+        const look = g.lookahead(node, e, LOOKAHEAD_M);
+        const bearing = bearingOf(g.nodeX[look.node] - g.nodeX[node], g.nodeY[look.node] - g.nodeY[node]);
+        const branchGrade = (g.nodeZ[look.node] - g.nodeZ[node]) / Math.max(1e-6, look.lengthM);
+        // Route-finding at a junction is deliberate, so intent counts for
+        // more here than step to step; the rest is the wrong-turn rate.
+        let score = 1.5 * Math.cos(bearing - heading) + (JUNCTION_INTENT + s.intent) * Math.cos(bearing - aim);
+        score += s.downhill * 0.5 * Math.max(-3, Math.min(3, -branchGrade * 4));
+        score += 0.5 * trail.trailPreference * (g.edgeKind[e] === RouteKind.TRAIL ? 1 : -1);
+        if (e === edge) score -= 3;
+        else if (walkedStamp[g.edgeSegment[e]] === agentStamp) score -= WALKED_PENALTY;
+        branchScores[i] = score;
+        if (score > max) max = score;
+      }
+      if (max === -Infinity) return edge;
+      let total = 0;
+      for (let i = 0; i < options.length; i++) {
+        branchScores[i] = Math.exp(branchScores[i] - max);
+        total += branchScores[i];
+      }
+      return options[Math.max(0, rng.weighted(branchScores, total))];
+    };
+
     for (;;) {
+      walkedStamp[g.edgeSegment[edge]] = agentStamp;
       const zFrom = g.nodeZ[from];
       const zTo = g.nodeZ[to];
       const edgeLen = Math.max(1e-6, g.edgeLength[edge]);
@@ -399,8 +557,9 @@ export function runSimulation(
         if (reach < 1) return { stop: 'distance' };
       }
 
-      // Arrived at a node: a decision point.
+      // Arrived at a node.
       const node = to;
+      if (node === goal) goal = -1;
       if (g.highPoint[node] && pathM - lastHighPoint > HIGH_POINT_SPACING) {
         lastHighPoint = pathM;
         if (rng.next() < trail.departAtHighPoint) return depart('highPoint', false);
@@ -415,33 +574,23 @@ export function runSimulation(
         // Turn back, and from now on head back the way they came.
         next = edge;
         intent = heading + Math.PI;
+        goal = -1;
+      } else if (options.length === 2) {
+        // A bend, not a decision: carry on along the trail.
+        next = options[0] === edge ? options[1] : options[0];
       } else {
-        if (options.length >= 3 && rng.next() < trail.departAtJunction) return depart('junction', true);
-        // Choose a branch: keep going straight, toward the intended heading,
-        // up or downhill by strategy, and on the preferred kind of route.
-        // Doubling back is possible but unlikely.
-        let max = -Infinity;
-        branchScores.length = options.length;
-        for (let i = 0; i < options.length; i++) {
-          const e = options[i];
-          const other = g.other(e, node);
-          const bearing = bearingOf(g.nodeX[other] - g.nodeX[node], g.nodeY[other] - g.nodeY[node]);
-          const branchGrade = (g.nodeZ[other] - g.nodeZ[node]) / Math.max(1e-6, g.edgeLength[e]);
-          // Route-finding at a junction is deliberate, so intent counts for
-          // more here than step to step; the rest is the wrong-turn rate.
-          let score = 1.5 * Math.cos(bearing - heading) + (JUNCTION_INTENT + s.intent) * Math.cos(bearing - intent);
-          score += s.downhill * 0.5 * Math.max(-3, Math.min(3, -branchGrade * 4));
-          score += 0.5 * trail.trailPreference * (g.edgeKind[e] === RouteKind.TRAIL ? 1 : -1);
-          if (e === edge) score -= 3;
-          branchScores[i] = score;
-          if (score > max) max = score;
+        if (rng.next() < trail.departAtJunction) return depart('junction', true);
+        const planned = goal >= 0 && planStamp[node] === agentStamp ? planNext[node] : -1;
+        if (planned >= 0 && planned !== edge) {
+          // On the planned route: take the planned branch, or by mistake
+          // one that looks right.
+          next = rng.next() < trail.wrongTurn ? chooseBranch(node, intent, planned) : planned;
+        } else if (goal >= 0) {
+          // Off the route after a wrong turn: head for the destination.
+          next = chooseBranch(node, bearingOf(g.nodeX[goal] - g.nodeX[node], g.nodeY[goal] - g.nodeY[node]), -1);
+        } else {
+          next = chooseBranch(node, intent, -1);
         }
-        let total = 0;
-        for (let i = 0; i < options.length; i++) {
-          branchScores[i] = Math.exp(branchScores[i] - max);
-          total += branchScores[i];
-        }
-        next = options[Math.max(0, rng.weighted(branchScores, total))];
       }
       edge = next;
       from = node;

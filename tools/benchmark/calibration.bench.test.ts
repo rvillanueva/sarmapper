@@ -66,6 +66,8 @@ interface Run {
   dispersionDiffDeg: number[];
   stopReasons: Record<StopReason, number>;
   startedOnTrail: number;
+  /** Agents (from any start) that ended on or beside a trail or road. */
+  endedOnTrail: number;
   warnings: string[];
 }
 
@@ -74,6 +76,7 @@ it('backtests the simulation against the LPB distance and dispersion tables', as
   const seed = Number(process.env.BENCH_SEED ?? 1);
   const agents = Number(process.env.BENCH_AGENTS ?? 3000);
   const walkTrails = process.env.BENCH_WALK_TRAILS === '1';
+  const planRoutes = process.env.BENCH_PLAN_ROUTES !== '0';
   const dispersionScale = process.env.BENCH_DISPERSION_SCALE ? Number(process.env.BENCH_DISPERSION_SCALE) : undefined;
   const profileOverrides = process.env.BENCH_PROFILE ? JSON.parse(process.env.BENCH_PROFILE) : undefined;
   const profiles = process.env.BENCH_PROFILES?.split(',') ?? DEFAULT_PROFILES;
@@ -116,6 +119,7 @@ it('backtests the simulation against the LPB distance and dispersion tables', as
         seed: seed + runs.length,
         trackCount: 0,
         walkTrails,
+        planRoutes,
         profile: profileOverrides,
         dispersionScale,
       });
@@ -134,6 +138,7 @@ it('backtests the simulation against the LPB distance and dispersion tables', as
         dispersionDiffDeg: simDispersionDeg.map((v, i) => round(v - lpbDispersionDeg[i], 1)),
         stopReasons: out.stats.stopReasons,
         startedOnTrail: out.stats.trail.startedOnRoute,
+        endedOnTrail: out.stats.trail.endedOnRoute,
         warnings: point.warnings,
       };
       runs.push(run);
@@ -149,6 +154,7 @@ it('backtests the simulation against the LPB distance and dispersion tables', as
   const summary = summarize(runs, {
     terrain: generation ?? `live-${sourceName}`,
     walkTrails,
+    planRoutes,
     dispersionScale: dispersionScale ?? DISPERSION_SCALE,
     profileOverrides: profileOverrides ?? null,
     pointsPerRegion,

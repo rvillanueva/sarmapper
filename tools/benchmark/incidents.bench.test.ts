@@ -52,6 +52,7 @@ interface Row {
 
 it('scores the simulation against the incident database', async () => {
   const walkTrails = process.env.BENCH_WALK_TRAILS === '1';
+  const planRoutes = process.env.BENCH_PLAN_ROUTES !== '0';
   const profile = process.env.BENCH_PROFILE ? JSON.parse(process.env.BENCH_PROFILE) : undefined;
   const provider = new MapboxTerrainProvider({
     accessToken: process.env.MAPBOX_ACCESS_TOKEN || config.mapboxPublicKey,
@@ -79,6 +80,7 @@ it('scores the simulation against the incident database', async () => {
       seed: 1,
       trackCount: 0,
       walkTrails,
+      planRoutes,
       profile,
     });
     const [fx, fy] = grid.projection.toLocal(incident.found.lng, incident.found.lat);
@@ -121,6 +123,7 @@ it('scores the simulation against the incident database', async () => {
   const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
   const summary = {
     walkTrails,
+    planRoutes,
     profile: profile ?? null,
     incidents: scored.length,
     meanMassAbove: Number((scored.reduce((s, r) => s + r.massAbove!, 0) / scored.length).toFixed(3)),
