@@ -2,11 +2,12 @@ import { useEffect, type ReactNode } from "react";
 import { TriangleAlert, X } from "lucide-react";
 import { useSimulationStore } from "../../store/simulationStore";
 import { useUiStore } from "../../store/uiStore";
+import { useAppStore } from "../../store/appStore";
 import { STRATEGIES, type StrategyId } from "../../services/simulation/strategies";
 import { STRATEGY_COLORS } from "../../services/simulation/SimulationLayer";
 import type { DepartureCause } from "../../services/simulation/engine";
 import {
-  AssignmentList,
+  Assignments,
   CONTOURS,
   ContourSwatch,
   ModeToggle,
@@ -43,6 +44,7 @@ export default function SimulationDetails() {
   const open = useUiStore((u) => u.simulationDetailsOpen);
   const setOpen = useUiStore((u) => u.setSimulationDetailsOpen);
   const s = useSimulationStore();
+  const ringKm: number[] = useAppStore((a) => a.behavior?.distances) ?? [];
 
   useEffect(() => {
     if (!open) return;
@@ -117,6 +119,22 @@ export default function SimulationDetails() {
                 />
               </label>
             </div>
+            <label className="block" title="Suggested assignments cover all mapped trail inside this ring before going to hotspots beyond it.">
+              <span className={fieldLabelClass}>Assign all trail within</span>
+              <select
+                value={s.floodRing ?? "none"}
+                disabled={running}
+                onChange={(e) => s.setFloodRing(e.target.value === "none" ? null : Number(e.target.value))}
+                className={fieldClass}
+              >
+                <option value="none">No ring (hotspots only)</option>
+                {["25%", "50%", "75%"].map((label, i) => (
+                  <option key={label} value={i}>
+                    {label} ring{ringKm[i] ? ` (${ringKm[i].toFixed(1)} km)` : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
             <label
               className="flex items-start gap-2 text-[12px] text-charcoal cursor-pointer"
               title="Subjects who start on a trail follow the trail network and may leave it along the way, at junctions, at summits and where a trail ends. On the incident benchmark this does not yet beat plain cross-country movement."
@@ -190,19 +208,20 @@ export default function SimulationDetails() {
 
         {result && (
           <Section title="Suggested assignments">
-            {result.assignments.length > 0 ? (
+            {result.assignments.length > 0 || result.flood ? (
               <>
-                <AssignmentList detailed />
+                <Assignments />
                 <p className="mt-2 mb-0 text-[11px] text-warm-gray leading-snug">
-                  Hasty-team routes along the trails where the most simulated subjects ended, each
-                  up to 5 km from the LKP or a road. Times assume 3 km/h plus an hour per 600 m of
-                  climb. Roads are left to vehicle patrols. Routes are included in GPX/KML exports.
+                  Hasty-team routes of up to 5 km from the LKP or a road. Close in, they cover all
+                  mapped trail inside the chosen ring; beyond it, the trails where the most simulated
+                  subjects ended. Times assume 3 km/h plus an hour per 600 m of climb. Roads are left
+                  to vehicle patrols. Routes are included in GPX/KML exports.
                 </p>
               </>
             ) : (
               <p className="m-0 text-[12px] text-slate-warm leading-snug">
-                No trail routes to suggest: too few simulated subjects ended on trails within reach
-                of the LKP or a road.
+                No trail routes to suggest: no mapped trail within reach of the LKP or a road held
+                simulated subjects.
               </p>
             )}
           </Section>

@@ -89,6 +89,7 @@ export const toolInputSchemas = {
     show_tracks: z.boolean().optional(),
     show_outlines: z.boolean().optional(),
     walk_trails: z.boolean().optional(),
+    flood_ring: z.enum(["none", "25", "50", "75"]).optional(),
   }),
   set_time_last_seen: z.object({
     last_seen: z
@@ -296,6 +297,12 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
         type: "boolean",
         description:
           "Experimental, off by default: subjects who start on a trail walk the trail network first and may leave it at junctions, summits and trail ends. On the incident benchmark it was less accurate than plain movement; use it only when the planner asks. Needs a new run.",
+      },
+      flood_ring: {
+        type: "string",
+        enum: ["none", "25", "50", "75"],
+        description:
+          "Suggested search assignments cover all mapped trail inside this LPB distance ring (in percent) before routing teams to hotspots beyond it; 'none' plans hotspot routes only. Default '50'. Needs a new run.",
       },
     }),
   },

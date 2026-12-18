@@ -1,7 +1,7 @@
 import { ChevronRight, Dices, SlidersHorizontal, TriangleAlert, X } from "lucide-react";
 import { useSimulationStore } from "../store/simulationStore";
 import { useUiStore } from "../store/uiStore";
-import { AssignmentList, ModeToggle, RunControls, ShadingKey } from "./simulation/shared";
+import { Assignments, ModeToggle, RunControls, ShadingKey } from "./simulation/shared";
 
 const iconButtonClass =
   "p-1 rounded-md text-warm-gray hover:bg-silver-light hover:text-charcoal cursor-pointer transition-colors";
@@ -92,18 +92,10 @@ export default function SimulationPanel() {
           <>
             <ModeToggle />
             <ShadingKey />
-            {result.assignments.length > 0 && (
+            {(result.assignments.length > 0 || result.flood) && (
               <div>
-                <div className="text-[12px] font-medium text-slate-warm mb-1">Suggested assignments</div>
-                <AssignmentList limit={3} />
-                {result.assignments.length > 3 && (
-                  <button
-                    onClick={() => setDetailsOpen(true)}
-                    className="mt-0.5 text-[11px] text-warm-gray hover:text-ink cursor-pointer"
-                  >
-                    {result.assignments.length - 3} more in details
-                  </button>
-                )}
+                <div className="text-[12px] font-semibold text-ink mb-1.5">Suggested assignments</div>
+                <Assignments compact onMore={() => setDetailsOpen(true)} />
               </div>
             )}
             <button

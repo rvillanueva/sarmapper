@@ -159,17 +159,29 @@ export function assignmentMeta(a: SearchAssignment, long = false) {
  * route on the map and frames it. Bars compare how many simulated subjects
  * each route sweeps, relative to the first, rather than quoting percentages.
  */
-export function AssignmentList({ limit, detailed = false }: { limit?: number; detailed?: boolean }) {
-  const assignments = useSimulationStore((s) => s.result?.assignments ?? []);
+export function AssignmentList({
+  kind,
+  limit,
+  detailed = false,
+}: {
+  kind: SearchAssignment["kind"];
+  limit?: number;
+  detailed?: boolean;
+}) {
+  const all = useSimulationStore((s) => s.result?.assignments);
   const selected = useSimulationStore((s) => s.selectedAssignment);
   const selectAssignment = useSimulationStore((s) => s.selectAssignment);
   const mode = useSimulationStore((s) => s.mode);
   const setMode = useSimulationStore((s) => s.setMode);
+  const assignments = (all ?? []).filter((a) => a.kind === kind);
   if (!assignments.length) return null;
-  const top = assignments[0].probability || 1;
+  const top = Math.max(...assignments.map((a) => a.probability)) || 1;
   const shown = limit ? assignments.slice(0, limit) : assignments;
   return (
-    <ul className="m-0 p-0 list-none space-y-1" aria-label="Suggested search assignments">
+    <ul
+      className="m-0 p-0 list-none space-y-1"
+      aria-label={kind === "flood" ? "Assignments near the LKP" : "Hotspot assignments"}
+    >
       {shown.map((a) => {
         const isSelected = selected === a.rank;
         return (
@@ -195,13 +207,13 @@ export function AssignmentList({ limit, detailed = false }: { limit?: number; de
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2">
                   <span className="truncate text-[12px] font-medium text-charcoal">{assignmentTitle(a)}</span>
-                  <span
+                  {kind === "hotspot" && <span
                     aria-hidden
                     className="ml-auto h-1 w-10 shrink-0 rounded-full bg-silver-light overflow-hidden"
                     title="Simulated subjects along this route, relative to A1"
                   >
                     <span className="block h-full rounded-full bg-ink/70" style={{ width: `${Math.max(8, (a.probability / top) * 100)}%` }} />
-                  </span>
+                  </span>}
                 </span>
                 <span className="block text-[11px] text-warm-gray leading-snug">{assignmentMeta(a, detailed)}</span>
                 {detailed && a.segmentRanks.length > 0 && (
@@ -215,5 +227,74 @@ export function AssignmentList({ limit, detailed = false }: { limit?: number; de
         );
       })}
     </ul>
+  );
+}
+
+/** "Within the 50% ring (2.1 km)" */
+export function floodRingLabel(flood: { ring: number; radiusKm: number }) {
+  return `Within the ${flood.ring}% ring (${flood.radiusKm.toFixed(1)} km)`;
+}
+
+/**
+ * Both tiers of suggested assignments: routes covering all trail inside the
+ * flood ring, then routes to the hotspots beyond it. `hotspotLimit` keeps
+ * the compact panel short; the flood tier then shows as a single line.
+ */
+export function Assignments({ compact = false, onMore }: { compact?: boolean; onMore?: () => void }) {
+  const result = useSimulationStore((s) => s.result);
+  if (!result) return null;
+  const floods = result.assignments.filter((a) => a.kind === "flood");
+  const hotspots = result.assignments.filter((a) => a.kind === "hotspot");
+  const flood = result.flood;
+  const headingClass = compact
+    ? "text-[12px] font-medium text-slate-warm mb-1"
+    : "text-[12px] font-medium text-charcoal mb-1";
+  const hotspotLimit = compact ? 3 : undefined;
+  return (
+    <div className="space-y-2.5">
+      {flood && (
+        <div>
+          <div className={headingClass}>{floodRingLabel(flood)}</div>
+          {flood.trailKm < 0.05 ? (
+            <p className="m-0 text-[11px] text-warm-gray leading-snug">No mapped trail inside this ring.</p>
+          ) : compact ? (
+            <button
+              onClick={onMore}
+              className="w-full text-left text-[12px] text-charcoal hover:text-ink cursor-pointer"
+            >
+              {floods.length} route{floods.length === 1 ? "" : "s"} cover {flood.assignedKm.toFixed(1)} of{" "}
+              {flood.trailKm.toFixed(1)} km of trail
+            </button>
+          ) : (
+            <>
+              <AssignmentList kind="flood" detailed />
+              <p className="mt-1 mb-0 text-[11px] text-warm-gray leading-snug">
+                {flood.assignedKm.toFixed(1)} of {flood.trailKm.toFixed(1)} km of trail inside the ring assigned
+                {flood.assignedKm < flood.trailKm - 0.05
+                  ? ": the rest is out of reach from the LKP or a road, or past the route limit."
+                  : "."}
+              </p>
+            </>
+          )}
+        </div>
+      )}
+      <div>
+        <div className={headingClass}>{flood ? "Hotspots beyond the ring" : "Hotspots"}</div>
+        {hotspots.length ? (
+          <>
+            <AssignmentList kind="hotspot" limit={hotspotLimit} detailed={!compact} />
+            {compact && hotspots.length > 3 && (
+              <button onClick={onMore} className="mt-0.5 text-[11px] text-warm-gray hover:text-ink cursor-pointer">
+                {hotspots.length - 3} more in details
+              </button>
+            )}
+          </>
+        ) : (
+          <p className="m-0 text-[11px] text-warm-gray leading-snug">
+            No trail {flood ? "beyond the ring " : ""}held enough simulated subjects for a route.
+          </p>
+        )}
+      </div>
+    </div>
   );
 }

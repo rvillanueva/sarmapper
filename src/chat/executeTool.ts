@@ -243,9 +243,12 @@ const handlers: Handlers = {
     return ok(style[0].toUpperCase() + style.slice(1), { style });
   },
 
-  async configure_simulation({ subjects, hours_missing, display_mode, show_tracks, show_outlines, walk_trails }) {
+  async configure_simulation({ subjects, hours_missing, display_mode, show_tracks, show_outlines, walk_trails, flood_ring }) {
     const sim = useSimulationStore.getState();
-    if (sim.status === "running" && (subjects !== undefined || hours_missing !== undefined || walk_trails !== undefined)) {
+    if (
+      sim.status === "running" &&
+      (subjects !== undefined || hours_missing !== undefined || walk_trails !== undefined || flood_ring !== undefined)
+    ) {
       throw new ToolError("A simulation is running; wait for it to finish before changing its inputs.");
     }
     const changes: string[] = [];
@@ -264,6 +267,10 @@ const handlers: Handlers = {
     if (walk_trails !== undefined) {
       sim.setWalkTrails(walk_trails);
       changes.push(walk_trails ? "walking the trail network" : "cross-country movement only");
+    }
+    if (flood_ring !== undefined) {
+      sim.setFloodRing(flood_ring === "none" ? null : ["25", "50", "75"].indexOf(flood_ring));
+      changes.push(flood_ring === "none" ? "hotspot routes only" : `assign all trail within the ${flood_ring}% ring`);
     }
     if (show_tracks !== undefined) {
       sim.setShowTracks(show_tracks);

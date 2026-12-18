@@ -1,7 +1,12 @@
 /**
  * Suggested search assignments: foot routes along the trail network that a
- * hasty team can walk in one operational period, chosen to sweep the trail
- * segments where the most simulated subjects ended.
+ * hasty team can walk in one operational period.
+ *
+ * They're planned in two tiers. Close in, every trail is worth a look
+ * whatever the simulation says, so the first routes flood all the trail
+ * within a chosen distance ring of the IPP (the 50% ring by default),
+ * longest uncovered stretches first. Beyond that ring, routes go to the
+ * hotspots: the trail segments where the most simulated subjects ended.
  *
  * Each route starts where a team can get onto the network: the point
  * nearest the IPP, or anywhere on a road (teams are driven to trailheads).
@@ -17,7 +22,7 @@
 import TrailNetwork, { RouteKind } from './TrailNetwork';
 
 export interface AssignmentOptions {
-  /** Most routes to suggest. */
+  /** Most hotspot routes to suggest (beyond any flood routes). */
   maxAssignments?: number;
   /** Longest route one way, approach included (metres). */
   maxLengthM?: number;
@@ -25,9 +30,17 @@ export interface AssignmentOptions {
   minProbability?: number;
   /** Let routes start anywhere on a road, not just near the IPP. */
   fromRoads?: boolean;
+  /** Assign all trail within this distance of the IPP first (metres); null to skip. */
+  floodRadiusM?: number | null;
+  /** Most routes to spend on flooding the inner ring. */
+  maxFloodAssignments?: number;
 }
 
+export type AssignmentKind = 'flood' | 'hotspot';
+
 export interface PlannedAssignment {
+  /** Flooding the trail inside the ring, or a hotspot beyond it. */
+  kind: AssignmentKind;
   /** Polyline in local metres, from where the team sets off. */
   points: [number, number][];
   /** Walked length, one way (metres). */
@@ -46,12 +59,30 @@ export interface PlannedAssignment {
   endsAtRoad: boolean;
 }
 
+export interface AssignmentPlan {
+  /** Flood routes first, then hotspot routes, each in the order chosen. */
+  assignments: PlannedAssignment[];
+  /** How much of the trail inside the flood ring the flood routes cover. */
+  flood: { radiusM: number; trailM: number; assignedM: number } | null;
+}
+
 export const DEFAULT_ASSIGNMENT_OPTIONS: Required<AssignmentOptions> = {
   maxAssignments: 6,
   maxLengthM: 5000,
   minProbability: 0.01,
   fromRoads: true,
+  floodRadiusM: null,
+  maxFloodAssignments: 10,
 };
+
+/** Flood routes adding less new trail than this aren't suggested (km). */
+const MIN_FLOOD_KM = 0.3;
+/**
+ * Inside the flood ring every trail is assigned, but when the routes run
+ * out first, trail with simulated subjects on it goes first: each 1% of
+ * subjects counts like a kilometre of trail.
+ */
+const FLOOD_DENSITY_KM = 100;
 
 /** Hasty-search pace on trail (km/h), before time for climbing. */
 export const HASTY_PACE_KMH = 3;
@@ -76,7 +107,8 @@ interface Route {
   segments: number[];
   covered: Set<number>;
   lengthM: number;
-  probability: number;
+  /** Sum of the current tier's value over the segments it sweeps first. */
+  score: number;
   start: 'ipp' | 'road';
 }
 
@@ -90,16 +122,20 @@ export function planAssignments(
   net: TrailNetwork,
   segmentDensity: ArrayLike<number>,
   options: AssignmentOptions = {},
-): PlannedAssignment[] {
+): AssignmentPlan {
   const opts = { ...DEFAULT_ASSIGNMENT_OPTIONS, ...options };
   const segs = net.segments;
-  if (!segs.length || !net.nodeCount) return [];
+  if (!segs.length || !net.nodeCount) return { assignments: [], flood: null };
 
-  // What is left to find on each segment. Roads are vehicle work.
-  const value = new Float64Array(segs.length);
+  // Simulated subjects on each trail segment. Roads are vehicle work.
+  const density = new Float64Array(segs.length);
   for (let s = 0; s < segs.length; s++) {
-    if (segs[s].kind === RouteKind.TRAIL) value[s] = segmentDensity[s] ?? 0;
+    if (segs[s].kind === RouteKind.TRAIL) density[s] = segmentDensity[s] ?? 0;
   }
+  /** Segments some route already sweeps. */
+  const assigned = new Uint8Array(segs.length);
+  /** What is left to gain on each segment in the tier being planned. */
+  let value = new Float64Array(segs.length);
 
   const roadNode = new Uint8Array(net.nodeCount);
   for (let e = 0; e < net.edgeCount; e++) {
@@ -160,7 +196,7 @@ export function planAssignments(
   };
 
   const append = (route: Route, nodes: number[], s: number) => {
-    route.probability += gain(s, route.covered);
+    route.score += gain(s, route.covered);
     route.covered.add(s);
     route.segments.push(s);
     route.lengthM += segs[s].lengthM;
@@ -168,7 +204,7 @@ export function planAssignments(
   };
 
   /** The route that starts by sweeping segment `seed`, or null if it can't be reached in budget. */
-  const buildRoute = (seed: number): Route | null => {
+  const buildRoute = (seed: number, minStep: number): Route | null => {
     const nodes = segs[seed].nodes;
     const a = nodes[0];
     const b = nodes[nodes.length - 1];
@@ -192,19 +228,18 @@ export function planAssignments(
       segments: [],
       covered: new Set(),
       lengthM: dist[entry],
-      probability: 0,
+      score: 0,
       start: fromRoad[entry] ? 'road' : 'ipp',
     };
     // The approach sweeps the trail it follows too.
     for (const s of approachSegments) {
-      route.probability += gain(s, route.covered);
+      route.score += gain(s, route.covered);
       route.covered.add(s);
       route.segments.push(s);
     }
     append(route, walkFrom(seed, entry)!, seed);
 
-    // Carry on along connected trail while it still holds simulated subjects.
-    const minStep = opts.minProbability / 4;
+    // Carry on along connected trail while it is still worth searching.
     for (;;) {
       const node = route.nodes[route.nodes.length - 1];
       const budget = opts.maxLengthM - route.lengthM;
@@ -230,7 +265,7 @@ export function planAssignments(
       if (value[last] >= minStep || last === seed) break;
       route.segments.pop();
       route.covered.delete(last);
-      route.probability -= value[last];
+      route.score -= value[last];
       route.lengthM -= segs[last].lengthM;
       route.nodes.length -= segs[last].nodes.length - 1;
     }
@@ -238,47 +273,81 @@ export function planAssignments(
   };
 
   const planned: PlannedAssignment[] = [];
-  while (planned.length < opts.maxAssignments) {
-    const seeds = Array.from(value.keys())
-      .filter(s => value[s] >= opts.minProbability / 4)
-      .sort((x, y) => value[y] - value[x])
-      .slice(0, MAX_SEEDS);
-    let best: Route | null = null;
-    for (const seed of seeds) {
-      const route = buildRoute(seed);
-      if (!route) continue;
-      if (
-        !best ||
-        route.probability > best.probability + 1e-9 ||
-        (Math.abs(route.probability - best.probability) <= 1e-9 && route.lengthM < best.lengthM)
-      ) {
-        best = route;
+  /** Plan routes greedily on the current `value` until they stop paying. */
+  const planTier = (kind: AssignmentKind, maxCount: number, minScore: number, minStep: number) => {
+    for (let count = 0; count < maxCount; count++) {
+      const seeds = Array.from(value.keys())
+        .filter(s => value[s] >= minStep)
+        .sort((x, y) => value[y] - value[x])
+        .slice(0, MAX_SEEDS);
+      let best: Route | null = null;
+      for (const seed of seeds) {
+        const route = buildRoute(seed, minStep);
+        if (!route) continue;
+        if (
+          !best ||
+          route.score > best.score + 1e-9 ||
+          (Math.abs(route.score - best.score) <= 1e-9 && route.lengthM < best.lengthM)
+        ) {
+          best = route;
+        }
       }
-    }
-    if (!best || best.probability < opts.minProbability) break;
-    const swept = best.segments.filter(s => value[s] > 0);
-    for (const s of best.covered) value[s] = 0;
+      if (!best || best.score < minScore) break;
+      const swept = best.segments.filter(s => value[s] > 0);
+      for (const s of best.covered) {
+        value[s] = 0;
+        assigned[s] = 1;
+      }
 
-    const points: [number, number][] = best.nodes.map(n => [net.nodeX[n], net.nodeY[n]]);
-    const first = best.nodes[0];
-    if (best.start === 'ipp' && first === ippNode && ippOffset > DRAW_LINK_M) points.unshift([0, 0]);
-    let climbM = 0;
-    for (let i = 1; i < best.nodes.length; i++) {
-      climbM += Math.max(0, net.nodeZ[best.nodes[i]] - net.nodeZ[best.nodes[i - 1]]);
+      const points: [number, number][] = best.nodes.map(n => [net.nodeX[n], net.nodeY[n]]);
+      const first = best.nodes[0];
+      if (best.start === 'ipp' && first === ippNode && ippOffset > DRAW_LINK_M) points.unshift([0, 0]);
+      let climbM = 0;
+      for (let i = 1; i < best.nodes.length; i++) {
+        climbM += Math.max(0, net.nodeZ[best.nodes[i]] - net.nodeZ[best.nodes[i - 1]]);
+      }
+      const last = best.nodes[best.nodes.length - 1];
+      planned.push({
+        kind,
+        points,
+        lengthM: best.lengthM,
+        climbM,
+        probability: swept.reduce((sum, s) => sum + density[s], 0),
+        segments: best.segments,
+        swept,
+        start: best.start,
+        endsAtRoad: opts.fromRoads && roadNode[last] === 1 && best.nodes.length > 1,
+      });
     }
-    const last = best.nodes[best.nodes.length - 1];
-    planned.push({
-      points,
-      lengthM: best.lengthM,
-      climbM,
-      probability: best.probability,
-      segments: best.segments,
-      swept,
-      start: best.start,
-      endsAtRoad: opts.fromRoads && roadNode[last] === 1 && best.nodes.length > 1,
-    });
+  };
+
+  // Tier 1: every trail inside the flood ring, valued by its length (km)
+  // plus the simulated subjects on it.
+  let flood: AssignmentPlan['flood'] = null;
+  if (opts.floodRadiusM != null && opts.floodRadiusM > 0) {
+    const inside = new Uint8Array(segs.length);
+    let trailM = 0;
+    for (let s = 0; s < segs.length; s++) {
+      if (segs[s].kind !== RouteKind.TRAIL) continue;
+      const mid = segs[s].nodes[Math.floor(segs[s].nodes.length / 2)];
+      if (Math.hypot(net.nodeX[mid], net.nodeY[mid]) > opts.floodRadiusM) continue;
+      inside[s] = 1;
+      value[s] = segs[s].lengthM / 1000 + FLOOD_DENSITY_KM * density[s];
+      trailM += segs[s].lengthM;
+    }
+    // Stop once a route would add little trail and few subjects.
+    planTier('flood', opts.maxFloodAssignments, MIN_FLOOD_KM, 0.02);
+    let assignedM = 0;
+    for (let s = 0; s < segs.length; s++) if (inside[s] && assigned[s]) assignedM += segs[s].lengthM;
+    flood = { radiusM: opts.floodRadiusM, trailM, assignedM };
   }
-  return planned;
+
+  // Tier 2: hotspots, by simulated subjects on trail nobody is sweeping yet.
+  value = new Float64Array(segs.length);
+  for (let s = 0; s < segs.length; s++) if (!assigned[s]) value[s] = density[s];
+  planTier('hotspot', opts.maxAssignments, opts.minProbability, opts.minProbability / 4);
+
+  return { assignments: planned, flood };
 }
 
 /**

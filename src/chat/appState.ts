@@ -50,6 +50,7 @@ export function describeSimulation() {
       subjects: sim.agents,
       hours_missing: sim.hoursElapsed,
       walk_trails: sim.walkTrails,
+      flood_ring: sim.floodRing === null ? "none" : ["25", "50", "75"][sim.floodRing],
       display_mode: sim.mode,
       show_tracks: sim.showTracks,
       show_outlines: sim.showContours,
@@ -79,8 +80,17 @@ export function describeSimulation() {
             ...(ipp ? { from_lkp: relativeTo(ipp, sg) } : {}),
           })),
           selected_trail_segment: sim.selectedSegment,
+          search_assignments_flood_ring: r.flood
+            ? {
+                ring_percent: r.flood.ring,
+                radius_km: round(r.flood.radiusKm, 1),
+                trail_km_inside: round(r.flood.trailKm, 1),
+                trail_km_assigned: round(r.flood.assignedKm, 1),
+              }
+            : null,
           search_assignments: r.assignments.map((a) => ({
             rank: a.rank,
+            tier: a.kind === "flood" ? "inside_flood_ring" : "hotspot_beyond",
             share_of_subjects: round(a.probability, 3),
             trails: a.names,
             length_km: round(a.lengthKm, 1),

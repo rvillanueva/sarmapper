@@ -394,6 +394,7 @@ export default class SimulationLayer {
             hours: a.hours,
             name: a.names.join(' → '),
             start: a.start,
+            kind: a.kind,
           },
           geometry: { type: 'LineString', coordinates: a.coordinates },
         })),
@@ -506,14 +507,15 @@ export default class SimulationLayer {
       map.getCanvas().style.cursor = 'pointer';
       const f = e.features?.[0];
       if (!f) return;
-      const { rank, lengthKm, hours, name, start } = f.properties as {
-        rank: number; lengthKm: number; hours: number; name: string; start: string;
+      const { rank, lengthKm, hours, name, start, kind } = f.properties as {
+        rank: number; lengthKm: number; hours: number; name: string; start: string; kind: string;
       };
       this.popup?.remove();
       this.popup = new mapboxgl.Popup({ closeButton: false, offset: 10, className: 'sim-popup' })
         .setLngLat(e.lngLat)
         .setHTML(
-          `<div style="font:12px/1.3 var(--font-sans, sans-serif)"><strong>Assignment A${rank}</strong><br/>` +
+          `<div style="font:12px/1.3 var(--font-sans, sans-serif)"><strong>Assignment A${rank}</strong>` +
+          ` · ${kind === 'flood' ? 'inner ring' : 'hotspot'}<br/>` +
           `${name ? `${escapeHtml(name)}<br/>` : ''}` +
           `${Number(lengthKm).toFixed(1)} km from ${start === 'road' ? 'road' : 'LKP'} · ~${Number(hours).toFixed(1)} h</div>`,
         )

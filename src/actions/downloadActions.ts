@@ -21,6 +21,7 @@ function exportName(name: string, isIpp: boolean) {
 /** A suggested search assignment's route, as exported. */
 export interface ExportAssignment {
   rank: number;
+  kind?: "flood" | "hotspot";
   names: string[];
   lengthKm: number;
   hours: number;
@@ -34,7 +35,9 @@ function assignmentFeatures(assignments: ExportAssignment[]) {
   return assignments.map((a) => {
     const route = a.names.length ? a.names.join(" → ") : "Unnamed trail";
     const desc =
-      `Suggested hasty-search route (experimental simulation): ${route}. ` +
+      `Suggested hasty-search route (experimental simulation${
+        a.kind === "flood" ? ", covering trail close to the LKP" : a.kind === "hotspot" ? ", to a simulated hotspot" : ""
+      }): ${route}. ` +
       `${a.lengthKm.toFixed(1)} km from ${a.start === "road" ? "a road" : "the LKP"}, ` +
       `about ${a.hours.toFixed(1)} h ${a.endsAtRoad ? "one way, ending on a road" : "out and back"}.`;
     return {

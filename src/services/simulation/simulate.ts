@@ -26,6 +26,12 @@ export interface SimulationRequest {
   profile?: ProfileOverrides;
   /** Start subjects on the trail network and walk it (experimental). */
   walkTrails?: boolean;
+  /**
+   * Search assignments flood all trail inside this distance ring (index
+   * into `behavior.distances`: 0 = 25%, 1 = 50%, 2 = 75%) before going to
+   * hotspots beyond it. null skips flooding. Defaults to the 50% ring.
+   */
+  floodRing?: number | null;
   /** Override the engine's DISPERSION_SCALE (for calibration). */
   dispersionScale?: number;
 }
@@ -71,6 +77,8 @@ export interface SimulationTrailSegment {
  */
 export interface SimulationAssignment {
   rank: number;
+  /** Covers trail inside the flood ring, or a hotspot beyond it. */
+  kind: 'flood' | 'hotspot';
   /** Share of simulated subjects who ended on or beside the trail it sweeps. */
   probability: number;
   /** Walked length, one way (km). */
@@ -89,6 +97,15 @@ export interface SimulationAssignment {
   lng: number;
   lat: number;
   coordinates: [number, number][];
+}
+
+export interface SimulationFlood {
+  /** Ring quantile in whole percent (25, 50 or 75). */
+  ring: number;
+  radiusKm: number;
+  /** Trail inside the ring, and how much of it the flood routes sweep (km). */
+  trailKm: number;
+  assignedKm: number;
 }
 
 /** Segments holding less than this share of subjects are not reported. */
@@ -117,6 +134,8 @@ export interface SimulationOutput {
   trailSegments: SimulationTrailSegment[];
   /** Suggested hasty-team routes (empty without a trail network). */
   assignments: SimulationAssignment[];
+  /** The ring whose trail the flood routes cover, and how much of it they cover. */
+  flood: SimulationFlood | null;
   tracks: { strategy: StrategyId; onRoute: boolean; coordinates: [number, number][] }[];
   stats: SimulationStats;
   terrain: { hasElevation: boolean; trailCells: number; roadCells: number; waterCells: number; streamCells: number };
@@ -254,6 +273,7 @@ export function simulateOnTerrain(
 
   const trailSegments: SimulationTrailSegment[] = [];
   const assignments: SimulationAssignment[] = [];
+  let flood: SimulationFlood | null = null;
   const net = terrain.network;
   if (net && result.segmentDensity) {
     const order = Array.from(result.segmentDensity.keys())
@@ -278,7 +298,20 @@ export function simulateOnTerrain(
     });
 
     const segmentRank = new Map(order.map((i, r) => [i, r + 1]));
-    planAssignments(net, result.segmentDensity).forEach((a, r) => {
+    const floodRing = request.floodRing === undefined ? 1 : request.floodRing;
+    const floodKm = floodRing != null ? request.behavior.distances[floodRing] : 0;
+    const plan = planAssignments(net, result.segmentDensity, {
+      floodRadiusM: floodKm > 0 ? floodKm * 1000 : null,
+    });
+    if (plan.flood && floodRing != null) {
+      flood = {
+        ring: Math.round(CONTAINMENT_LEVELS[floodRing] * 100),
+        radiusKm: plan.flood.radiusM / 1000,
+        trailKm: plan.flood.trailM / 1000,
+        assignedKm: plan.flood.assignedM / 1000,
+      };
+    }
+    plan.assignments.forEach((a, r) => {
       const names: string[] = [];
       for (const s of a.segments) {
         const name = net.segments[s].name;
@@ -287,6 +320,7 @@ export function simulateOnTerrain(
       const [lng, lat] = toLngLat(a.points[0][0], a.points[0][1]);
       assignments.push({
         rank: r + 1,
+        kind: a.kind,
         probability: a.probability,
         lengthKm: a.lengthM / 1000,
         climbM: a.climbM,
@@ -329,6 +363,7 @@ export function simulateOnTerrain(
     contours,
     trailSegments,
     assignments,
+    flood,
     tracks: result.tracks.map(t => ({
       strategy: t.strategy,
       onRoute: t.onRoute,

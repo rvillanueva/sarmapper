@@ -22,7 +22,7 @@ describe('planAssignments', () => {
       trail([[0, 0], [0, -300]], 'Spur'),
     ]);
     const density = densityBy(net, (x, y) => (y > 0 ? 0.1 : x > 0 ? 0.03 : 0));
-    const plan = planAssignments(net, density);
+    const plan = planAssignments(net, density).assignments;
     expect(plan.length).toBeGreaterThanOrEqual(2);
     const [a1, a2] = plan;
     expect(a1.start).toBe('ipp');
@@ -40,7 +40,7 @@ describe('planAssignments', () => {
       trail(Array.from({ length: 13 }, (_, i) => [0, i * 1000] as [number, number])),
     ]);
     const density = Float32Array.from(net.segments, () => 0.05);
-    const plan = planAssignments(net, density, { maxLengthM: 4000 });
+    const plan = planAssignments(net, density, { maxLengthM: 4000 }).assignments;
     // One team reaches 4 km up the trail; beyond that is out of reach on foot.
     expect(plan).toHaveLength(1);
     expect(plan[0].lengthM).toBeCloseTo(4000);
@@ -54,7 +54,7 @@ describe('planAssignments', () => {
       trail([[6000, 0], [7000, 0], [8000, 0]], 'Ridge Trail'),
     ]);
     const density = densityBy(net, x => (x > 6000 ? 0.2 : 0));
-    const [a1] = planAssignments(net, density);
+    const [a1] = planAssignments(net, density).assignments;
     expect(a1.start).toBe('road');
     expect(a1.points[0][0]).toBeCloseTo(6000);
     expect(a1.lengthM).toBeCloseTo(2000, -1);
@@ -67,7 +67,7 @@ describe('planAssignments', () => {
       trail([[0, 3000], [1000, 3000]]),
     ]);
     const density = densityBy(net, (x, y) => (x === 0 && y > 0 ? 0.5 : 0.002));
-    expect(planAssignments(net, density)).toEqual([]);
+    expect(planAssignments(net, density).assignments).toEqual([]);
   });
 
   it('notes routes that finish on a road and times them one way', () => {
@@ -76,7 +76,7 @@ describe('planAssignments', () => {
       trail([[-500, 0], [0, 0], [1000, 1000], [1000, 2000], [-500, 3000]], 'Loop Trail'),
     ]);
     const density = Float32Array.from(net.segments, s => (s.kind === RouteKind.TRAIL ? 0.05 : 0));
-    const [a1] = planAssignments(net, density);
+    const [a1] = planAssignments(net, density).assignments;
     expect(a1.endsAtRoad).toBe(true);
     expect(assignmentHours(a1)).toBeCloseTo(a1.lengthM / 1000 / 3, 5);
     expect(assignmentHours({ ...a1, endsAtRoad: false })).toBeCloseTo((2 * a1.lengthM) / 1000 / 3, 5);
@@ -85,8 +85,60 @@ describe('planAssignments', () => {
   it('adds ascent to the time estimate', () => {
     const net = TrailNetwork.fromLines([trail([[0, 0], [0, 1000], [0, 2000]])]);
     net.setElevation((_x, y) => 1000 + y * 0.3);
-    const [a1] = planAssignments(net, Float32Array.from(net.segments, () => 0.1));
+    const [a1] = planAssignments(net, Float32Array.from(net.segments, () => 0.1)).assignments;
     expect(a1.climbM).toBeCloseTo(600, 0);
     expect(assignmentHours(a1)).toBeCloseTo((2 * 2) / 3 + 1, 2);
+  });
+
+  describe('flooding the inner ring', () => {
+    // A star of four 3 km trails from the IPP. Simulated subjects all ended
+    // on the far half of the north trail.
+    const star = () =>
+      TrailNetwork.fromLines([
+        trail([[0, 0], [0, 1000], [0, 2000], [0, 3000]], 'North'),
+        trail([[0, 0], [1000, 0], [2000, 0], [3000, 0]], 'East'),
+        trail([[0, 0], [0, -1000], [0, -2000], [0, -3000]], 'South'),
+        trail([[0, 0], [-1000, 0], [-2000, 0], [-3000, 0]], 'West'),
+      ]);
+    const northFar = (net: TrailNetwork) => densityBy(net, (x, y) => (x === 0 && y > 1500 ? 0.2 : 0));
+
+    it('assigns all trail inside the ring before hotspots', () => {
+      const net = star();
+      const { assignments, flood } = planAssignments(net, northFar(net), { floodRadiusM: 1500 });
+      const floods = assignments.filter(a => a.kind === 'flood');
+      expect(floods.length).toBeGreaterThan(0);
+      // Flood routes come first.
+      expect(assignments.findIndex(a => a.kind === 'hotspot')).toBeGreaterThanOrEqual(floods.length);
+      expect(flood!.trailM).toBeGreaterThan(0);
+      expect(flood!.assignedM).toBeCloseTo(flood!.trailM);
+      // Every trail, not just the one where subjects ended, is swept close in.
+      for (const name of ['North', 'East', 'South', 'West']) {
+        expect(floods.some(a => a.swept.some(s => net.segments[s].name === name))).toBe(true);
+      }
+    });
+
+    it('sends hotspot routes beyond the ring without sweeping trail twice', () => {
+      const net = star();
+      const { assignments } = planAssignments(net, northFar(net), { floodRadiusM: 1500 });
+      const hotspots = assignments.filter(a => a.kind === 'hotspot');
+      expect(hotspots).toHaveLength(1);
+      expect(hotspots[0].points[hotspots[0].points.length - 1][1]).toBeCloseTo(3000);
+      const swept = assignments.flatMap(a => a.swept);
+      expect(new Set(swept).size).toBe(swept.length);
+    });
+
+    it('caps the number of flood routes and reports what is left', () => {
+      const net = star();
+      const { assignments, flood } = planAssignments(net, northFar(net), { floodRadiusM: 3000, maxFloodAssignments: 1 });
+      expect(assignments.filter(a => a.kind === 'flood')).toHaveLength(1);
+      expect(flood!.assignedM).toBeLessThan(flood!.trailM);
+    });
+
+    it('skips flooding without a radius', () => {
+      const net = star();
+      const { assignments, flood } = planAssignments(net, northFar(net));
+      expect(flood).toBeNull();
+      expect(assignments.every(a => a.kind === 'hotspot')).toBe(true);
+    });
   });
 });
